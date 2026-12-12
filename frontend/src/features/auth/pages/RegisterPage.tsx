@@ -1,4 +1,3 @@
-import { UserPlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
@@ -24,7 +23,7 @@ export function RegisterPage() {
 
     const localErrors: Record<string, string> = {};
     if (displayName.trim().length < 2) {
-      localErrors.displayName = 'Tên hiển thị phải có ít nhất 2 ký tự.';
+      localErrors.displayName = 'Họ tên phải có ít nhất 2 ký tự.';
     }
     if (!email.trim() || !email.includes('@')) {
       localErrors.email = 'Vui lòng nhập email hợp lệ.';
@@ -33,7 +32,7 @@ export function RegisterPage() {
       localErrors.password = 'Mật khẩu phải có ít nhất 8 ký tự.';
     }
     if (confirmPassword !== password) {
-      localErrors.confirmPassword = 'Mật khẩu nhập lại không khớp.';
+      localErrors.confirmPassword = 'Mật khẩu xác nhận chưa khớp. Vui lòng kiểm tra lại.';
     }
 
     if (Object.keys(localErrors).length > 0) {
@@ -53,7 +52,7 @@ export function RegisterPage() {
         replace: true,
         state: {
           registeredEmail: created.email,
-          notice: 'Đăng ký tài khoản thành công. Hãy đăng nhập để bắt đầu tạo môn học ôn thi.',
+          notice: 'Tạo tài khoản thành công. Hãy đăng nhập để bắt đầu quản lý môn học của bạn.',
         },
       });
     } catch (err) {
@@ -70,12 +69,12 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Tạo tài khoản sinh viên"
-      subtitle="Đăng ký nhanh để tổ chức môn học và chương ôn thi cá nhân trên TroLyOnThi."
+      title="Đăng ký người học"
+      subtitle="Tạo tài khoản miễn phí để lưu bộ câu hỏi và theo dõi tiến độ ôn thi."
       footer={
-        <>
+        <span>
           Đã có tài khoản? <Link to="/login">Đăng nhập</Link>
-        </>
+        </span>
       }
     >
       <form className="form-stack" onSubmit={handleSubmit} noValidate>
@@ -83,16 +82,21 @@ export function RegisterPage() {
 
         <div className="form-field">
           <label className="form-label" htmlFor="register-display-name">
-            Tên hiển thị
+            Họ tên
           </label>
           <input
             id="register-display-name"
             type="text"
             autoComplete="name"
             className={`form-input${fieldErrors.displayName ? ' has-error' : ''}`}
-            placeholder="Ví dụ: Nguyễn Minh Anh"
+            placeholder="Nguyễn Minh Anh"
             value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
+            onChange={(e) => {
+              setDisplayName(e.target.value);
+              if (fieldErrors.displayName) {
+                setFieldErrors((prev) => ({ ...prev, displayName: '' }));
+              }
+            }}
             disabled={submitting}
           />
           {fieldErrors.displayName ? (
@@ -109,9 +113,14 @@ export function RegisterPage() {
             type="email"
             autoComplete="email"
             className={`form-input${fieldErrors.email ? ' has-error' : ''}`}
-            placeholder="minh.anh@student.edu.vn"
+            placeholder="minhanh.sv@uit.edu.vn"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (fieldErrors.email) {
+                setFieldErrors((prev) => ({ ...prev, email: '' }));
+              }
+            }}
             disabled={submitting}
           />
           {fieldErrors.email ? <span className="field-error">{fieldErrors.email}</span> : null}
@@ -128,48 +137,57 @@ export function RegisterPage() {
             className={`form-input${fieldErrors.password ? ' has-error' : ''}`}
             placeholder="Tối thiểu 8 ký tự"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (fieldErrors.password) {
+                setFieldErrors((prev) => ({ ...prev, password: '' }));
+              }
+            }}
             disabled={submitting}
           />
           {fieldErrors.password ? (
             <span className="field-error">{fieldErrors.password}</span>
-          ) : (
-            <span className="field-hint">Nên kết hợp chữ hoa, chữ thường và chữ số.</span>
-          )}
+          ) : null}
         </div>
 
         <div className="form-field">
           <label className="form-label" htmlFor="register-confirm-password">
-            Nhập lại mật khẩu
+            Xác nhận mật khẩu
           </label>
           <input
             id="register-confirm-password"
             type="password"
             autoComplete="new-password"
             className={`form-input${fieldErrors.confirmPassword ? ' has-error' : ''}`}
-            placeholder="Nhập lại mật khẩu vừa tạo"
+            placeholder="Nhập lại mật khẩu"
             value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            onChange={(e) => {
+              setConfirmPassword(e.target.value);
+              if (fieldErrors.confirmPassword) {
+                setFieldErrors((prev) => ({ ...prev, confirmPassword: '' }));
+              }
+            }}
             disabled={submitting}
           />
           {fieldErrors.confirmPassword ? (
-            <span className="field-error">{fieldErrors.confirmPassword}</span>
+            <span className="field-error" role="alert">
+              {fieldErrors.confirmPassword}
+            </span>
           ) : null}
         </div>
 
-        <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
-          {submitting ? (
-            <>
-              <span className="spinner spinner-sm spinner-light" aria-hidden="true" />
-              <span>Đang tạo tài khoản...</span>
-            </>
-          ) : (
-            <>
-              <UserPlus size={16} />
-              <span>Đăng ký tài khoản</span>
-            </>
-          )}
-        </button>
+        <div style={{ paddingTop: 4 }}>
+          <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
+            {submitting ? (
+              <>
+                <span className="spinner spinner-sm spinner-light" aria-hidden="true" />
+                <span>Đang tạo tài khoản...</span>
+              </>
+            ) : (
+              <span>Tạo tài khoản</span>
+            )}
+          </button>
+        </div>
       </form>
     </AuthLayout>
   );

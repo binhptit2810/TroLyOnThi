@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 interface ErrorAlertProps {
@@ -27,6 +27,21 @@ export function SuccessAlert({ message }: SuccessAlertProps) {
     <div className="alert alert-success" role="status">
       <div className="alert-content">
         <CheckCircle2 size={17} className="alert-icon" />
+        <span>{message}</span>
+      </div>
+    </div>
+  );
+}
+
+interface InfoAlertProps {
+  message: string;
+}
+
+export function InfoAlert({ message }: InfoAlertProps) {
+  return (
+    <div className="alert alert-info" role="status">
+      <div className="alert-content">
+        <Info size={17} className="alert-icon" />
         <span>{message}</span>
       </div>
     </div>

@@ -1,19 +1,11 @@
-import { BookOpen, Layers, RefreshCw, ShieldCheck, Users } from 'lucide-react';
+import { Clock, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
 import { ErrorAlert } from '../../../shared/components/Alerts';
 import { LoadingState } from '../../../shared/components/States';
 import { fetchAdminOverview } from '../api/adminApi';
 import type { AdminOverview } from '../types';
-
-const ROADMAP_ITEMS = [
-  '1. Lớp học phần',
-  '2. Kho câu hỏi',
-  '3. Sinh đề AI',
-  '4. Lượt làm bài',
-  '5. Sổ câu sai',
-  '6. Ôn tập chung',
-];
 
 export function AdminDashboardPage() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
@@ -27,9 +19,7 @@ export function AdminDashboardPage() {
       const data = await fetchAdminOverview(signal);
       setOverview(data);
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return;
-      }
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       setError(
         err instanceof ApiError
           ? err.message
@@ -54,7 +44,7 @@ export function AdminDashboardPage() {
         <div>
           <h1 className="page-title">Tổng quan quản trị</h1>
           <p className="page-subtitle">
-            Theo dõi số lượng tài khoản người học và mức độ sử dụng trên hệ thống TroLyOnThi.
+            Theo dõi hoạt động hệ thống, số tài khoản người học và tình trạng các phân hệ ôn thi.
           </p>
         </div>
 
@@ -87,70 +77,91 @@ export function AdminDashboardPage() {
         />
       ) : (
         <>
-          <div className="stats-grid">
-            <article className="stat-card highlight">
-              <div className="stat-top">
-                <span className="stat-label">Tài khoản người học</span>
-                <span className="course-icon-box" aria-hidden="true">
-                  <Users size={18} />
-                </span>
-              </div>
-              <div className="stat-value" data-testid="total-student-accounts">
+          <section className="admin-kpi-grid" aria-label="Thống kê hệ thống">
+            <article className="admin-kpi-card">
+              <span className="admin-kpi-label">Số người học</span>
+              <span className="admin-kpi-value" data-testid="total-student-accounts">
                 {overview.totalStudentAccounts}
-              </div>
-              <div className="stat-note">
-                Đang hoạt động: {overview.activeStudentAccounts} tài khoản sinh viên
-              </div>
+              </span>
+              <span className="admin-kpi-sub">
+                Đang hoạt động: {overview.activeStudentAccounts} tài khoản
+              </span>
             </article>
 
-            <article className="stat-card">
-              <div className="stat-top">
-                <span className="stat-label">Môn học cá nhân</span>
-                <span className="course-icon-box" aria-hidden="true">
-                  <BookOpen size={18} />
-                </span>
-              </div>
-              <div className="stat-value">{overview.totalCourses}</div>
-              <div className="stat-note">Tổng số môn học sinh viên đã tạo</div>
+            <article className="admin-kpi-card">
+              <span className="admin-kpi-label">Môn học đã tạo</span>
+              <span className="admin-kpi-value">{overview.totalCourses}</span>
+              <span className="admin-kpi-sub">Môn học cá nhân trên hệ thống</span>
             </article>
 
-            <article className="stat-card">
-              <div className="stat-top">
-                <span className="stat-label">Chương kiến thức</span>
-                <span className="course-icon-box" aria-hidden="true">
-                  <Layers size={18} />
-                </span>
-              </div>
-              <div className="stat-value">{overview.totalChapters}</div>
-              <div className="stat-note">Tổng số chương thuộc các môn học</div>
+            <article className="admin-kpi-card">
+              <span className="admin-kpi-label">Chương học phần</span>
+              <span className="admin-kpi-value">{overview.totalChapters}</span>
+              <span className="admin-kpi-sub">
+                Quản trị viên hiện có: {overview.totalAdminAccounts}
+              </span>
             </article>
 
-            <article className="stat-card">
-              <div className="stat-top">
-                <span className="stat-label">Tài khoản quản trị</span>
-                <span className="course-icon-box" aria-hidden="true">
-                  <ShieldCheck size={18} />
-                </span>
-              </div>
-              <div className="stat-value">{overview.totalAdminAccounts}</div>
-              <div className="stat-note">Tài khoản có vai trò ADMIN</div>
+            <article className="admin-kpi-card">
+              <span className="admin-kpi-label">Báo lỗi đang chờ xử lý</span>
+              <span className="admin-kpi-value danger">0</span>
+              <Link to="/admin/reports" className="admin-kpi-sub" style={{ color: '#2563eb' }}>
+                Sắp ra mắt →
+              </Link>
             </article>
-          </div>
+          </section>
 
-          <section className="card">
-            <h2 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700 }}>
-              Lộ trình mở rộng TroLyOnThi
-            </h2>
-            <p className="page-subtitle" style={{ marginTop: 0 }}>
-              Bản nền đã hoàn tất xác thực phiên, phân quyền vai trò và cấu trúc môn học — chương
-              học trên MySQL 8.4. Các phân hệ tiếp theo sẽ mở rộng theo đúng thứ tự:
-            </p>
-            <div className="roadmap-steps">
-              {ROADMAP_ITEMS.map((item) => (
-                <span key={item} className="roadmap-chip">
-                  {item}
-                </span>
-              ))}
+          <section className="admin-table-card" aria-label="Câu hỏi được báo lỗi gần đây">
+            <div className="admin-table-head">
+              <h2 className="admin-table-title">Câu hỏi được báo lỗi gần đây</h2>
+              <Link
+                to="/admin/reports"
+                style={{ fontSize: 14, fontWeight: 600, color: '#2563eb' }}
+              >
+                Mở trang xử lý báo lỗi
+              </Link>
+            </div>
+
+            <div className="admin-table-scroll">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Câu hỏi</th>
+                    <th>Bộ đề</th>
+                    <th>Lý do</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td colSpan={5} className="admin-table-empty">
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        <span className="pill pill-blue">
+                          <Clock size={13} />
+                          <span>Sắp ra mắt</span>
+                        </span>
+                        <div style={{ fontWeight: 600, color: '#0f172a', fontSize: 15 }}>
+                          Chưa có báo lỗi nào — Phân hệ kho câu hỏi &amp; báo lỗi đang được triển
+                          khai
+                        </div>
+                        <div style={{ color: '#64748b', maxWidth: 520, fontSize: 13.5 }}>
+                          Bản nền hiện tại hiển thị số liệu thực từ MySQL cho tài khoản người học,
+                          môn học và chương. Các bảng duyệt câu hỏi và xử lý báo lỗi sẽ được nối
+                          dữ liệu ở giai đoạn tiếp theo.
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </section>
         </>

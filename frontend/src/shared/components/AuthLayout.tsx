@@ -11,24 +11,25 @@ interface AuthLayoutProps {
 export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProps) {
   return (
     <div className="auth-shell">
-      <div className="auth-header">
+      <div className="auth-column">
         <div className="auth-brand">
-          <span className="brand-mark">
-            <GraduationCap size={20} />
+          <span className="brand-mark brand-mark-lg" aria-hidden="true">
+            <GraduationCap size={22} />
           </span>
-          <span className="auth-brand-title">TroLyOnThi</span>
-          <span className="brand-sub">CohortPrep</span>
+          <span className="auth-brand-title">Trợ lý ôn thi</span>
         </div>
-        <p className="auth-tagline">Nền tảng ôn thi theo lớp học phần dành cho sinh viên</p>
+
+        <main className="auth-card">
+          <div className="auth-card-head">
+            <h1 className="auth-card-title">{title}</h1>
+            <p className="auth-card-subtitle">{subtitle}</p>
+          </div>
+
+          {children}
+
+          {footer ? <div className="auth-card-divider">{footer}</div> : null}
+        </main>
       </div>
-
-      <main className="auth-card">
-        <h1 className="auth-card-title">{title}</h1>
-        <p className="auth-card-subtitle">{subtitle}</p>
-        {children}
-      </main>
-
-      {footer ? <div className="auth-footer-note">{footer}</div> : null}
     </div>
   );
 }

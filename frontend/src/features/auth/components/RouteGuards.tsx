@@ -1,16 +1,10 @@
 import { ShieldAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { useState, type ReactNode } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { EmptyState, LoadingState } from '../../../shared/components/States';
 import { useAuth } from '../context/AuthContext';
-import type { UserRole } from '../types';
 
-interface ProtectedRouteProps {
-  children: ReactNode;
-  requiredRole?: UserRole;
-}
-
-export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) {
+export function StudentProtectedRoute({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth();
   const location = useLocation();
 
@@ -26,25 +20,68 @@ export function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) 
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  if (requiredRole && user.role !== requiredRole) {
+  return <>{children}</>;
+}
+
+export function AdminProtectedRoute({ children }: { children: ReactNode }) {
+  const { user, isLoading, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [switching, setSwitching] = useState(false);
+
+  if (isLoading) {
     return (
-      <EmptyState
-        icon={<ShieldAlert size={24} />}
-        title="Không có quyền truy cập khu vực quản trị"
-        description="Trang này chỉ dành cho tài khoản quản trị viên (ADMIN). Bạn có thể quay về danh sách môn học của mình."
-        action={
-          <Link to="/courses" className="btn btn-primary">
-            Quay về môn học của tôi
-          </Link>
-        }
-      />
+      <div className="main-container">
+        <LoadingState label="Đang kiểm tra phiên quản trị..." />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
+  }
+
+  if (user.role !== 'ADMIN') {
+    async function handleSwitchToAdmin() {
+      setSwitching(true);
+      try {
+        await logout();
+        navigate('/admin/login', { replace: true });
+      } finally {
+        setSwitching(false);
+      }
+    }
+
+    return (
+      <div className="main-container">
+        <EmptyState
+          icon={<ShieldAlert size={24} />}
+          title="Không có quyền truy cập khu vực quản trị"
+          description="Bạn đang đăng nhập bằng tài khoản người học (STUDENT). Để vào khu vực quản trị, hãy đăng xuất và đăng nhập bằng tài khoản ADMIN."
+          action={
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <Link to="/courses" className="btn btn-secondary">
+                Quay về Môn học
+              </Link>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void handleSwitchToAdmin()}
+                disabled={switching}
+              >
+                {switching ? 'Đang chuyển...' : 'Đăng xuất & sang đăng nhập quản trị'}
+              </button>
+            </div>
+          }
+        />
+      </div>
     );
   }
 
   return <>{children}</>;
 }
 
-export function GuestOnlyRoute({ children }: { children: ReactNode }) {
+export function StudentGuestRoute({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
@@ -57,6 +94,24 @@ export function GuestOnlyRoute({ children }: { children: ReactNode }) {
 
   if (user) {
     return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/courses'} replace />;
+  }
+
+  return <>{children}</>;
+}
+
+export function AdminGuestRoute({ children }: { children: ReactNode }) {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="admin-auth-shell">
+        <LoadingState label="Đang kiểm tra phiên quản trị..." />
+      </div>
+    );
+  }
+
+  if (user?.role === 'ADMIN') {
+    return <Navigate to="/admin" replace />;
   }
 
   return <>{children}</>;
