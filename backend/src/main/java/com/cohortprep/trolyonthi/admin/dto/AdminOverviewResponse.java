@@ -5,6 +5,7 @@ public record AdminOverviewResponse(
         long activeStudentAccounts,
         long totalAdminAccounts,
         long totalCourses,
-        long totalChapters
+        long totalChapters,
+        long totalCohorts
 ) {
 }

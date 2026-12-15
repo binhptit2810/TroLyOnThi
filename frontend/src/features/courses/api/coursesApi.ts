@@ -23,6 +23,12 @@ export function renameCourse(courseId: number, name: string): Promise<CourseSumm
   });
 }
 
+export function deleteCourse(courseId: number): Promise<void> {
+  return apiRequest<void>(`/api/v1/courses/${courseId}`, {
+    method: 'DELETE',
+  });
+}
+
 export function createChapter(
   courseId: number,
   payload: { name: string; position?: number },
@@ -41,5 +47,11 @@ export function renameChapter(
   return apiRequest<Chapter>(`/api/v1/courses/${courseId}/chapters/${chapterId}`, {
     method: 'PATCH',
     body: { name },
+  });
+}
+
+export function deleteChapter(courseId: number, chapterId: number): Promise<void> {
+  return apiRequest<void>(`/api/v1/courses/${courseId}/chapters/${chapterId}`, {
+    method: 'DELETE',
   });
 }

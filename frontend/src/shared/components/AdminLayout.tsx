@@ -1,4 +1,5 @@
 import {
+  BadgeCheck,
   FileCheck2,
   Flag,
   LayoutGrid,
@@ -12,7 +13,7 @@ import { useAuth } from '../../features/auth/context/AuthContext';
 
 const ADMIN_NAV = [
   { to: '/admin', label: 'Tổng quan', icon: LayoutGrid, end: true, soon: false },
-  { to: '/admin/users', label: 'Người dùng', icon: Users, end: false, soon: true },
+  { to: '/admin/users', label: 'Người dùng', icon: Users, end: false, soon: false },
   { to: '/admin/review', label: 'Duyệt câu hỏi', icon: FileCheck2, end: false, soon: true },
   { to: '/admin/reports', label: 'Câu hỏi & Báo lỗi', icon: Flag, end: false, soon: true },
 ] as const;
@@ -63,8 +64,9 @@ export function AdminLayout() {
 
           <div className="topbar-right">
             {user ? (
-              <span className="topbar-user-name" title={user.email}>
-                {user.displayName}
+              <span className="topbar-user-pill" title={user.email}>
+                <BadgeCheck size={15} className="topbar-user-icon" aria-hidden="true" />
+                <span>{user.displayName} · ADMIN</span>
               </span>
             ) : null}
             <button

@@ -67,4 +67,14 @@ public class ChapterService {
         Chapter saved = chapterRepository.saveAndFlush(chapter);
         return ChapterResponse.from(saved);
     }
+
+    @Transactional
+    public void deleteChapter(Long ownerId, Long courseId, Long chapterId) {
+        Course course = courseService.getOwnedCourse(courseId, ownerId);
+        Chapter chapter = chapterRepository.findByIdAndCourseId(chapterId, course.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("CHAPTER_NOT_FOUND", "Không tìm thấy chương trong môn học này."));
+
+        chapterRepository.delete(chapter);
+        chapterRepository.flush();
+    }
 }

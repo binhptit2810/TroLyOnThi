@@ -93,7 +93,7 @@ export function StudentGuestRoute({ children }: { children: ReactNode }) {
   }
 
   if (user) {
-    return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/courses'} replace />;
+    return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/overview'} replace />;
   }
 
   return <>{children}</>;

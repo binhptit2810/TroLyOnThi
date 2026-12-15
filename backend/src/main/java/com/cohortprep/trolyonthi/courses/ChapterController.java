@@ -9,6 +9,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -53,5 +54,15 @@ public class ChapterController {
             @Valid @RequestBody RenameChapterRequest request
     ) {
         return chapterService.renameChapter(principal.getId(), courseId, chapterId, request);
+    }
+
+    @DeleteMapping("/{chapterId}")
+    public ResponseEntity<Void> deleteChapter(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long courseId,
+            @PathVariable Long chapterId
+    ) {
+        chapterService.deleteChapter(principal.getId(), courseId, chapterId);
+        return ResponseEntity.noContent().build();
     }
 }

@@ -1,6 +1,7 @@
 import { Compass } from 'lucide-react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminDashboardPage } from './features/admin/pages/AdminDashboardPage';
+import { AdminUsersPage } from './features/admin/pages/AdminUsersPage';
 import {
   AdminGuestRoute,
   AdminProtectedRoute,
@@ -9,9 +10,13 @@ import {
 } from './features/auth/components/RouteGuards';
 import { AuthProvider, useAuth } from './features/auth/context/AuthContext';
 import { AdminLoginPage } from './features/auth/pages/AdminLoginPage';
+import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { RegisterPage } from './features/auth/pages/RegisterPage';
+import { VerifyEmailPage } from './features/auth/pages/VerifyEmailPage';
+import { StudyTogetherPage } from './features/cohorts/pages/StudyTogetherPage';
 import { CoursesPage } from './features/courses/pages/CoursesPage';
+import { OverviewPage } from './features/overview/pages/OverviewPage';
 import { AdminLayout } from './shared/components/AdminLayout';
 import { ComingSoonPage } from './shared/components/ComingSoonPage';
 import { EmptyState, LoadingState } from './shared/components/States';
@@ -29,12 +34,12 @@ function RootRedirect() {
   if (!user) {
     return <Navigate to="/login" replace />;
   }
-  return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/courses'} replace />;
+  return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/overview'} replace />;
 }
 
 function NotFoundPage() {
   const { user } = useAuth();
-  const home = user?.role === 'ADMIN' ? '/admin' : user ? '/courses' : '/login';
+  const home = user?.role === 'ADMIN' ? '/admin' : user ? '/overview' : '/login';
   return (
     <div className="main-container">
       <EmptyState
@@ -75,6 +80,22 @@ export function App() {
               </StudentGuestRoute>
             }
           />
+          <Route
+            path="/verify-email"
+            element={
+              <StudentGuestRoute>
+                <VerifyEmailPage />
+              </StudentGuestRoute>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <StudentGuestRoute>
+                <ForgotPasswordPage />
+              </StudentGuestRoute>
+            }
+          />
 
           <Route
             element={
@@ -83,20 +104,10 @@ export function App() {
               </StudentProtectedRoute>
             }
           >
+            <Route path="/overview" element={<OverviewPage />} />
             <Route path="/courses" element={<CoursesPage />} />
             <Route path="/courses/:courseId" element={<CoursesPage />} />
-            <Route
-              path="/overview"
-              element={
-                <ComingSoonPage
-                  title="Tổng quan"
-                  subtitle="Theo dõi tiến độ ôn thi tổng hợp, nhắc lịch ôn tập và bài tập gần đây."
-                  phaseNote="Màn Tổng quan người học sẽ tổng hợp điểm trung bình, bộ câu hỏi gần nhất và các chương cần ôn lại sau khi phân hệ kho câu hỏi và lượt làm bài được kích hoạt."
-                  backTo="/courses"
-                  backLabel="Quay về Môn học"
-                />
-              }
-            />
+            <Route path="/study-together" element={<StudyTogetherPage />} />
             <Route
               path="/question-bank"
               element={
@@ -166,18 +177,7 @@ export function App() {
             }
           >
             <Route index element={<AdminDashboardPage />} />
-            <Route
-              path="users"
-              element={
-                <ComingSoonPage
-                  title="Quản lý người dùng"
-                  subtitle="Tra cứu danh sách tài khoản sinh viên, trạng thái hoạt động và phân quyền."
-                  phaseNote="Màn Quản lý người dùng sẽ cho phép quản trị viên tìm kiếm, lọc và cập nhật trạng thái tài khoản người học ở giai đoạn tiếp theo."
-                  backTo="/admin"
-                  backLabel="Quay về Tổng quan quản trị"
-                />
-              }
-            />
+            <Route path="users" element={<AdminUsersPage />} />
             <Route
               path="review"
               element={

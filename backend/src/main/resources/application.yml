@@ -42,6 +42,17 @@ app:
       email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
       display-name: ${APP_BOOTSTRAP_ADMIN_DISPLAY_NAME:Quản trị viên TroLyOnThi}
       password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
+  email-verification:
+    required: ${APP_EMAIL_VERIFICATION_REQUIRED:true}
+    otp-expiry-minutes: ${APP_OTP_EXPIRY_MINUTES:10}
+    resend-cooldown-seconds: ${APP_OTP_RESEND_COOLDOWN_SECONDS:60}
+    max-attempts: ${APP_OTP_MAX_ATTEMPTS:5}
+  brevo:
+    enabled: ${BREVO_ENABLED:false}
+    api-key: ${BREVO_API_KEY:}
+    sender-email: ${BREVO_SENDER_EMAIL:}
+    sender-name: ${BREVO_SENDER_NAME:Trợ lý ôn thi}
+    api-url: ${BREVO_API_URL:https://api.brevo.com/v3/smtp/email}
 
 logging:
   level:

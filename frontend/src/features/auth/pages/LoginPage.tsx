@@ -1,9 +1,10 @@
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, MailCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
-import { ErrorAlert, InfoAlert, SuccessAlert } from '../../../shared/components/Alerts';
+import { ErrorAlert, InfoAlert, SuccessAlert, WarningAlert } from '../../../shared/components/Alerts';
 import { AuthLayout } from '../../../shared/components/AuthLayout';
+import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { useAuth } from '../context/AuthContext';
 
 interface LoginLocationState {
@@ -13,7 +14,7 @@ interface LoginLocationState {
 }
 
 export function LoginPage() {
-  const { login, logout } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const state = (location.state as LoginLocationState | null) ?? null;
@@ -21,7 +22,8 @@ export function LoginPage() {
   const [email, setEmail] = useState(state?.registeredEmail ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [forgotNotice, setForgotNotice] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -29,7 +31,8 @@ export function LoginPage() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setFormError(null);
-    setForgotNotice(false);
+    setUnverifiedEmail(null);
+    setGoogleNotice(false);
 
     const localErrors: Record<string, string> = {};
     if (!email.trim()) {
@@ -46,27 +49,26 @@ export function LoginPage() {
     setFieldErrors({});
     setSubmitting(true);
     try {
-      const profile = await login({ email: email.trim(), password });
-      if (profile.role === 'ADMIN') {
-        await logout();
-        setFormError(
-          'Tài khoản này thuộc quản trị viên. Vui lòng truy cập trực tiếp đường dẫn /admin để đăng nhập quản trị.',
-        );
-        return;
-      }
+      await login({ email: email.trim(), password });
 
       const target =
         state?.from &&
         state.from !== '/login' &&
         state.from !== '/register' &&
+        state.from !== '/verify-email' &&
+        state.from !== '/forgot-password' &&
         !state.from.startsWith('/admin')
           ? state.from
-          : '/courses';
+          : '/overview';
       navigate(target, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
-        setFieldErrors(err.fieldErrors);
-        setFormError(err.message);
+        if (err.code === 'EMAIL_NOT_VERIFIED') {
+          setUnverifiedEmail(email.trim());
+        } else {
+          setFieldErrors(err.fieldErrors);
+          setFormError(err.message);
+        }
       } else {
         setFormError('Đăng nhập thất bại. Vui lòng thử lại.');
       }
@@ -77,18 +79,44 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      title="Đăng nhập người học"
-      subtitle="Tiếp tục ôn tập các môn học và bộ câu hỏi của bạn."
+      title="Chào mừng trở lại!"
+      subtitle="Tiếp tục với Google hoặc nhập thông tin tài khoản của bạn."
       footer={
         <span>
-          Chưa có tài khoản? <Link to="/register">Đăng ký ngay</Link>
+          Chưa có tài khoản? <Link to="/register">Đăng ký miễn phí</Link>
         </span>
       }
     >
-      <form className="form-stack" onSubmit={handleSubmit} noValidate>
+      <form className="form-stack auth-split-form" onSubmit={handleSubmit} noValidate>
+        <GoogleAuthButton
+          label="Đăng nhập với Google"
+          dividerLabel="hoặc dùng email của bạn"
+          onClick={() => setGoogleNotice(true)}
+          disabled={submitting}
+        />
+
+        {googleNotice ? (
+          <InfoAlert message="Đăng nhập bằng tài khoản Google đang được hoàn thiện và sẽ sớm ra mắt. Hiện tại bạn có thể đăng nhập bằng email đã xác thực." />
+        ) : null}
         {state?.notice ? <SuccessAlert message={state.notice} /> : null}
-        {forgotNotice ? (
-          <InfoAlert message="Tính năng khôi phục mật khẩu đang được phát triển và sẽ sớm ra mắt." />
+        {unverifiedEmail ? (
+          <WarningAlert
+            message="Email này chưa được xác thực bằng mã OTP. Hãy xác thực ngay để kích hoạt tài khoản."
+            action={
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() =>
+                  navigate('/verify-email', {
+                    state: { email: unverifiedEmail, fromUnverifiedLogin: true },
+                  })
+                }
+              >
+                <MailCheck size={14} />
+                <span>Xác thực email ngay</span>
+              </button>
+            }
+          />
         ) : null}
         {formError ? <ErrorAlert message={formError} /> : null}
 
@@ -100,7 +128,7 @@ export function LoginPage() {
             id="login-email"
             type="email"
             autoComplete="email"
-            className={`form-input${fieldErrors.email ? ' has-error' : ''}`}
+            className={`form-input auth-input${fieldErrors.email ? ' has-error' : ''}`}
             placeholder="minhanh.sv@uit.edu.vn"
             value={email}
             onChange={(e) => {
@@ -115,24 +143,15 @@ export function LoginPage() {
         </div>
 
         <div className="form-field">
-          <div className="form-label-row">
-            <label className="form-label" htmlFor="login-password">
-              Mật khẩu
-            </label>
-            <button
-              type="button"
-              className="form-aux-link"
-              onClick={() => setForgotNotice(true)}
-            >
-              Quên mật khẩu?
-            </button>
-          </div>
+          <label className="form-label" htmlFor="login-password">
+            Mật khẩu
+          </label>
           <div className="input-wrap">
             <input
               id="login-password"
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
-              className={`form-input with-right-icon${fieldErrors.password ? ' has-error' : ''}`}
+              className={`form-input auth-input with-right-icon${fieldErrors.password ? ' has-error' : ''}`}
               placeholder="Nhập mật khẩu"
               value={password}
               onChange={(e) => {
@@ -156,10 +175,23 @@ export function LoginPage() {
           {fieldErrors.password ? (
             <span className="field-error">{fieldErrors.password}</span>
           ) : null}
+          <div className="auth-forgot-row">
+            <Link
+              to="/forgot-password"
+              state={email.trim() ? { email: email.trim() } : undefined}
+              className="form-aux-link"
+            >
+              Quên mật khẩu?
+            </Link>
+          </div>
         </div>
 
-        <div style={{ paddingTop: 4 }}>
-          <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
+        <div className="auth-submit-wrap">
+          <button
+            type="submit"
+            className="btn btn-primary btn-full auth-submit-btn"
+            disabled={submitting}
+          >
             {submitting ? (
               <>
                 <span className="spinner spinner-sm spinner-light" aria-hidden="true" />

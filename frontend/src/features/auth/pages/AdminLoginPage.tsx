@@ -10,7 +10,7 @@ interface AdminLoginLocationState {
 }
 
 export function AdminLoginPage() {
-  const { login, logout } = useAuth();
+  const { adminLogin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const state = (location.state as AdminLoginLocationState | null) ?? null;
@@ -41,14 +41,7 @@ export function AdminLoginPage() {
     setFieldErrors({});
     setSubmitting(true);
     try {
-      const profile = await login({ email: email.trim(), password });
-      if (profile.role !== 'ADMIN') {
-        await logout();
-        setFormError(
-          'Tài khoản này không có quyền quản trị viên (ADMIN). Vui lòng sử dụng trang đăng nhập dành cho người học.',
-        );
-        return;
-      }
+      await adminLogin({ email: email.trim(), password });
 
       const target =
         state?.from && state.from.startsWith('/admin') && state.from !== '/admin/login'

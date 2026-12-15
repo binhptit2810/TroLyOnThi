@@ -1,8 +1,14 @@
 package com.cohortprep.trolyonthi.auth;
 
 import com.cohortprep.trolyonthi.auth.dto.CsrfTokenResponse;
+import com.cohortprep.trolyonthi.auth.dto.ForgotPasswordRequest;
 import com.cohortprep.trolyonthi.auth.dto.LoginRequest;
+import com.cohortprep.trolyonthi.auth.dto.MessageResponse;
+import com.cohortprep.trolyonthi.auth.dto.OtpDispatchResponse;
 import com.cohortprep.trolyonthi.auth.dto.RegisterRequest;
+import com.cohortprep.trolyonthi.auth.dto.ResendOtpRequest;
+import com.cohortprep.trolyonthi.auth.dto.ResetPasswordRequest;
+import com.cohortprep.trolyonthi.auth.dto.VerifyEmailRequest;
 import com.cohortprep.trolyonthi.users.UserProfileResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -61,6 +67,39 @@ public class AuthController {
             HttpServletResponse httpResponse
     ) {
         return authService.login(request, httpRequest, httpResponse);
+    }
+
+    @PostMapping("/admin/login")
+    public UserProfileResponse loginAdmin(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
+    ) {
+        return authService.loginAdmin(request, httpRequest, httpResponse);
+    }
+
+    @PostMapping("/verify-email")
+    public UserProfileResponse verifyEmail(
+            @Valid @RequestBody VerifyEmailRequest request,
+            HttpServletRequest httpRequest,
+            HttpServletResponse httpResponse
+    ) {
+        return authService.verifyEmail(request, httpRequest, httpResponse);
+    }
+
+    @PostMapping("/resend-otp")
+    public OtpDispatchResponse resendOtp(@Valid @RequestBody ResendOtpRequest request) {
+        return authService.resendVerificationOtp(request);
+    }
+
+    @PostMapping("/forgot-password")
+    public OtpDispatchResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        return authService.requestPasswordReset(request);
+    }
+
+    @PostMapping("/reset-password")
+    public MessageResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        return authService.resetPassword(request);
     }
 
     @PostMapping("/logout")

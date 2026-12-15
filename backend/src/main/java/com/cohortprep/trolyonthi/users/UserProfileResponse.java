@@ -5,7 +5,8 @@ public record UserProfileResponse(
         String email,
         String displayName,
         UserRole role,
-        UserStatus status
+        UserStatus status,
+        boolean emailVerified
 ) {
     public static UserProfileResponse from(User user) {
         return new UserProfileResponse(
@@ -13,7 +14,8 @@ public record UserProfileResponse(
                 user.getEmail(),
                 user.getDisplayName(),
                 user.getRole(),
-                user.getStatus()
+                user.getStatus(),
+                user.isEmailVerified()
         );
     }
 }

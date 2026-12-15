@@ -1,8 +1,11 @@
+import { Eye, EyeOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
-import { ErrorAlert } from '../../../shared/components/Alerts';
+import { ErrorAlert, InfoAlert } from '../../../shared/components/Alerts';
 import { AuthLayout } from '../../../shared/components/AuthLayout';
+import { GoogleAuthButton } from '../components/GoogleAuthButton';
+import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 import { useAuth } from '../context/AuthContext';
 
 export function RegisterPage() {
@@ -13,6 +16,9 @@ export function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -20,6 +26,7 @@ export function RegisterPage() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setFormError(null);
+    setGoogleNotice(false);
 
     const localErrors: Record<string, string> = {};
     if (displayName.trim().length < 2) {
@@ -48,6 +55,18 @@ export function RegisterPage() {
         email: email.trim(),
         password,
       });
+
+      if (!created.emailVerified) {
+        navigate('/verify-email', {
+          replace: true,
+          state: {
+            email: created.email,
+            justRegistered: true,
+          },
+        });
+        return;
+      }
+
       navigate('/login', {
         replace: true,
         state: {
@@ -69,15 +88,26 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Đăng ký người học"
-      subtitle="Tạo tài khoản miễn phí để lưu bộ câu hỏi và theo dõi tiến độ ôn thi."
+      title="Tạo tài khoản mới"
+      subtitle="Đăng ký miễn phí để lưu bộ câu hỏi và theo dõi tiến độ ôn thi."
+      initialSlide={1}
       footer={
         <span>
           Đã có tài khoản? <Link to="/login">Đăng nhập</Link>
         </span>
       }
     >
-      <form className="form-stack" onSubmit={handleSubmit} noValidate>
+      <form className="form-stack auth-split-form" onSubmit={handleSubmit} noValidate>
+        <GoogleAuthButton
+          label="Đăng ký nhanh với Google"
+          dividerLabel="hoặc đăng ký bằng email"
+          onClick={() => setGoogleNotice(true)}
+          disabled={submitting}
+        />
+
+        {googleNotice ? (
+          <InfoAlert message="Đăng ký nhanh bằng tài khoản Google đang được hoàn thiện và sẽ sớm ra mắt. Hiện tại bạn có thể tạo tài khoản bằng email và xác thực OTP." />
+        ) : null}
         {formError ? <ErrorAlert message={formError} /> : null}
 
         <div className="form-field">
@@ -88,7 +118,7 @@ export function RegisterPage() {
             id="register-display-name"
             type="text"
             autoComplete="name"
-            className={`form-input${fieldErrors.displayName ? ' has-error' : ''}`}
+            className={`form-input auth-input${fieldErrors.displayName ? ' has-error' : ''}`}
             placeholder="Nguyễn Minh Anh"
             value={displayName}
             onChange={(e) => {
@@ -112,7 +142,7 @@ export function RegisterPage() {
             id="register-email"
             type="email"
             autoComplete="email"
-            className={`form-input${fieldErrors.email ? ' has-error' : ''}`}
+            className={`form-input auth-input${fieldErrors.email ? ' has-error' : ''}`}
             placeholder="minhanh.sv@uit.edu.vn"
             value={email}
             onChange={(e) => {
@@ -124,64 +154,95 @@ export function RegisterPage() {
             disabled={submitting}
           />
           {fieldErrors.email ? <span className="field-error">{fieldErrors.email}</span> : null}
+          <span className="field-hint">
+            Hệ thống sẽ gửi mã OTP 6 chữ số tới email này để xác thực tài khoản.
+          </span>
         </div>
 
-        <div className="form-field">
-          <label className="form-label" htmlFor="register-password">
-            Mật khẩu
-          </label>
-          <input
-            id="register-password"
-            type="password"
-            autoComplete="new-password"
-            className={`form-input${fieldErrors.password ? ' has-error' : ''}`}
-            placeholder="Tối thiểu 8 ký tự"
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              if (fieldErrors.password) {
-                setFieldErrors((prev) => ({ ...prev, password: '' }));
-              }
-            }}
+        <div className="auth-password-row">
+          <div className="form-field">
+            <label className="form-label" htmlFor="register-password">
+              Mật khẩu
+            </label>
+            <div className="input-wrap">
+              <input
+                id="register-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                className={`form-input auth-input with-right-icon${fieldErrors.password ? ' has-error' : ''}`}
+                placeholder="≥ 8 ký tự"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (fieldErrors.password) {
+                    setFieldErrors((prev) => ({ ...prev, password: '' }));
+                  }
+                }}
+                disabled={submitting}
+              />
+              <button
+                type="button"
+                className="input-eye-btn"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+            {fieldErrors.password ? (
+              <span className="field-error">{fieldErrors.password}</span>
+            ) : null}
+          </div>
+
+          <div className="form-field">
+            <label className="form-label" htmlFor="register-confirm-password">
+              Xác nhận mật khẩu
+            </label>
+            <div className="input-wrap">
+              <input
+                id="register-confirm-password"
+                type={showConfirmPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                className={`form-input auth-input with-right-icon${fieldErrors.confirmPassword ? ' has-error' : ''}`}
+                placeholder="Nhập lại"
+                value={confirmPassword}
+                onChange={(e) => {
+                  setConfirmPassword(e.target.value);
+                  if (fieldErrors.confirmPassword) {
+                    setFieldErrors((prev) => ({ ...prev, confirmPassword: '' }));
+                  }
+                }}
+                disabled={submitting}
+              />
+              <button
+                type="button"
+                className="input-eye-btn"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
+            {fieldErrors.confirmPassword ? (
+              <span className="field-error" role="alert">
+                {fieldErrors.confirmPassword}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <PasswordStrengthMeter password={password} />
+
+        <div className="auth-submit-wrap">
+          <button
+            type="submit"
+            className="btn btn-primary btn-full auth-submit-btn"
             disabled={submitting}
-          />
-          {fieldErrors.password ? (
-            <span className="field-error">{fieldErrors.password}</span>
-          ) : null}
-        </div>
-
-        <div className="form-field">
-          <label className="form-label" htmlFor="register-confirm-password">
-            Xác nhận mật khẩu
-          </label>
-          <input
-            id="register-confirm-password"
-            type="password"
-            autoComplete="new-password"
-            className={`form-input${fieldErrors.confirmPassword ? ' has-error' : ''}`}
-            placeholder="Nhập lại mật khẩu"
-            value={confirmPassword}
-            onChange={(e) => {
-              setConfirmPassword(e.target.value);
-              if (fieldErrors.confirmPassword) {
-                setFieldErrors((prev) => ({ ...prev, confirmPassword: '' }));
-              }
-            }}
-            disabled={submitting}
-          />
-          {fieldErrors.confirmPassword ? (
-            <span className="field-error" role="alert">
-              {fieldErrors.confirmPassword}
-            </span>
-          ) : null}
-        </div>
-
-        <div style={{ paddingTop: 4 }}>
-          <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
+          >
             {submitting ? (
               <>
                 <span className="spinner spinner-sm spinner-light" aria-hidden="true" />
-                <span>Đang tạo tài khoản...</span>
+                <span>Đang tạo tài khoản &amp; gửi OTP...</span>
               </>
             ) : (
               <span>Tạo tài khoản</span>

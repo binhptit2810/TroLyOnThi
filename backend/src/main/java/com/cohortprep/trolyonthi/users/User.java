@@ -41,6 +41,12 @@ public class User {
     @Column(name = "status", nullable = false, length = 32)
     private UserStatus status;
 
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified;
+
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -51,11 +57,24 @@ public class User {
     }
 
     public User(String email, String displayName, String passwordHash, UserRole role, UserStatus status) {
+        this(email, displayName, passwordHash, role, status, false);
+    }
+
+    public User(
+            String email,
+            String displayName,
+            String passwordHash,
+            UserRole role,
+            UserStatus status,
+            boolean emailVerified
+    ) {
         this.email = email;
         this.displayName = displayName;
         this.passwordHash = passwordHash;
         this.role = role;
         this.status = status;
+        this.emailVerified = emailVerified;
+        this.emailVerifiedAt = emailVerified ? Instant.now() : null;
     }
 
     @PrePersist
@@ -94,6 +113,29 @@ public class User {
 
     public UserStatus getStatus() {
         return status;
+    }
+
+    public void updateStatus(UserStatus status) {
+        this.status = status;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
+    }
+
+    public void markEmailVerified() {
+        this.emailVerified = true;
+        if (this.emailVerifiedAt == null) {
+            this.emailVerifiedAt = Instant.now();
+        }
+    }
+
+    public void updatePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
     public Instant getCreatedAt() {

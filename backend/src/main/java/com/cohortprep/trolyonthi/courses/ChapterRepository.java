@@ -22,4 +22,6 @@ public interface ChapterRepository extends JpaRepository<Chapter, Long> {
 
     @Query("select c.course.id, count(c.id) from Chapter c where c.course.id in :courseIds group by c.course.id")
     List<Object[]> countGroupedByCourseIds(@Param("courseIds") Collection<Long> courseIds);
+
+    void deleteAllByCourseId(Long courseId);
 }

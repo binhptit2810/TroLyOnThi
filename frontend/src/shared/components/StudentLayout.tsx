@@ -7,16 +7,19 @@ import {
   LayoutGrid,
   LogOut,
   TrendingUp,
+  User,
+  Users,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/context/AuthContext';
 
 const STUDENT_NAV = [
-  { to: '/overview', label: 'Tổng quan', icon: LayoutGrid, soon: true },
+  { to: '/overview', label: 'Tổng quan', icon: LayoutGrid, soon: false },
   { to: '/courses', label: 'Môn học', icon: BookOpen, soon: false },
   { to: '/question-bank', label: 'Kho đề', icon: FolderOpen, soon: true },
   { to: '/mistakes', label: 'Sổ câu sai', icon: AlertCircle, soon: true },
+  { to: '/study-together', label: 'Ôn tập chung', icon: Users, soon: false },
   { to: '/progress', label: 'Tiến độ', icon: TrendingUp, soon: true },
   { to: '/history', label: 'Lịch sử', icon: History, soon: true },
 ] as const;
@@ -40,7 +43,7 @@ export function StudentLayout() {
     <div className="app-shell">
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to="/courses" className="brand-link">
+          <Link to="/overview" className="brand-link">
             <span className="brand-mark" aria-hidden="true">
               <GraduationCap size={20} />
             </span>
@@ -66,8 +69,9 @@ export function StudentLayout() {
 
           <div className="topbar-right">
             {user ? (
-              <span className="topbar-user-name" title={user.email}>
-                {user.displayName}
+              <span className="topbar-user-pill" title={user.email}>
+                <User size={15} className="topbar-user-icon" aria-hidden="true" />
+                <span>{user.displayName}</span>
               </span>
             ) : null}
             <button

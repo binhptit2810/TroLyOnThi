@@ -77,6 +77,14 @@ public class CourseService {
         return CourseSummaryResponse.from(saved, chapterCount);
     }
 
+    @Transactional
+    public void deleteCourse(Long ownerId, Long courseId) {
+        Course course = getOwnedCourse(courseId, ownerId);
+        chapterRepository.deleteAllByCourseId(course.getId());
+        courseRepository.delete(course);
+        courseRepository.flush();
+    }
+
     @Transactional(readOnly = true)
     public Course getOwnedCourse(Long courseId, Long ownerId) {
         Course course = courseRepository.findById(courseId)

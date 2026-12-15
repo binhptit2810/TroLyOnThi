@@ -7,6 +7,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -17,6 +18,8 @@ import { EmptyState, LoadingState } from '../../../shared/components/States';
 import {
   createChapter,
   createCourse,
+  deleteChapter,
+  deleteCourse,
   getCourseDetail,
   listCourses,
   renameChapter,
@@ -70,6 +73,13 @@ export function CoursesPage() {
   const [chapterNameDraft, setChapterNameDraft] = useState('');
   const [chapterRenameError, setChapterRenameError] = useState<string | null>(null);
   const [savingChapterName, setSavingChapterName] = useState(false);
+
+  // Delete confirmations
+  const [confirmDeleteCourse, setConfirmDeleteCourse] = useState(false);
+  const [deletingCourse, setDeletingCourse] = useState(false);
+  const [confirmDeleteChapterId, setConfirmDeleteChapterId] = useState<number | null>(null);
+  const [deletingChapterId, setDeletingChapterId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadCourseList = useCallback(async (signal?: AbortSignal) => {
     setLoadingList(true);
@@ -127,6 +137,9 @@ export function CoursesPage() {
     setEditingCourse(false);
     setEditingChapterId(null);
     setShowAddChapter(false);
+    setConfirmDeleteCourse(false);
+    setConfirmDeleteChapterId(null);
+    setActionError(null);
     try {
       const detail = await getCourseDetail(id, signal);
       setCourseDetail(detail);
@@ -359,6 +372,64 @@ export function CoursesPage() {
     }
   }
 
+  async function handleConfirmDeleteCourse() {
+    if (!courseDetail) return;
+    setDeletingCourse(true);
+    setActionError(null);
+    try {
+      await deleteCourse(courseDetail.id);
+      const remaining = courses.filter((c) => c.id !== courseDetail.id);
+      setCourses(remaining);
+      setConfirmDeleteCourse(false);
+      if (remaining.length > 0) {
+        setSelectedId(remaining[0].id);
+        navigate(`/courses/${remaining[0].id}`, { replace: true });
+      } else {
+        setSelectedId(null);
+        setCourseDetail(null);
+        navigate('/courses', { replace: true });
+      }
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : 'Không thể xóa môn học này. Vui lòng thử lại.',
+      );
+    } finally {
+      setDeletingCourse(false);
+    }
+  }
+
+  async function handleConfirmDeleteChapter(chapterId: number) {
+    if (!courseDetail) return;
+    setDeletingChapterId(chapterId);
+    setActionError(null);
+    try {
+      await deleteChapter(courseDetail.id, chapterId);
+      setCourseDetail((prev) =>
+        prev
+          ? { ...prev, chapters: prev.chapters.filter((ch) => ch.id !== chapterId) }
+          : prev,
+      );
+      setCourses((prev) =>
+        prev.map((c) =>
+          c.id === courseDetail.id
+            ? { ...c, chapterCount: Math.max(0, c.chapterCount - 1) }
+            : c,
+        ),
+      );
+      setConfirmDeleteChapterId(null);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : 'Không thể xóa chương này. Vui lòng thử lại.',
+      );
+    } finally {
+      setDeletingChapterId(null);
+    }
+  }
+
   return (
     <div className="section-stack">
       <div className="page-header">
@@ -549,6 +620,17 @@ export function CoursesPage() {
                         </button>
                         <button
                           type="button"
+                          className="btn btn-danger-outline btn-sm"
+                          onClick={() => {
+                            setActionError(null);
+                            setConfirmDeleteCourse((prev) => !prev);
+                          }}
+                        >
+                          <Trash2 size={14} />
+                          <span>Xóa môn</span>
+                        </button>
+                        <button
+                          type="button"
                           className="btn btn-primary btn-sm"
                           onClick={() => {
                             setCreateChapterError(null);
@@ -562,6 +644,40 @@ export function CoursesPage() {
                     </>
                   )}
                 </div>
+
+                {actionError ? <ErrorAlert message={actionError} /> : null}
+
+                {confirmDeleteCourse ? (
+                  <div className="confirm-inline-bar">
+                    <span>
+                      Xóa môn <strong>{courseDetail.name}</strong> cùng toàn bộ{' '}
+                      {courseDetail.chapters.length} chương bên trong? Thao tác này không thể hoàn tác.
+                    </span>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn-danger-outline btn-sm"
+                        disabled={deletingCourse}
+                        onClick={() => void handleConfirmDeleteCourse()}
+                      >
+                        {deletingCourse ? (
+                          <span className="spinner spinner-sm" aria-hidden="true" />
+                        ) : (
+                          <Trash2 size={14} />
+                        )}
+                        <span>Xác nhận xóa</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={deletingCourse}
+                        onClick={() => setConfirmDeleteCourse(false)}
+                      >
+                        Hủy
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
 
                 {showAddChapter ? (
                   <form className="inline-form-box" onSubmit={handleAddChapter} noValidate>
@@ -731,6 +847,45 @@ export function CoursesPage() {
                                   <Pencil size={15} />
                                   <span>Đổi tên</span>
                                 </button>
+
+                                {confirmDeleteChapterId === chapter.id ? (
+                                  <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                                    <button
+                                      type="button"
+                                      className="btn btn-danger-outline btn-sm"
+                                      disabled={deletingChapterId === chapter.id}
+                                      onClick={() => void handleConfirmDeleteChapter(chapter.id)}
+                                    >
+                                      {deletingChapterId === chapter.id ? (
+                                        <span className="spinner spinner-sm" aria-hidden="true" />
+                                      ) : (
+                                        <Trash2 size={14} />
+                                      )}
+                                      <span>Xác nhận</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-secondary btn-sm"
+                                      disabled={deletingChapterId === chapter.id}
+                                      onClick={() => setConfirmDeleteChapterId(null)}
+                                    >
+                                      Hủy
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="btn btn-ghost btn-sm"
+                                    onClick={() => {
+                                      setActionError(null);
+                                      setConfirmDeleteChapterId(chapter.id);
+                                    }}
+                                    title="Xóa chương này"
+                                    aria-label={`Xóa chương ${chapter.position}`}
+                                  >
+                                    <Trash2 size={15} />
+                                  </button>
+                                )}
 
                                 <span
                                   className="pill pill-soon"

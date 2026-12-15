@@ -11,17 +11,26 @@ import { ApiError } from '../../../shared/api/httpClient';
 import {
   fetchCurrentUser,
   loginAccount,
+  loginAdminAccount,
   logoutAccount,
   registerAccount,
+  verifyEmailOtp,
 } from '../api/authApi';
-import type { LoginPayload, RegisterPayload, UserProfile } from '../types';
+import type {
+  LoginPayload,
+  RegisterPayload,
+  UserProfile,
+  VerifyEmailPayload,
+} from '../types';
 
 interface AuthContextValue {
   user: UserProfile | null;
   isLoading: boolean;
   sessionError: string | null;
   login: (payload: LoginPayload) => Promise<UserProfile>;
+  adminLogin: (payload: LoginPayload) => Promise<UserProfile>;
   register: (payload: RegisterPayload) => Promise<UserProfile>;
+  verifyEmail: (payload: VerifyEmailPayload) => Promise<UserProfile>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -65,8 +74,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return profile;
   }, []);
 
+  const adminLogin = useCallback(async (payload: LoginPayload) => {
+    const profile = await loginAdminAccount(payload);
+    setUser(profile);
+    setSessionError(null);
+    return profile;
+  }, []);
+
   const register = useCallback(async (payload: RegisterPayload) => {
     return registerAccount(payload);
+  }, []);
+
+  const verifyEmail = useCallback(async (payload: VerifyEmailPayload) => {
+    const profile = await verifyEmailOtp(payload);
+    setUser(profile);
+    setSessionError(null);
+    return profile;
   }, []);
 
   const logout = useCallback(async () => {
@@ -83,11 +106,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading,
       sessionError,
       login,
+      adminLogin,
       register,
+      verifyEmail,
       logout,
       refreshUser,
     }),
-    [user, isLoading, sessionError, login, register, logout, refreshUser],
+    [user, isLoading, sessionError, login, adminLogin, register, verifyEmail, logout, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

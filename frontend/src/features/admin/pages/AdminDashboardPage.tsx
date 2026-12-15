@@ -83,20 +83,22 @@ export function AdminDashboardPage() {
               <span className="admin-kpi-value" data-testid="total-student-accounts">
                 {overview.totalStudentAccounts}
               </span>
+              <Link to="/admin/users" className="admin-kpi-sub" style={{ color: '#2563eb' }}>
+                Đang hoạt động: {overview.activeStudentAccounts} · Quản lý →
+              </Link>
+            </article>
+
+            <article className="admin-kpi-card">
+              <span className="admin-kpi-label">Môn học &amp; Chương</span>
+              <span className="admin-kpi-value">{overview.totalCourses}</span>
               <span className="admin-kpi-sub">
-                Đang hoạt động: {overview.activeStudentAccounts} tài khoản
+                {overview.totalChapters} chương học phần đã tạo
               </span>
             </article>
 
             <article className="admin-kpi-card">
-              <span className="admin-kpi-label">Môn học đã tạo</span>
-              <span className="admin-kpi-value">{overview.totalCourses}</span>
-              <span className="admin-kpi-sub">Môn học cá nhân trên hệ thống</span>
-            </article>
-
-            <article className="admin-kpi-card">
-              <span className="admin-kpi-label">Chương học phần</span>
-              <span className="admin-kpi-value">{overview.totalChapters}</span>
+              <span className="admin-kpi-label">Lớp học phần</span>
+              <span className="admin-kpi-value">{overview.totalCohorts}</span>
               <span className="admin-kpi-sub">
                 Quản trị viên hiện có: {overview.totalAdminAccounts}
               </span>
