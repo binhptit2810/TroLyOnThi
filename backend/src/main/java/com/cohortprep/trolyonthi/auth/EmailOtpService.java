@@ -89,10 +89,13 @@ public class EmailOtpService {
                 properties.getOtpExpiryMinutes()
         );
 
-        String message = purpose == OtpPurpose.VERIFY_EMAIL
-                ? "Đã gửi mã OTP 6 chữ số tới email của bạn. Mã có hiệu lực trong "
-                        + properties.getOtpExpiryMinutes() + " phút."
-                : "Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi tới hộp thư của bạn.";
+        String message = switch (purpose) {
+            case VERIFY_EMAIL -> "Đã gửi mã OTP 6 chữ số tới email của bạn. Mã có hiệu lực trong "
+                    + properties.getOtpExpiryMinutes() + " phút.";
+            case SET_PASSWORD -> "Đã gửi mã OTP 6 chữ số xác nhận thiết lập mật khẩu tới email của bạn. Mã có hiệu lực trong "
+                    + properties.getOtpExpiryMinutes() + " phút.";
+            case RESET_PASSWORD -> "Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi tới hộp thư của bạn.";
+        };
 
         return new OtpDispatchResponse(
                 message,

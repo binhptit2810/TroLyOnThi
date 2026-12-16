@@ -1,8 +1,11 @@
 import { apiRequest } from '../../../shared/api/httpClient';
 import type {
+  ConfirmAccountLinkPayload,
   ForgotPasswordPayload,
+  LinkChallengeInfo,
   LoginPayload,
   MessageResponse,
+  OAuthProvidersConfig,
   OtpDispatchResponse,
   RegisterPayload,
   ResendOtpPayload,
@@ -55,6 +58,27 @@ export function requestPasswordReset(payload: ForgotPasswordPayload): Promise<Ot
 
 export function resetPasswordWithOtp(payload: ResetPasswordPayload): Promise<MessageResponse> {
   return apiRequest<MessageResponse>('/api/v1/auth/reset-password', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function fetchOAuthProviders(signal?: AbortSignal): Promise<OAuthProvidersConfig> {
+  return apiRequest<OAuthProvidersConfig>('/api/v1/auth/oauth/providers', { signal });
+}
+
+export function fetchLinkChallengeInfo(
+  token: string,
+  signal?: AbortSignal,
+): Promise<LinkChallengeInfo> {
+  return apiRequest<LinkChallengeInfo>(
+    `/api/v1/auth/oauth/google/link-challenge/${encodeURIComponent(token)}`,
+    { signal },
+  );
+}
+
+export function confirmAccountLink(payload: ConfirmAccountLinkPayload): Promise<UserProfile> {
+  return apiRequest<UserProfile>('/api/v1/auth/oauth/google/link/confirm', {
     method: 'POST',
     body: payload,
   });

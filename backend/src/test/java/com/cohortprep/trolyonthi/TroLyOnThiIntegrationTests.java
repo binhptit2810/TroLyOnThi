@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.cohortprep.trolyonthi.auth.AdminBootstrapInitializer;
 import com.cohortprep.trolyonthi.auth.EmailSender;
 import com.cohortprep.trolyonthi.auth.OtpPurpose;
+import com.cohortprep.trolyonthi.auth.PendingRegistrationRepository;
 import com.cohortprep.trolyonthi.users.UserRepository;
 import com.cohortprep.trolyonthi.users.UserRole;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -82,6 +83,9 @@ class TroLyOnThiIntegrationTests {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PendingRegistrationRepository pendingRegistrationRepository;
 
     @Autowired
     private CapturingEmailSender capturingEmailSender;
@@ -211,7 +215,7 @@ class TroLyOnThiIntegrationTests {
         CsrfContext csrf = fetchCsrf();
         String email = "otp.flow@student.edu.vn";
 
-        // 1. Register creates unverified student and dispatches OTP
+        // 1. Register stores ONLY a pending registration (NO row in users table yet!) and dispatches OTP
         mockMvc.perform(post("/api/v1/auth/register")
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
@@ -226,10 +230,22 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.emailVerified").value(false));
 
+        assertThat(userRepository.findByEmail(email)).isEmpty();
+        assertThat(pendingRegistrationRepository.findByEmail(email)).isPresent();
+
         String verifyOtp = capturingEmailSender.getLastOtp(email, OtpPurpose.VERIFY_EMAIL);
         assertThat(verifyOtp).matches("^\\d{6}$");
 
-        // 2. Login before verifying OTP must fail with 403 EMAIL_NOT_VERIFIED and create no session
+        // 2a. Login with WRONG password before verifying OTP returns generic 401 (no email enumeration)
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .cookie(csrf.cookie())
+                        .header("X-XSRF-TOKEN", csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"WrongPassword999!\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+
+        // 2b. Login with RIGHT password before verifying OTP fails with 403 EMAIL_NOT_VERIFIED and creates no session
         MvcResult blockedLogin = mockMvc.perform(post("/api/v1/auth/login")
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
@@ -249,7 +265,7 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("OTP_RESEND_COOLDOWN"));
 
-        // 4. Wrong OTP rejected with 400 OTP_INVALID and decrements remaining attempts
+        // 4. Wrong OTP rejected with 400 OTP_INVALID, decrements remaining attempts, and STILL creates NO user row
         String wrongOtp = verifyOtp.equals("000000") ? "111111" : "000000";
         mockMvc.perform(post("/api/v1/auth/verify-email")
                         .cookie(csrf.cookie())
@@ -259,17 +275,22 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("OTP_INVALID"))
                 .andExpect(jsonPath("$.message").value("Mã xác thực không chính xác. Bạn còn 4 lần thử."));
+        assertThat(userRepository.findByEmail(email)).isEmpty();
 
-        // 5. Valid OTP verifies email and immediately creates an authenticated session
+        // 5. Valid OTP finalizes pending registration -> creates real verified user and deletes pending row
         MvcResult verifyRes = mockMvc.perform(post("/api/v1/auth/verify-email")
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + email + "\",\"otp\":\"" + verifyOtp + "\"}"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.email").value(email))
                 .andExpect(jsonPath("$.emailVerified").value(true))
                 .andReturn();
+
+        assertThat(userRepository.findByEmail(email)).isPresent();
+        assertThat(pendingRegistrationRepository.findByEmail(email)).isEmpty();
 
         MockHttpSession verifiedSession = (MockHttpSession) verifyRes.getRequest().getSession(false);
         assertThat(verifiedSession).isNotNull();
@@ -373,7 +394,27 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.emailVerified").value(false))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
 
-        // Duplicate email (different casing) rejected with 409
+        // Before OTP verification, user row is NOT created yet; immediate re-register obeys 60s OTP cooldown
+        assertThat(userRepository.findByEmail("minh.anh@student.edu.vn")).isEmpty();
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .cookie(csrf1.cookie())
+                        .header("X-XSRF-TOKEN", csrf1.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName": "Đăng ký lại ngay",
+                                  "email": "minh.anh@student.edu.vn",
+                                  "password": "StudentPassword123!"
+                                }
+                                """))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("OTP_RESEND_COOLDOWN"));
+
+        // Verify Student 1 email via OTP -> real user created in users table
+        MvcResult verify1 = verifyStudentEmail("minh.anh@student.edu.vn", csrf1);
+        csrf1 = extractUpdatedCsrf(verify1, csrf1);
+
+        // Duplicate email (different casing) after verification rejected with 409 EMAIL_ALREADY_EXISTS
         mockMvc.perform(post("/api/v1/auth/register")
                         .cookie(csrf1.cookie())
                         .header("X-XSRF-TOKEN", csrf1.token())
@@ -381,16 +422,12 @@ class TroLyOnThiIntegrationTests {
                         .content("""
                                 {
                                   "displayName": "Trùng Email",
-                                  "email": "minh.anh@student.edu.vn",
+                                  "email": "MINH.ANH@STUDENT.EDU.VN",
                                   "password": "StudentPassword123!"
                                 }
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_EXISTS"));
-
-        // Verify Student 1 email via OTP, then test standard login
-        MvcResult verify1 = verifyStudentEmail("minh.anh@student.edu.vn", csrf1);
-        csrf1 = extractUpdatedCsrf(verify1, csrf1);
 
         // Student credentials on admin login endpoint MUST fail with generic 401 and create NO session
         CsrfContext studentOnAdminCsrf = fetchCsrf();
@@ -623,7 +660,7 @@ class TroLyOnThiIntegrationTests {
     void cohortsDeleteAndAdminUserManagementWorkEndToEnd() throws Exception {
         // Register & verify Student A
         CsrfContext csrfA = fetchCsrf();
-        MvcResult regA = mockMvc.perform(post("/api/v1/auth/register")
+        mockMvc.perform(post("/api/v1/auth/register")
                         .cookie(csrfA.cookie())
                         .header("X-XSRF-TOKEN", csrfA.token())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -634,11 +671,10 @@ class TroLyOnThiIntegrationTests {
                                   "password": "Password123!"
                                 }
                                 """))
-                .andExpect(status().isCreated())
-                .andReturn();
-        long studentAId = objectMapper.readTree(regA.getResponse().getContentAsString()).get("id").asLong();
+                .andExpect(status().isCreated());
 
         MvcResult verifyA = verifyStudentEmail("lan.cohort@student.edu.vn", csrfA);
+        long studentAId = objectMapper.readTree(verifyA.getResponse().getContentAsString()).get("id").asLong();
         MockHttpSession sessionA = (MockHttpSession) verifyA.getRequest().getSession(false);
         csrfA = extractUpdatedCsrf(verifyA, csrfA);
 

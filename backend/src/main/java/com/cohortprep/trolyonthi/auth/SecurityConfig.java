@@ -112,7 +112,15 @@ public class SecurityConfig {
                 .httpBasic(basic -> basic.disable())
                 .logout(logout -> logout.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/api/v1/health", "/api/v1/auth/csrf").permitAll()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/health",
+                                "/api/v1/auth/csrf",
+                                "/api/v1/auth/oauth/providers",
+                                "/api/v1/auth/oauth/google/authorize",
+                                "/api/v1/auth/oauth/google/callback",
+                                "/api/v1/auth/oauth/google/link-challenge/**"
+                        ).permitAll()
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/auth/register",
@@ -122,6 +130,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/resend-otp",
                                 "/api/v1/auth/forgot-password",
                                 "/api/v1/auth/reset-password",
+                                "/api/v1/auth/oauth/google/token",
+                                "/api/v1/auth/oauth/google/link/confirm",
                                 "/api/v1/auth/logout"
                         ).permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

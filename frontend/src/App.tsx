@@ -1,5 +1,6 @@
 import { Compass } from 'lucide-react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { AccountSecurityPage } from './features/account/pages/AccountSecurityPage';
 import { AdminDashboardPage } from './features/admin/pages/AdminDashboardPage';
 import { AdminUsersPage } from './features/admin/pages/AdminUsersPage';
 import {
@@ -9,6 +10,7 @@ import {
   StudentProtectedRoute,
 } from './features/auth/components/RouteGuards';
 import { AuthProvider, useAuth } from './features/auth/context/AuthContext';
+import { AccountLinkPage } from './features/auth/pages/AccountLinkPage';
 import { AdminLoginPage } from './features/auth/pages/AdminLoginPage';
 import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage';
 import { LoginPage } from './features/auth/pages/LoginPage';
@@ -96,6 +98,14 @@ export function App() {
               </StudentGuestRoute>
             }
           />
+          <Route
+            path="/oauth/link"
+            element={
+              <StudentGuestRoute>
+                <AccountLinkPage />
+              </StudentGuestRoute>
+            }
+          />
 
           <Route
             element={
@@ -108,6 +118,7 @@ export function App() {
             <Route path="/courses" element={<CoursesPage />} />
             <Route path="/courses/:courseId" element={<CoursesPage />} />
             <Route path="/study-together" element={<StudyTogetherPage />} />
+            <Route path="/account" element={<AccountSecurityPage />} />
             <Route
               path="/question-bank"
               element={

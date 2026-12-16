@@ -26,13 +26,8 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
-import org.springframework.security.web.context.SecurityContextRepository;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,9 +37,9 @@ public class AuthService {
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
-    private final SecurityContextRepository securityContextRepository;
-    private final CookieCsrfTokenRepository csrfTokenRepository;
+    private final AuthSessionService sessionService;
     private final EmailOtpService emailOtpService;
+    private final PendingRegistrationService pendingRegistrationService;
     private final EmailVerificationProperties emailVerificationProperties;
     private final String sessionCookieName;
     private final boolean cookieSecure;
@@ -53,9 +48,9 @@ public class AuthService {
             UserService userService,
             PasswordEncoder passwordEncoder,
             AuthenticationManager authenticationManager,
-            SecurityContextRepository securityContextRepository,
-            CookieCsrfTokenRepository csrfTokenRepository,
+            AuthSessionService sessionService,
             EmailOtpService emailOtpService,
+            PendingRegistrationService pendingRegistrationService,
             EmailVerificationProperties emailVerificationProperties,
             @Value("${server.servlet.session.cookie.name:COHORTPREP_SESSION}") String sessionCookieName,
             @Value("${server.servlet.session.cookie.secure:false}") boolean cookieSecure
@@ -63,9 +58,9 @@ public class AuthService {
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
-        this.securityContextRepository = securityContextRepository;
-        this.csrfTokenRepository = csrfTokenRepository;
+        this.sessionService = sessionService;
         this.emailOtpService = emailOtpService;
+        this.pendingRegistrationService = pendingRegistrationService;
         this.emailVerificationProperties = emailVerificationProperties;
         this.sessionCookieName = sessionCookieName;
         this.cookieSecure = cookieSecure;
@@ -73,19 +68,27 @@ public class AuthService {
 
     @Transactional
     public UserProfileResponse register(RegisterRequest request) {
+        userService.ensureEmailAvailableForRegistration(request.email());
         String encodedPassword = passwordEncoder.encode(request.password());
-        boolean autoVerified = !emailVerificationProperties.isRequired();
+
+        if (emailVerificationProperties.isRequired()) {
+            // Chỉ lưu tạm vào pending_registrations và gửi OTP; KHÔNG tạo dòng trong users cho đến khi xác thực OTP
+            PendingRegistration pending = pendingRegistrationService.startOrRefresh(
+                    request.email(),
+                    request.displayName(),
+                    encodedPassword
+            );
+            return UserProfileResponse.pendingRegistration(pending.getEmail(), pending.getDisplayName());
+        }
+
         User createdUser = userService.createUser(
                 request.email(),
                 request.displayName(),
                 encodedPassword,
                 UserRole.STUDENT,
-                autoVerified
+                true
         );
-        if (!autoVerified) {
-            emailOtpService.issueOtp(createdUser, OtpPurpose.VERIFY_EMAIL, false);
-        }
-        return UserProfileResponse.from(createdUser);
+        return userService.toUserProfile(createdUser);
     }
 
     public UserProfileResponse login(
@@ -111,6 +114,31 @@ public class AuthService {
             HttpServletResponse httpResponse
     ) {
         String normalizedEmail = UserService.normalizeEmail(request.email());
+
+        // Kiểm tra trước tài khoản chỉ dùng Google (password_hash = null) để tránh BCrypt warning và báo lỗi đồng nhất
+        Optional<User> preLookup = userService.findByEmail(normalizedEmail);
+        if (preLookup.isPresent() && !preLookup.get().hasPassword()) {
+            User existing = preLookup.get();
+            if (existing.getStatus() != UserStatus.ACTIVE) {
+                throw new DisabledException("Account is disabled");
+            }
+            throw new UnauthorizedException("INVALID_CREDENTIALS", "Email hoặc mật khẩu không chính xác.");
+        }
+
+        // Nếu người dùng mới đăng ký chờ OTP (chưa có trong users) và nhập đúng mật khẩu, hướng dẫn sang bước nhập OTP
+        if (preLookup.isEmpty() && requiredRole == UserRole.STUDENT && emailVerificationProperties.isRequired()) {
+            Optional<PendingRegistration> pendingOpt = pendingRegistrationService.findByEmail(normalizedEmail);
+            if (pendingOpt.isPresent()) {
+                if (passwordEncoder.matches(request.password(), pendingOpt.get().getPasswordHash())) {
+                    throw new ForbiddenException(
+                            "EMAIL_NOT_VERIFIED",
+                            "Email chưa được xác thực OTP. Vui lòng nhập mã OTP đã gửi tới email của bạn để hoàn tất tạo tài khoản."
+                    );
+                }
+                throw new UnauthorizedException("INVALID_CREDENTIALS", "Email hoặc mật khẩu không chính xác.");
+            }
+        }
+
         Authentication authentication = authenticationManager.authenticate(
                 UsernamePasswordAuthenticationToken.unauthenticated(normalizedEmail, request.password())
         );
@@ -131,8 +159,8 @@ public class AuthService {
             );
         }
 
-        establishSession(authentication, httpRequest, httpResponse);
-        return UserProfileResponse.from(user);
+        sessionService.establishSession(authentication, httpRequest, httpResponse);
+        return userService.toUserProfile(user);
     }
 
     public UserProfileResponse verifyEmail(
@@ -140,6 +168,18 @@ public class AuthService {
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
+        // Ưu tiên hoàn tất đăng ký chờ (pending_registrations -> tạo users chính thức sau khi OTP hợp lệ)
+        Optional<User> finalizedPendingUser = pendingRegistrationService.verifyAndFinalizeIfPending(
+                request.email(),
+                request.otp()
+        );
+        if (finalizedPendingUser.isPresent()) {
+            User verifiedUser = finalizedPendingUser.get();
+            sessionService.establishSessionForUser(verifiedUser, httpRequest, httpResponse);
+            return userService.toUserProfile(verifiedUser);
+        }
+
+        // Tương thích ngược với tài khoản cũ đang ở trạng thái email_verified = false trong bảng users
         Long userId = emailOtpService.verifyAndConsumeOtp(
                 request.email(),
                 OtpPurpose.VERIFY_EMAIL,
@@ -150,19 +190,16 @@ public class AuthService {
             throw new DisabledException("Account is disabled");
         }
         User verifiedUser = userService.markEmailVerified(userId);
-
-        UserPrincipal principal = new UserPrincipal(verifiedUser);
-        Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
-                principal,
-                null,
-                principal.getAuthorities()
-        );
-        establishSession(authentication, httpRequest, httpResponse);
-
-        return UserProfileResponse.from(verifiedUser);
+        sessionService.establishSessionForUser(verifiedUser, httpRequest, httpResponse);
+        return userService.toUserProfile(verifiedUser);
     }
 
     public OtpDispatchResponse resendVerificationOtp(ResendOtpRequest request) {
+        Optional<OtpDispatchResponse> pendingResent = pendingRegistrationService.resendOtpIfPending(request.email());
+        if (pendingResent.isPresent()) {
+            return pendingResent.get();
+        }
+
         Optional<User> optionalUser = userService.findByEmail(request.email());
         if (optionalUser.isEmpty()) {
             return new OtpDispatchResponse(
@@ -225,7 +262,7 @@ public class AuthService {
                 .build();
         httpResponse.addHeader(HttpHeaders.SET_COOKIE, clearedSessionCookie.toString());
 
-        rotateCsrfToken(httpRequest, httpResponse);
+        sessionService.rotateCsrfToken(httpRequest, httpResponse);
     }
 
     @Transactional(readOnly = true)
@@ -237,30 +274,6 @@ public class AuthService {
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new DisabledException("Account is disabled");
         }
-        return UserProfileResponse.from(user);
-    }
-
-    private void establishSession(
-            Authentication authentication,
-            HttpServletRequest httpRequest,
-            HttpServletResponse httpResponse
-    ) {
-        if (httpRequest.getSession(false) != null) {
-            httpRequest.changeSessionId();
-        } else {
-            httpRequest.getSession(true);
-        }
-
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication);
-        SecurityContextHolder.setContext(context);
-        securityContextRepository.saveContext(context, httpRequest, httpResponse);
-
-        rotateCsrfToken(httpRequest, httpResponse);
-    }
-
-    private void rotateCsrfToken(HttpServletRequest request, HttpServletResponse response) {
-        CsrfToken newToken = csrfTokenRepository.generateToken(request);
-        csrfTokenRepository.saveToken(newToken, request, response);
+        return userService.toUserProfile(user);
     }
 }

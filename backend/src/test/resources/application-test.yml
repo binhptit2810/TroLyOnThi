@@ -25,3 +25,15 @@ app:
     max-attempts: 5
   brevo:
     enabled: false
+  oauth:
+    google:
+      enabled: true
+      client-id: test-google-client-id.apps.googleusercontent.com
+      client-secret: test-google-client-secret
+      redirect-uri: http://localhost:3000/api/v1/auth/oauth/google/callback
+      frontend-base-url: http://localhost:3000
+      link-challenge-expiry-minutes: 10
+      state-expiry-minutes: 10
+  rate-limit:
+    enabled: true
+    auth-requests-per-minute: 200

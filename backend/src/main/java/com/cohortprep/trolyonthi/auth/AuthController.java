@@ -31,10 +31,16 @@ public class AuthController {
 
     private final AuthService authService;
     private final CookieCsrfTokenRepository csrfTokenRepository;
+    private final AuthRateLimiter rateLimiter;
 
-    public AuthController(AuthService authService, CookieCsrfTokenRepository csrfTokenRepository) {
+    public AuthController(
+            AuthService authService,
+            CookieCsrfTokenRepository csrfTokenRepository,
+            AuthRateLimiter rateLimiter
+    ) {
         this.authService = authService;
         this.csrfTokenRepository = csrfTokenRepository;
+        this.rateLimiter = rateLimiter;
     }
 
     @GetMapping("/csrf")
@@ -55,7 +61,11 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<UserProfileResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<UserProfileResponse> register(
+            @Valid @RequestBody RegisterRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        rateLimiter.checkLimit(httpRequest, "auth_register");
         UserProfileResponse profile = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(profile);
     }
@@ -66,6 +76,7 @@ public class AuthController {
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
+        rateLimiter.checkLimit(httpRequest, "auth_login");
         return authService.login(request, httpRequest, httpResponse);
     }
 
@@ -75,6 +86,7 @@ public class AuthController {
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
+        rateLimiter.checkLimit(httpRequest, "auth_admin_login");
         return authService.loginAdmin(request, httpRequest, httpResponse);
     }
 
@@ -84,21 +96,34 @@ public class AuthController {
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
+        rateLimiter.checkLimit(httpRequest, "auth_verify_email");
         return authService.verifyEmail(request, httpRequest, httpResponse);
     }
 
     @PostMapping("/resend-otp")
-    public OtpDispatchResponse resendOtp(@Valid @RequestBody ResendOtpRequest request) {
+    public OtpDispatchResponse resendOtp(
+            @Valid @RequestBody ResendOtpRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        rateLimiter.checkLimit(httpRequest, "auth_resend_otp");
         return authService.resendVerificationOtp(request);
     }
 
     @PostMapping("/forgot-password")
-    public OtpDispatchResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+    public OtpDispatchResponse forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        rateLimiter.checkLimit(httpRequest, "auth_forgot_password");
         return authService.requestPasswordReset(request);
     }
 
     @PostMapping("/reset-password")
-    public MessageResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+    public MessageResponse resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        rateLimiter.checkLimit(httpRequest, "auth_reset_password");
         return authService.resetPassword(request);
     }
 

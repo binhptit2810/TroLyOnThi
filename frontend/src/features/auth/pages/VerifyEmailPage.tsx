@@ -31,7 +31,7 @@ export function VerifyEmailPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(
     state?.justRegistered
-      ? 'Đăng ký thành công! Mã OTP 6 chữ số đã được gửi tới email của bạn.'
+      ? 'Mã OTP 6 chữ số đã được gửi tới email của bạn. Nhập mã OTP bên dưới để hoàn tất tạo tài khoản.'
       : null,
   );
   const [submitting, setSubmitting] = useState(false);

@@ -1,12 +1,14 @@
 import { Eye, EyeOff } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
-import { ErrorAlert, InfoAlert } from '../../../shared/components/Alerts';
+import { ErrorAlert, InfoAlert, WarningAlert } from '../../../shared/components/Alerts';
 import { AuthLayout } from '../../../shared/components/AuthLayout';
+import { fetchOAuthProviders } from '../api/authApi';
 import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 import { useAuth } from '../context/AuthContext';
+import { mapOAuthErrorCode, type OAuthBannerMessage } from '../utils/oauthErrors';
 
 export function RegisterPage() {
   const { register } = useAuth();
@@ -18,15 +20,40 @@ export function RegisterPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [googleNotice, setGoogleNotice] = useState(false);
+  const [googleConfigured, setGoogleConfigured] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [oauthBanner, setOauthBanner] = useState<OAuthBannerMessage | null>(null);
+  const [googleRegisteredWarning, setGoogleRegisteredWarning] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchOAuthProviders(controller.signal)
+      .then((cfg) => setGoogleConfigured(cfg.googleEnabled))
+      .catch(() => setGoogleConfigured(false));
+    return () => controller.abort();
+  }, []);
+
+  function handleGoogleRegister() {
+    if (googleLoading || submitting) return;
+    setFormError(null);
+    setGoogleRegisteredWarning(null);
+    if (!googleConfigured) {
+      setOauthBanner(mapOAuthErrorCode('GOOGLE_NOT_CONFIGURED'));
+      return;
+    }
+    setGoogleLoading(true);
+    window.location.assign('/api/v1/auth/oauth/google/authorize?mode=login&redirect=%2Foverview');
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (submitting || googleLoading) return;
     setFormError(null);
-    setGoogleNotice(false);
+    setOauthBanner(null);
+    setGoogleRegisteredWarning(null);
 
     const localErrors: Record<string, string> = {};
     if (displayName.trim().length < 2) {
@@ -76,8 +103,12 @@ export function RegisterPage() {
       });
     } catch (err) {
       if (err instanceof ApiError) {
-        setFieldErrors(err.fieldErrors);
-        setFormError(err.message);
+        if (err.code === 'EMAIL_REGISTERED_WITH_GOOGLE') {
+          setGoogleRegisteredWarning(err.message);
+        } else {
+          setFieldErrors(err.fieldErrors);
+          setFormError(err.message);
+        }
       } else {
         setFormError('Không thể hoàn tất đăng ký. Vui lòng thử lại.');
       }
@@ -101,12 +132,27 @@ export function RegisterPage() {
         <GoogleAuthButton
           label="Đăng ký nhanh với Google"
           dividerLabel="hoặc đăng ký bằng email"
-          onClick={() => setGoogleNotice(true)}
+          onClick={handleGoogleRegister}
           disabled={submitting}
+          loading={googleLoading}
+          configured={googleConfigured}
         />
 
-        {googleNotice ? (
-          <InfoAlert message="Đăng ký nhanh bằng tài khoản Google đang được hoàn thiện và sẽ sớm ra mắt. Hiện tại bạn có thể tạo tài khoản bằng email và xác thực OTP." />
+        {oauthBanner?.kind === 'info' ? <InfoAlert message={oauthBanner.text} /> : null}
+        {oauthBanner?.kind === 'error' ? <ErrorAlert message={oauthBanner.text} /> : null}
+        {googleRegisteredWarning ? (
+          <WarningAlert
+            message={googleRegisteredWarning}
+            action={
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleGoogleRegister}
+              >
+                Đăng nhập bằng Google
+              </button>
+            }
+          />
         ) : null}
         {formError ? <ErrorAlert message={formError} /> : null}
 
@@ -127,7 +173,7 @@ export function RegisterPage() {
                 setFieldErrors((prev) => ({ ...prev, displayName: '' }));
               }
             }}
-            disabled={submitting}
+            disabled={submitting || googleLoading}
           />
           {fieldErrors.displayName ? (
             <span className="field-error">{fieldErrors.displayName}</span>
@@ -151,7 +197,7 @@ export function RegisterPage() {
                 setFieldErrors((prev) => ({ ...prev, email: '' }));
               }
             }}
-            disabled={submitting}
+            disabled={submitting || googleLoading}
           />
           {fieldErrors.email ? <span className="field-error">{fieldErrors.email}</span> : null}
           <span className="field-hint">
@@ -178,7 +224,7 @@ export function RegisterPage() {
                     setFieldErrors((prev) => ({ ...prev, password: '' }));
                   }
                 }}
-                disabled={submitting}
+                disabled={submitting || googleLoading}
               />
               <button
                 type="button"
@@ -212,7 +258,7 @@ export function RegisterPage() {
                     setFieldErrors((prev) => ({ ...prev, confirmPassword: '' }));
                   }
                 }}
-                disabled={submitting}
+                disabled={submitting || googleLoading}
               />
               <button
                 type="button"
@@ -237,7 +283,7 @@ export function RegisterPage() {
           <button
             type="submit"
             className="btn btn-primary btn-full auth-submit-btn"
-            disabled={submitting}
+            disabled={submitting || googleLoading}
           >
             {submitting ? (
               <>

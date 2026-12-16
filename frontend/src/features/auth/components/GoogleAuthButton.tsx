@@ -3,6 +3,8 @@ interface GoogleAuthButtonProps {
   dividerLabel?: string;
   onClick: () => void;
   disabled?: boolean;
+  loading?: boolean;
+  configured?: boolean;
 }
 
 function GoogleLogo() {
@@ -33,6 +35,8 @@ export function GoogleAuthButton({
   dividerLabel,
   onClick,
   disabled = false,
+  loading = false,
+  configured = true,
 }: GoogleAuthButtonProps) {
   return (
     <div className="google-auth-block">
@@ -40,11 +44,21 @@ export function GoogleAuthButton({
         type="button"
         className="btn btn-google btn-full"
         onClick={onClick}
-        disabled={disabled}
+        disabled={disabled || loading}
+        aria-busy={loading}
       >
-        <GoogleLogo />
-        <span>{label}</span>
-        <span className="google-soon-tag">Sắp ra mắt</span>
+        {loading ? (
+          <>
+            <span className="spinner spinner-sm" aria-hidden="true" />
+            <span>Đang chuyển tới Google...</span>
+          </>
+        ) : (
+          <>
+            <GoogleLogo />
+            <span>{label}</span>
+            {!configured ? <span className="google-soon-tag">Chưa cấu hình</span> : null}
+          </>
+        )}
       </button>
 
       {dividerLabel ? (

@@ -28,8 +28,11 @@ public class User {
     @Column(name = "display_name", nullable = false, length = 120)
     private String displayName;
 
-    @Column(name = "password_hash", nullable = false, length = 255)
+    @Column(name = "password_hash", length = 255)
     private String passwordHash;
+
+    @Column(name = "avatar_url", length = 500)
+    private String avatarUrl;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
@@ -57,7 +60,7 @@ public class User {
     }
 
     public User(String email, String displayName, String passwordHash, UserRole role, UserStatus status) {
-        this(email, displayName, passwordHash, role, status, false);
+        this(email, displayName, passwordHash, role, status, false, null);
     }
 
     public User(
@@ -68,6 +71,18 @@ public class User {
             UserStatus status,
             boolean emailVerified
     ) {
+        this(email, displayName, passwordHash, role, status, emailVerified, null);
+    }
+
+    public User(
+            String email,
+            String displayName,
+            String passwordHash,
+            UserRole role,
+            UserStatus status,
+            boolean emailVerified,
+            String avatarUrl
+    ) {
         this.email = email;
         this.displayName = displayName;
         this.passwordHash = passwordHash;
@@ -75,6 +90,7 @@ public class User {
         this.status = status;
         this.emailVerified = emailVerified;
         this.emailVerifiedAt = emailVerified ? Instant.now() : null;
+        this.avatarUrl = sanitizeAvatarUrl(avatarUrl);
     }
 
     @PrePersist
@@ -105,6 +121,20 @@ public class User {
 
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    public boolean hasPassword() {
+        return passwordHash != null && !passwordHash.isBlank();
+    }
+
+    public String getAvatarUrl() {
+        return avatarUrl;
+    }
+
+    public void updateAvatarUrlIfEmpty(String candidateUrl) {
+        if ((this.avatarUrl == null || this.avatarUrl.isBlank()) && candidateUrl != null) {
+            this.avatarUrl = sanitizeAvatarUrl(candidateUrl);
+        }
     }
 
     public UserRole getRole() {
@@ -144,5 +174,16 @@ public class User {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    private static String sanitizeAvatarUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return null;
+        }
+        String trimmed = url.trim();
+        if (!(trimmed.startsWith("https://") || trimmed.startsWith("http://"))) {
+            return null;
+        }
+        return trimmed.length() > 500 ? trimmed.substring(0, 500) : trimmed;
     }
 }

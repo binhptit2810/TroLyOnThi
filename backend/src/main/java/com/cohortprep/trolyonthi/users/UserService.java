@@ -1,5 +1,6 @@
 package com.cohortprep.trolyonthi.users;
 
+import com.cohortprep.trolyonthi.common.BadRequestException;
 import com.cohortprep.trolyonthi.common.ConflictException;
 import com.cohortprep.trolyonthi.common.ForbiddenException;
 import com.cohortprep.trolyonthi.common.ResourceNotFoundException;
@@ -14,9 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final AuthProviderRepository authProviderRepository;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, AuthProviderRepository authProviderRepository) {
         this.userRepository = userRepository;
+        this.authProviderRepository = authProviderRepository;
     }
 
     public static String normalizeEmail(String rawEmail) {
@@ -37,9 +40,58 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("USER_NOT_FOUND", "Không tìm thấy tài khoản người dùng."));
     }
 
+    @Transactional(readOnly = true)
+    public List<AuthProvider> getLinkedProviders(Long userId) {
+        return authProviderRepository.findByUserIdOrderByCreatedAtAscIdAsc(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public UserProfileResponse toUserProfile(User user) {
+        return UserProfileResponse.from(user, getLinkedProviders(user.getId()));
+    }
+
+    @Transactional
+    public Optional<User> findAndRefreshUserByGoogleSub(String googleSub, String latestGoogleEmail) {
+        Optional<AuthProvider> providerOpt = authProviderRepository
+                .findByProviderAndProviderUserId(AuthProviderType.GOOGLE, googleSub);
+        if (providerOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        AuthProvider provider = providerOpt.get();
+        String normalizedLatest = normalizeEmail(latestGoogleEmail);
+        if (!normalizedLatest.isBlank() && !normalizedLatest.equals(provider.getProviderEmail())) {
+            // Chỉ cập nhật email hiển thị phía provider, KHÔNG ghi đè users.email chính (Case 7)
+            provider.updateProviderEmail(normalizedLatest);
+            authProviderRepository.saveAndFlush(provider);
+        }
+        Long userId = provider.getUser().getId();
+        return userRepository.findById(userId);
+    }
+
     @Transactional
     public User createUser(String rawEmail, String rawDisplayName, String passwordHash, UserRole role) {
         return createUser(rawEmail, rawDisplayName, passwordHash, role, false);
+    }
+
+    @Transactional(readOnly = true)
+    public void ensureEmailAvailableForRegistration(String rawEmail) {
+        String normalizedEmail = normalizeEmail(rawEmail);
+        Optional<User> existingOpt = userRepository.findByEmail(normalizedEmail);
+        if (existingOpt.isPresent()) {
+            User existing = existingOpt.get();
+            boolean hasGoogleOnly = !existing.hasPassword()
+                    && authProviderRepository.findByUserIdAndProvider(existing.getId(), AuthProviderType.GOOGLE).isPresent();
+            if (hasGoogleOnly) {
+                throw new ConflictException(
+                        "EMAIL_REGISTERED_WITH_GOOGLE",
+                        "Email này đã được đăng ký bằng Google. Vui lòng đăng nhập bằng Google, sau đó bạn có thể thiết lập mật khẩu trong mục Tài khoản & Bảo mật."
+                );
+            }
+            throw new ConflictException(
+                    "EMAIL_ALREADY_EXISTS",
+                    "Email này đã được đăng ký. Vui lòng dùng email khác hoặc đăng nhập."
+            );
+        }
     }
 
     @Transactional
@@ -53,9 +105,7 @@ public class UserService {
         String normalizedEmail = normalizeEmail(rawEmail);
         String trimmedDisplayName = rawDisplayName.trim();
 
-        if (userRepository.existsByEmail(normalizedEmail)) {
-            throw new ConflictException("EMAIL_ALREADY_EXISTS", "Email này đã được đăng ký. Vui lòng dùng email khác hoặc đăng nhập.");
-        }
+        ensureEmailAvailableForRegistration(normalizedEmail);
 
         try {
             User user = new User(
@@ -66,10 +116,153 @@ public class UserService {
                     UserStatus.ACTIVE,
                     emailVerified
             );
-            return userRepository.saveAndFlush(user);
+            User saved = userRepository.saveAndFlush(user);
+            ensureLocalProviderRow(saved);
+            return saved;
         } catch (DataIntegrityViolationException ex) {
-            throw new ConflictException("EMAIL_ALREADY_EXISTS", "Email này đã được đăng ký. Vui lòng dùng email khác hoặc đăng nhập.");
+            throw new ConflictException(
+                    "EMAIL_ALREADY_EXISTS",
+                    "Email này đã được đăng ký. Vui lòng dùng email khác hoặc đăng nhập."
+            );
         }
+    }
+
+    @Transactional
+    public User createGoogleUser(
+            String rawEmail,
+            String rawDisplayName,
+            String avatarUrl,
+            boolean emailVerified,
+            String googleSub
+    ) {
+        String normalizedEmail = normalizeEmail(rawEmail);
+        String displayName = (rawDisplayName == null || rawDisplayName.isBlank())
+                ? deriveDisplayNameFromEmail(normalizedEmail)
+                : trimDisplayName(rawDisplayName);
+
+        // Không tạo mật khẩu ngẫu nhiên hay mặc định: password_hash = null
+        User user = new User(
+                normalizedEmail,
+                displayName,
+                null,
+                UserRole.STUDENT,
+                UserStatus.ACTIVE,
+                emailVerified,
+                avatarUrl
+        );
+        User saved = userRepository.saveAndFlush(user);
+
+        AuthProvider googleProvider = new AuthProvider(
+                saved,
+                AuthProviderType.GOOGLE,
+                googleSub,
+                normalizedEmail
+        );
+        authProviderRepository.saveAndFlush(googleProvider);
+        return saved;
+    }
+
+    @Transactional
+    public User linkGoogleProvider(
+            Long userId,
+            String googleSub,
+            String googleEmail,
+            String avatarUrl,
+            boolean markEmailVerified
+    ) {
+        User user = getById(userId);
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new ForbiddenException("ACCOUNT_DISABLED", "Tài khoản của bạn hiện đang bị vô hiệu hóa.");
+        }
+        if (user.getRole() != UserRole.STUDENT) {
+            throw new ForbiddenException("OAUTH_ROLE_NOT_ALLOWED", "Tài khoản quản trị không hỗ trợ liên kết Google OAuth.");
+        }
+
+        String normalizedGoogleEmail = normalizeEmail(googleEmail);
+
+        Optional<AuthProvider> existingBySub = authProviderRepository
+                .findByProviderAndProviderUserId(AuthProviderType.GOOGLE, googleSub);
+        if (existingBySub.isPresent()) {
+            AuthProvider found = existingBySub.get();
+            if (!found.getUser().getId().equals(user.getId())) {
+                throw new ConflictException(
+                        "GOOGLE_ACCOUNT_ALREADY_LINKED",
+                        "Tài khoản Google này đã được liên kết với một tài khoản khác. Hệ thống không tự động gộp tài khoản."
+                );
+            }
+            if (!normalizedGoogleEmail.equals(found.getProviderEmail())) {
+                found.updateProviderEmail(normalizedGoogleEmail);
+                authProviderRepository.saveAndFlush(found);
+            }
+            user.updateAvatarUrlIfEmpty(avatarUrl);
+            if (markEmailVerified && !user.isEmailVerified()) {
+                user.markEmailVerified();
+            }
+            return userRepository.saveAndFlush(user);
+        }
+
+        Optional<AuthProvider> existingGoogleForUser = authProviderRepository
+                .findByUserIdAndProvider(user.getId(), AuthProviderType.GOOGLE);
+        if (existingGoogleForUser.isPresent()) {
+            throw new ConflictException(
+                    "GOOGLE_PROVIDER_ALREADY_LINKED",
+                    "Tài khoản này đã được liên kết với một tài khoản Google khác. Vui lòng hủy liên kết cũ trước."
+            );
+        }
+
+        try {
+            AuthProvider provider = new AuthProvider(
+                    user,
+                    AuthProviderType.GOOGLE,
+                    googleSub,
+                    normalizedGoogleEmail
+            );
+            authProviderRepository.saveAndFlush(provider);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException(
+                    "GOOGLE_ACCOUNT_ALREADY_LINKED",
+                    "Tài khoản Google này đã được liên kết với một tài khoản khác."
+            );
+        }
+
+        user.updateAvatarUrlIfEmpty(avatarUrl);
+        if (markEmailVerified && !user.isEmailVerified()) {
+            user.markEmailVerified();
+        }
+        return userRepository.saveAndFlush(user);
+    }
+
+    @Transactional
+    public void unlinkGoogleProvider(Long userId) {
+        User user = getById(userId);
+        Optional<AuthProvider> googleOpt = authProviderRepository
+                .findByUserIdAndProvider(user.getId(), AuthProviderType.GOOGLE);
+        if (googleOpt.isEmpty()) {
+            throw new BadRequestException(
+                    "GOOGLE_NOT_LINKED",
+                    "Tài khoản của bạn hiện chưa liên kết với Google."
+            );
+        }
+
+        long totalProviders = authProviderRepository.countByUserId(user.getId());
+        if (!user.hasPassword() || totalProviders <= 1) {
+            throw new BadRequestException(
+                    "CANNOT_UNLINK_LAST_PROVIDER",
+                    "Không thể hủy liên kết Google vì đây là phương thức đăng nhập duy nhất của bạn. Vui lòng thiết lập mật khẩu trước."
+            );
+        }
+
+        authProviderRepository.delete(googleOpt.get());
+        authProviderRepository.flush();
+    }
+
+    @Transactional
+    public User setLocalPassword(Long userId, String encodedPassword) {
+        User user = getById(userId);
+        user.updatePasswordHash(encodedPassword);
+        User saved = userRepository.saveAndFlush(user);
+        ensureLocalProviderRow(saved);
+        return saved;
     }
 
     @Transactional
@@ -82,6 +275,7 @@ public class UserService {
                 admin.markEmailVerified();
                 userRepository.saveAndFlush(admin);
             }
+            ensureLocalProviderRow(admin);
             return false;
         }
         String displayName = (rawDisplayName == null || rawDisplayName.isBlank())
@@ -89,7 +283,8 @@ public class UserService {
                 : rawDisplayName.trim();
         try {
             User admin = new User(normalizedEmail, displayName, passwordHash, UserRole.ADMIN, UserStatus.ACTIVE, true);
-            userRepository.saveAndFlush(admin);
+            User saved = userRepository.saveAndFlush(admin);
+            ensureLocalProviderRow(saved);
             return true;
         } catch (DataIntegrityViolationException ex) {
             return false;
@@ -111,7 +306,9 @@ public class UserService {
         User user = getById(userId);
         user.updatePasswordHash(encodedPassword);
         user.markEmailVerified();
-        return userRepository.saveAndFlush(user);
+        User saved = userRepository.saveAndFlush(user);
+        ensureLocalProviderRow(saved);
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -140,5 +337,31 @@ public class UserService {
         }
         target.updateStatus(newStatus);
         return userRepository.saveAndFlush(target);
+    }
+
+    private void ensureLocalProviderRow(User user) {
+        if (!user.hasPassword()) {
+            return;
+        }
+        if (authProviderRepository.findByUserIdAndProvider(user.getId(), AuthProviderType.LOCAL).isEmpty()) {
+            AuthProvider local = new AuthProvider(
+                    user,
+                    AuthProviderType.LOCAL,
+                    "local:" + user.getId(),
+                    user.getEmail()
+            );
+            authProviderRepository.saveAndFlush(local);
+        }
+    }
+
+    private static String deriveDisplayNameFromEmail(String normalizedEmail) {
+        int at = normalizedEmail.indexOf('@');
+        String local = at > 0 ? normalizedEmail.substring(0, at) : "Người học";
+        return trimDisplayName(local.length() < 2 ? "Người học" : local);
+    }
+
+    private static String trimDisplayName(String raw) {
+        String trimmed = raw.trim();
+        return trimmed.length() > 120 ? trimmed.substring(0, 120) : trimmed;
     }
 }

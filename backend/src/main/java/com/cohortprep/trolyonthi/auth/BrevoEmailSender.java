@@ -116,13 +116,16 @@ public class BrevoEmailSender implements EmailSender {
         return switch (purpose) {
             case VERIFY_EMAIL -> "[Trợ lý ôn thi] Mã OTP xác thực tài khoản của bạn";
             case RESET_PASSWORD -> "[Trợ lý ôn thi] Mã OTP đặt lại mật khẩu";
+            case SET_PASSWORD -> "[Trợ lý ôn thi] Mã OTP xác nhận thiết lập mật khẩu";
         };
     }
 
     private String buildTextBody(String displayName, String otpCode, OtpPurpose purpose, int expiryMinutes) {
-        String actionText = purpose == OtpPurpose.VERIFY_EMAIL
-                ? "xác thực địa chỉ email và kích hoạt tài khoản Trợ lý ôn thi"
-                : "đặt lại mật khẩu tài khoản Trợ lý ôn thi";
+        String actionText = switch (purpose) {
+            case VERIFY_EMAIL -> "xác thực địa chỉ email và kích hoạt tài khoản Trợ lý ôn thi";
+            case RESET_PASSWORD -> "đặt lại mật khẩu tài khoản Trợ lý ôn thi";
+            case SET_PASSWORD -> "xác minh quyền sở hữu và thiết lập mật khẩu đăng nhập cho tài khoản Trợ lý ôn thi";
+        };
         return """
                 Xin chào %s,
 
@@ -138,12 +141,16 @@ public class BrevoEmailSender implements EmailSender {
 
     private String buildHtmlBody(String displayName, String otpCode, OtpPurpose purpose, int expiryMinutes) {
         String escapedName = HtmlUtils.htmlEscape(displayName);
-        String heading = purpose == OtpPurpose.VERIFY_EMAIL
-                ? "Xác thực địa chỉ email"
-                : "Đặt lại mật khẩu tài khoản";
-        String intro = purpose == OtpPurpose.VERIFY_EMAIL
-                ? "Cảm ơn bạn đã đăng ký tài khoản tại <strong>Trợ lý ôn thi</strong>. Vui lòng nhập mã OTP 6 chữ số bên dưới để kích hoạt tài khoản:"
-                : "Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản <strong>Trợ lý ôn thi</strong> của bạn. Hãy nhập mã OTP 6 chữ số bên dưới để tiếp tục:";
+        String heading = switch (purpose) {
+            case VERIFY_EMAIL -> "Xác thực địa chỉ email";
+            case RESET_PASSWORD -> "Đặt lại mật khẩu tài khoản";
+            case SET_PASSWORD -> "Xác nhận thiết lập mật khẩu";
+        };
+        String intro = switch (purpose) {
+            case VERIFY_EMAIL -> "Cảm ơn bạn đã đăng ký tài khoản tại <strong>Trợ lý ôn thi</strong>. Vui lòng nhập mã OTP 6 chữ số bên dưới để kích hoạt tài khoản:";
+            case RESET_PASSWORD -> "Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản <strong>Trợ lý ôn thi</strong> của bạn. Hãy nhập mã OTP 6 chữ số bên dưới để tiếp tục:";
+            case SET_PASSWORD -> "Bạn đang yêu cầu thiết lập mật khẩu đăng nhập cho tài khoản <strong>Trợ lý ôn thi</strong> đã liên kết Google. Nhập mã OTP 6 chữ số bên dưới để xác nhận:";
+        };
 
         return """
                 <!DOCTYPE html>

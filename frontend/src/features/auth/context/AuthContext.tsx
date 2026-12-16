@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { ApiError } from '../../../shared/api/httpClient';
 import {
+  confirmAccountLink,
   fetchCurrentUser,
   loginAccount,
   loginAdminAccount,
@@ -17,6 +18,7 @@ import {
   verifyEmailOtp,
 } from '../api/authApi';
 import type {
+  ConfirmAccountLinkPayload,
   LoginPayload,
   RegisterPayload,
   UserProfile,
@@ -31,6 +33,7 @@ interface AuthContextValue {
   adminLogin: (payload: LoginPayload) => Promise<UserProfile>;
   register: (payload: RegisterPayload) => Promise<UserProfile>;
   verifyEmail: (payload: VerifyEmailPayload) => Promise<UserProfile>;
+  completeAccountLink: (payload: ConfirmAccountLinkPayload) => Promise<UserProfile>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -92,6 +95,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return profile;
   }, []);
 
+  const completeAccountLink = useCallback(async (payload: ConfirmAccountLinkPayload) => {
+    const profile = await confirmAccountLink(payload);
+    setUser(profile);
+    setSessionError(null);
+    return profile;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await logoutAccount();
@@ -109,10 +119,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       adminLogin,
       register,
       verifyEmail,
+      completeAccountLink,
       logout,
       refreshUser,
     }),
-    [user, isLoading, sessionError, login, adminLogin, register, verifyEmail, logout, refreshUser],
+    [
+      user,
+      isLoading,
+      sessionError,
+      login,
+      adminLogin,
+      register,
+      verifyEmail,
+      completeAccountLink,
+      logout,
+      refreshUser,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

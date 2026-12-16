@@ -1,11 +1,13 @@
 import { Eye, EyeOff, MailCheck } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
 import { ErrorAlert, InfoAlert, SuccessAlert, WarningAlert } from '../../../shared/components/Alerts';
 import { AuthLayout } from '../../../shared/components/AuthLayout';
+import { fetchOAuthProviders } from '../api/authApi';
 import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { useAuth } from '../context/AuthContext';
+import { mapOAuthErrorCode, type OAuthBannerMessage } from '../utils/oauthErrors';
 
 interface LoginLocationState {
   from?: string;
@@ -17,22 +19,66 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const state = (location.state as LoginLocationState | null) ?? null;
 
   const [email, setEmail] = useState(state?.registeredEmail ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [googleNotice, setGoogleNotice] = useState(false);
+  const [googleConfigured, setGoogleConfigured] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [oauthBanner, setOauthBanner] = useState<OAuthBannerMessage | null>(null);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchOAuthProviders(controller.signal)
+      .then((cfg) => setGoogleConfigured(cfg.googleEnabled))
+      .catch(() => setGoogleConfigured(false));
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const errCode = searchParams.get('oauthError');
+    if (errCode) {
+      setOauthBanner(mapOAuthErrorCode(errCode));
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  function handleGoogleLogin() {
+    if (googleLoading || submitting) return;
     setFormError(null);
     setUnverifiedEmail(null);
-    setGoogleNotice(false);
+
+    if (!googleConfigured) {
+      setOauthBanner(mapOAuthErrorCode('GOOGLE_NOT_CONFIGURED'));
+      return;
+    }
+
+    setGoogleLoading(true);
+    const redirectTarget =
+      state?.from &&
+      state.from.startsWith('/') &&
+      !state.from.startsWith('/admin') &&
+      state.from !== '/login' &&
+      state.from !== '/register'
+        ? state.from
+        : '/overview';
+    window.location.assign(
+      `/api/v1/auth/oauth/google/authorize?mode=login&redirect=${encodeURIComponent(redirectTarget)}`,
+    );
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (submitting || googleLoading) return;
+    setFormError(null);
+    setUnverifiedEmail(null);
+    setOauthBanner(null);
 
     const localErrors: Record<string, string> = {};
     if (!email.trim()) {
@@ -57,6 +103,7 @@ export function LoginPage() {
         state.from !== '/register' &&
         state.from !== '/verify-email' &&
         state.from !== '/forgot-password' &&
+        state.from !== '/oauth/link' &&
         !state.from.startsWith('/admin')
           ? state.from
           : '/overview';
@@ -91,13 +138,14 @@ export function LoginPage() {
         <GoogleAuthButton
           label="Đăng nhập với Google"
           dividerLabel="hoặc dùng email của bạn"
-          onClick={() => setGoogleNotice(true)}
+          onClick={handleGoogleLogin}
           disabled={submitting}
+          loading={googleLoading}
+          configured={googleConfigured}
         />
 
-        {googleNotice ? (
-          <InfoAlert message="Đăng nhập bằng tài khoản Google đang được hoàn thiện và sẽ sớm ra mắt. Hiện tại bạn có thể đăng nhập bằng email đã xác thực." />
-        ) : null}
+        {oauthBanner?.kind === 'info' ? <InfoAlert message={oauthBanner.text} /> : null}
+        {oauthBanner?.kind === 'error' ? <ErrorAlert message={oauthBanner.text} /> : null}
         {state?.notice ? <SuccessAlert message={state.notice} /> : null}
         {unverifiedEmail ? (
           <WarningAlert
@@ -137,7 +185,7 @@ export function LoginPage() {
                 setFieldErrors((prev) => ({ ...prev, email: '' }));
               }
             }}
-            disabled={submitting}
+            disabled={submitting || googleLoading}
           />
           {fieldErrors.email ? <span className="field-error">{fieldErrors.email}</span> : null}
         </div>
@@ -160,7 +208,7 @@ export function LoginPage() {
                   setFieldErrors((prev) => ({ ...prev, password: '' }));
                 }
               }}
-              disabled={submitting}
+              disabled={submitting || googleLoading}
             />
             <button
               type="button"
@@ -190,7 +238,7 @@ export function LoginPage() {
           <button
             type="submit"
             className="btn btn-primary btn-full auth-submit-btn"
-            disabled={submitting}
+            disabled={submitting || googleLoading}
           >
             {submitting ? (
               <>

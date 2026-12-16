@@ -5,9 +5,12 @@ export interface UserProfile {
   id: number;
   email: string;
   displayName: string;
+  avatarUrl: string | null;
   role: UserRole;
   status: UserStatus;
   emailVerified: boolean;
+  hasPassword: boolean;
+  linkedProviders: string[];
 }
 
 export interface RegisterPayload {
@@ -48,4 +51,50 @@ export interface OtpDispatchResponse {
 
 export interface MessageResponse {
   message: string;
+}
+
+export interface OAuthProvidersConfig {
+  googleEnabled: boolean;
+  googleAuthorizeUrl: string;
+  googleLinkUrl: string;
+}
+
+export interface LinkChallengeInfo {
+  provider: string;
+  email: string;
+  googleEmail: string;
+  targetEmailVerified: boolean;
+  expiresAt: string;
+  message: string;
+}
+
+export interface ConfirmAccountLinkPayload {
+  linkToken: string;
+  password: string;
+}
+
+export interface AuthMethodItem {
+  provider: string;
+  email: string | null;
+  linkedAt: string;
+}
+
+export interface AccountAuthMethods {
+  userId: number;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+  emailVerified: boolean;
+  hasPassword: boolean;
+  googleLinked: boolean;
+  googleEmail: string | null;
+  googleEnabled: boolean;
+  canUnlinkGoogle: boolean;
+  providers: AuthMethodItem[];
+}
+
+export interface SetPasswordPayload {
+  currentPassword?: string;
+  otp?: string;
+  newPassword: string;
 }

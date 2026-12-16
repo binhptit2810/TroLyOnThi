@@ -69,10 +69,25 @@ export function StudentLayout() {
 
           <div className="topbar-right">
             {user ? (
-              <span className="topbar-user-pill" title={user.email}>
-                <User size={15} className="topbar-user-icon" aria-hidden="true" />
+              <NavLink
+                to="/account"
+                className={({ isActive }) =>
+                  `topbar-user-pill topbar-user-link${isActive ? ' active' : ''}`
+                }
+                title={`Tài khoản & Bảo mật (${user.email})`}
+              >
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt=""
+                    className="topbar-user-avatar"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <User size={15} className="topbar-user-icon" aria-hidden="true" />
+                )}
                 <span>{user.displayName}</span>
-              </span>
+              </NavLink>
             ) : null}
             <button
               type="button"

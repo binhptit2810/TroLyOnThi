@@ -53,6 +53,21 @@ app:
     sender-email: ${BREVO_SENDER_EMAIL:}
     sender-name: ${BREVO_SENDER_NAME:Trợ lý ôn thi}
     api-url: ${BREVO_API_URL:https://api.brevo.com/v3/smtp/email}
+  oauth:
+    google:
+      enabled: ${GOOGLE_OAUTH_ENABLED:false}
+      client-id: ${GOOGLE_OAUTH_CLIENT_ID:}
+      client-secret: ${GOOGLE_OAUTH_CLIENT_SECRET:}
+      redirect-uri: ${GOOGLE_OAUTH_REDIRECT_URI:http://localhost:3000/api/v1/auth/oauth/google/callback}
+      frontend-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:3000}
+      authorization-uri: ${GOOGLE_OAUTH_AUTHORIZATION_URI:https://accounts.google.com/o/oauth2/v2/auth}
+      token-uri: ${GOOGLE_OAUTH_TOKEN_URI:https://oauth2.googleapis.com/token}
+      jwks-uri: ${GOOGLE_OAUTH_JWKS_URI:https://www.googleapis.com/oauth2/v3/certs}
+      link-challenge-expiry-minutes: ${APP_LINK_CHALLENGE_EXPIRY_MINUTES:10}
+      state-expiry-minutes: ${APP_OAUTH_STATE_EXPIRY_MINUTES:10}
+  rate-limit:
+    enabled: ${APP_RATE_LIMIT_ENABLED:true}
+    auth-requests-per-minute: ${APP_RATE_LIMIT_AUTH_PER_MINUTE:30}
 
 logging:
   level:
