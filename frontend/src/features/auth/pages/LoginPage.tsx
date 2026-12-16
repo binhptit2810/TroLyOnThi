@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { ApiError } from '../../../shared/api/httpClient';
 import { ErrorAlert, InfoAlert, SuccessAlert, WarningAlert } from '../../../shared/components/Alerts';
 import { AuthLayout } from '../../../shared/components/AuthLayout';
+import { AuthSubmitButton } from '../components/AuthSubmitButton';
 import { fetchOAuthProviders } from '../api/authApi';
 import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { useAuth } from '../context/AuthContext';
@@ -234,22 +235,12 @@ export function LoginPage() {
           </div>
         </div>
 
-        <div className="auth-submit-wrap">
-          <button
-            type="submit"
-            className="btn btn-primary btn-full auth-submit-btn"
-            disabled={submitting || googleLoading}
-          >
-            {submitting ? (
-              <>
-                <span className="spinner spinner-sm spinner-light" aria-hidden="true" />
-                <span>Đang đăng nhập...</span>
-              </>
-            ) : (
-              <span>Đăng nhập</span>
-            )}
-          </button>
-        </div>
+        <AuthSubmitButton
+          label="Đăng nhập"
+          loadingLabel="Đang đăng nhập..."
+          loading={submitting}
+          disabled={submitting || googleLoading}
+        />
       </form>
     </AuthLayout>
   );

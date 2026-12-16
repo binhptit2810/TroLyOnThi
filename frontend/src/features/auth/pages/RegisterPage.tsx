@@ -5,6 +5,7 @@ import { ApiError } from '../../../shared/api/httpClient';
 import { ErrorAlert, InfoAlert, WarningAlert } from '../../../shared/components/Alerts';
 import { AuthLayout } from '../../../shared/components/AuthLayout';
 import { fetchOAuthProviders } from '../api/authApi';
+import { AuthSubmitButton } from '../components/AuthSubmitButton';
 import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 import { useAuth } from '../context/AuthContext';
@@ -279,22 +280,12 @@ export function RegisterPage() {
 
         <PasswordStrengthMeter password={password} />
 
-        <div className="auth-submit-wrap">
-          <button
-            type="submit"
-            className="btn btn-primary btn-full auth-submit-btn"
-            disabled={submitting || googleLoading}
-          >
-            {submitting ? (
-              <>
-                <span className="spinner spinner-sm spinner-light" aria-hidden="true" />
-                <span>Đang tạo tài khoản &amp; gửi OTP...</span>
-              </>
-            ) : (
-              <span>Tạo tài khoản</span>
-            )}
-          </button>
-        </div>
+        <AuthSubmitButton
+          label="Tạo tài khoản"
+          loadingLabel="Đang tạo tài khoản & gửi OTP..."
+          loading={submitting}
+          disabled={submitting || googleLoading}
+        />
       </form>
     </AuthLayout>
   );

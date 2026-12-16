@@ -235,6 +235,11 @@ input {
 /* ===========================
    STUDENT SPLIT-SCREEN AUTH LAYOUT
    =========================== */
+.auth-click-spark-root {
+  width: 100%;
+  min-height: 100dvh;
+}
+
 .auth-split-shell {
   height: 100dvh;
   max-height: 100dvh;
@@ -265,14 +270,23 @@ input {
 .auth-hero-overlay {
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: linear-gradient(
     180deg,
-    rgba(29, 78, 216, 0.24) 0%,
-    rgba(37, 99, 235, 0.1) 46%,
-    rgba(15, 23, 42, 0) 70%,
-    rgba(15, 23, 42, 0.24) 100%
+    rgba(15, 23, 42, 0.44) 0%,
+    rgba(29, 78, 216, 0.32) 38%,
+    rgba(15, 23, 42, 0.08) 68%,
+    rgba(15, 23, 42, 0.34) 100%
   );
   pointer-events: none;
+}
+
+.auth-hero-aurora {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  mix-blend-mode: screen;
 }
 
 .auth-hero-content {
@@ -324,19 +338,31 @@ input {
   line-height: 1.35;
   letter-spacing: -0.02em;
   color: #ffffff;
-  text-shadow: 0 2px 16px rgba(15, 23, 42, 0.16);
-  animation: authFadeSlide 0.35s ease;
+  text-shadow: 0 2px 20px rgba(15, 23, 42, 0.36);
 }
 
 .auth-hero-headline-line {
-  display: block;
+  margin: 0;
 }
 
 .auth-hero-rule {
   width: 132px;
   height: 2px;
   border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.8);
+  background-color: rgba(255, 255, 255, 0.85);
+  transform-origin: left center;
+  animation: authRuleGrow 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes authRuleGrow {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
 }
 
 .auth-hero-dots {
@@ -433,6 +459,17 @@ input {
   line-height: 1.22;
   letter-spacing: -0.025em;
   color: var(--text-primary);
+}
+
+.auth-form-title-blur {
+  margin: 0;
+  justify-content: center;
+}
+
+.auth-glare-wrap {
+  display: block;
+  width: 100%;
+  border: none;
 }
 
 .auth-form-subtitle {
@@ -589,7 +626,7 @@ input {
   padding-top: 2px;
 }
 
-.auth-submit-btn {
+.btn.auth-submit-btn {
   height: 43px;
   border-radius: 10px;
   font-size: 14.5px;
@@ -620,6 +657,11 @@ input {
 }
 
 @media (max-width: 960px) {
+  .auth-click-spark-root {
+    height: auto;
+    max-height: none;
+  }
+
   .auth-split-shell {
     height: auto;
     max-height: none;
