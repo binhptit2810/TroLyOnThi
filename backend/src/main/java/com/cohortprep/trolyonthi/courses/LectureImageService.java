@@ -28,12 +28,15 @@ public class LectureImageService {
     private final ChapterRepository chapterRepository;
     private final LectureImageRepository lectureImageRepository;
     private final HttpClient httpClient;
+    private final LectureImageStorage storage;
 
     public LectureImageService(
             CourseService courseService,
             ChapterRepository chapterRepository,
-            LectureImageRepository lectureImageRepository
+            LectureImageRepository lectureImageRepository,
+            LectureImageStorage storage
     ) {
+        this.storage = storage;
         this.courseService = courseService;
         this.chapterRepository = chapterRepository;
         this.lectureImageRepository = lectureImageRepository;
@@ -69,10 +72,7 @@ public class LectureImageService {
         }
 
         String safeName = sanitizeFileName(file.getOriginalFilename(), detectedType);
-        LectureImage saved = lectureImageRepository.saveAndFlush(
-                new LectureImage(chapter, detectedType, safeName, bytes)
-        );
-        return LectureImageResponse.from(courseId, chapterId, saved);
+        return store(courseId, chapter, detectedType, safeName, bytes);
     }
 
     @Transactional
@@ -125,10 +125,7 @@ public class LectureImageService {
                     : "imported-image";
             String safeName = sanitizeFileName(candidateName, detectedType);
 
-            LectureImage saved = lectureImageRepository.saveAndFlush(
-                    new LectureImage(chapter, detectedType, safeName, bytes)
-            );
-            return LectureImageResponse.from(courseId, chapterId, saved);
+            return store(courseId, chapter, detectedType, safeName, bytes);
         } catch (BadRequestException ex) {
             throw ex;
         } catch (InterruptedException ex) {
@@ -139,14 +136,23 @@ public class LectureImageService {
         }
     }
 
+    private LectureImageResponse store(Long courseId, Chapter chapter, String type, String name, byte[] bytes) {
+        LectureImage image = new LectureImage(chapter, type, name, bytes);
+        storage.externalize(image);
+        return LectureImageResponse.from(courseId, chapter.getId(), lectureImageRepository.saveAndFlush(image));
+    }
+
+    public record ImageContent(String contentType, byte[] bytes) {}
+
     @Transactional(readOnly = true)
-    public LectureImage getOwnedImage(Long ownerId, Long courseId, Long chapterId, Long imageId) {
+    public ImageContent getOwnedImage(Long ownerId, Long courseId, Long chapterId, Long imageId) {
         Chapter chapter = getOwnedChapter(ownerId, courseId, chapterId);
-        return lectureImageRepository.findByIdAndChapterId(imageId, chapter.getId())
+        LectureImage image = lectureImageRepository.findByIdAndChapterId(imageId, chapter.getId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "LECTURE_IMAGE_NOT_FOUND",
                         "Không tìm thấy ảnh trong bài giảng này."
                 ));
+        return new ImageContent(image.getContentType(), storage.read(image));
     }
 
     private Chapter getOwnedChapter(Long ownerId, Long courseId, Long chapterId) {
@@ -154,7 +160,7 @@ public class LectureImageService {
         return chapterRepository.findByIdAndCourseId(chapterId, course.getId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "CHAPTER_NOT_FOUND",
-                        "Không tìm thấy chương trong môn học này."
+                        "Không tìm thấy bài học trong môn này."
                 ));
     }
 

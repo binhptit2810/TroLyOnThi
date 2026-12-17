@@ -9,6 +9,8 @@ import com.cohortprep.trolyonthi.courses.dto.CreateCourseRequest;
 import com.cohortprep.trolyonthi.courses.dto.RenameCourseRequest;
 import com.cohortprep.trolyonthi.users.User;
 import com.cohortprep.trolyonthi.users.UserService;
+import com.cohortprep.trolyonthi.courses.dto.SessionRequest;
+import com.cohortprep.trolyonthi.courses.dto.SessionResponse;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,15 +23,18 @@ public class CourseService {
     private final CourseRepository courseRepository;
     private final ChapterRepository chapterRepository;
     private final UserService userService;
+    private final CourseSessionRepository sessions;
 
     public CourseService(
             CourseRepository courseRepository,
             ChapterRepository chapterRepository,
+            CourseSessionRepository sessions,
             UserService userService
     ) {
         this.courseRepository = courseRepository;
         this.chapterRepository = chapterRepository;
         this.userService = userService;
+        this.sessions = sessions;
     }
 
     @Transactional(readOnly = true)
@@ -40,13 +45,18 @@ public class CourseService {
         }
 
         List<Long> courseIds = courses.stream().map(Course::getId).toList();
+        Map<Long, Long> sessionCounts = new HashMap<>();
+        for (Object[] row : sessions.countsByCourse(courseIds)) {
+            sessionCounts.put((Long) row[0], (Long) row[1]);
+        }
         Map<Long, Long> chapterCounts = new HashMap<>();
         for (Object[] row : chapterRepository.countGroupedByCourseIds(courseIds)) {
             chapterCounts.put((Long) row[0], (Long) row[1]);
         }
 
         return courses.stream()
-                .map(course -> CourseSummaryResponse.from(course, chapterCounts.getOrDefault(course.getId(), 0L)))
+                .map(course -> CourseSummaryResponse.from(course, sessionCounts.getOrDefault(course.getId(), 0L),
+                        chapterCounts.getOrDefault(course.getId(), 0L)))
                 .toList();
     }
 
@@ -55,7 +65,7 @@ public class CourseService {
         User owner = userService.getById(ownerId);
         Course course = new Course(owner, request.name().trim());
         Course saved = courseRepository.saveAndFlush(course);
-        return CourseSummaryResponse.from(saved, 0L);
+        return CourseSummaryResponse.from(saved, 0L, 0L);
     }
 
     @Transactional(readOnly = true)
@@ -65,7 +75,41 @@ public class CourseService {
                 .stream()
                 .map(ChapterResponse::from)
                 .toList();
-        return CourseDetailResponse.from(course, chapters);
+        List<SessionResponse> groups = sessions.findAllByCourseIdOrderByIdAsc(courseId).stream()
+                .map(SessionResponse::from).toList();
+        return CourseDetailResponse.from(course, groups, chapters);
+    }
+
+    @Transactional
+    public SessionResponse createSession(Long ownerId, Long courseId, SessionRequest request) {
+        Course course = getOwnedCourse(courseId, ownerId);
+        return SessionResponse.from(sessions.saveAndFlush(new CourseSession(course, request.name())));
+    }
+
+    @Transactional
+    public SessionResponse renameSession(Long ownerId, Long courseId, Long sessionId, SessionRequest request) {
+        getOwnedCourse(courseId, ownerId);
+        CourseSession session = requireSession(courseId, sessionId);
+        session.rename(request.name());
+        return SessionResponse.from(session);
+    }
+
+    @Transactional
+    public void deleteSession(Long ownerId, Long courseId, Long sessionId) {
+        getOwnedCourse(courseId, ownerId);
+        sessions.delete(requireSession(courseId, sessionId));
+    }
+
+    CourseSession requireSession(Long courseId, Long sessionId) {
+        return sessions.findByIdAndCourseId(sessionId, courseId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "SESSION_NOT_FOUND", "Không tìm thấy buổi học trong môn này."));
+    }
+
+    // Compatibility for clients created before sessions were introduced.
+    CourseSession firstOrCreateSession(Course course) {
+        return sessions.findFirstByCourseIdOrderByIdAsc(course.getId())
+                .orElseGet(() -> sessions.saveAndFlush(new CourseSession(course, "Nội dung chung")));
     }
 
     @Transactional
@@ -74,7 +118,7 @@ public class CourseService {
         course.rename(request.name().trim());
         Course saved = courseRepository.saveAndFlush(course);
         long chapterCount = chapterRepository.countByCourseId(saved.getId());
-        return CourseSummaryResponse.from(saved, chapterCount);
+        return CourseSummaryResponse.from(saved, sessions.countByCourseId(courseId), chapterCount);
     }
 
     @Transactional

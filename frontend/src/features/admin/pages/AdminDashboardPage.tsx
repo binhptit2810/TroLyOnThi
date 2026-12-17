@@ -89,10 +89,10 @@ export function AdminDashboardPage() {
             </article>
 
             <article className="admin-kpi-card">
-              <span className="admin-kpi-label">Môn học &amp; Chương</span>
+              <span className="admin-kpi-label">Môn học &amp; Bài học</span>
               <span className="admin-kpi-value">{overview.totalCourses}</span>
               <span className="admin-kpi-sub">
-                {overview.totalChapters} chương học phần đã tạo
+                {overview.totalChapters} bài học đã tạo
               </span>
             </article>
 

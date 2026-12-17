@@ -74,9 +74,9 @@ export function OverviewPage() {
           <section className="study-hero">
             <div>
               <strong><BookOpen size={19} />{featured ? 'Tiếp tục ôn tập' : 'Bắt đầu ôn tập'}</strong>
-              <h2>{featured?.name ?? 'Học từng chương, vững từng môn.'}</h2>
+              <h2>{featured?.name ?? 'Học từng bài, vững từng môn.'}</h2>
               <p>{featured
-                ? featured.chapterCount ? `${featured.chapterCount} chương · Chọn chương bạn muốn ôn hôm nay.` : 'Thêm chương đầu tiên cho môn học này.'
+                ? featured.chapterCount ? `${featured.sessionCount} buổi · ${featured.chapterCount} bài học · Chọn bài bạn muốn ôn hôm nay.` : featured.sessionCount ? 'Tạo bài học đầu tiên trong buổi học của bạn.' : 'Thêm buổi học rồi tạo bài học đầu tiên.'
                 : 'Tạo môn học đầu tiên hoặc tham gia lớp bằng mã mời.'}</p>
               <div className="panel-head-actions">
                 <Link className="btn btn-primary" to={featured ? `/courses/${featured.id}` : '/courses'}>
@@ -89,7 +89,7 @@ export function OverviewPage() {
           </section>
           <div className="study-stats">
             <Link to="/courses"><BookOpen size={19} />{courses.length} môn học</Link>
-            <Link to="/courses"><Layers size={19} />{totalChapters} chương</Link>
+            <Link to="/courses"><Layers size={19} />{totalChapters} bài học</Link>
             <Link to="/study-together"><Users size={19} />
               {classes.loading || classes.error ? 'Lớp học phần' : `${classes.cohorts.length} lớp học phần`}
             </Link>
@@ -107,7 +107,7 @@ export function OverviewPage() {
                   return (
                     <Link key={course.id} to={`/courses/${course.id}`}>
                       <Icon size={27} />
-                      <span>{course.name}<small>{course.chapterCount} chương</small></span>
+                      <span>{course.name}<small>{course.sessionCount} buổi · {course.chapterCount} bài học</small></span>
                       <ArrowUpRight size={19} />
                     </Link>
                   );

@@ -1,1012 +1,282 @@
-import { useToast } from '../../../shared/components/ToastProvider';
 import {
-  BookOpen,
-  Check,
-  FileText,
-  Layers,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Search,
-  Trash2,
-  X,
+  ArrowUpRight, BookOpen, ChevronDown, FilePenLine, FileText, Layers, Pencil, Plus, Search, Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
 import { ErrorAlert } from '../../../shared/components/Alerts';
 import { EmptyState, LoadingState } from '../../../shared/components/States';
-import {
-  createChapter,
-  createCourse,
-  deleteChapter,
-  deleteCourse,
-  getCourseDetail,
-  listCourses,
-  renameChapter,
-  renameCourse,
-} from '../api/coursesApi';
+import { useToast } from '../../../shared/components/ToastProvider';
+import * as api from '../api/coursesApi';
+import { CourseDialog, type Target } from '../components/CourseDialog';
 import type { Chapter, CourseDetail, CourseSummary } from '../types';
 
+const fold = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').trim();
+const number = (value: number) => String(value).padStart(2, '0');
+const editLabels = { course: 'môn học', session: 'buổi học', lesson: 'bài học' };
+
+function Tools({ item, open }: { item: Omit<Target, 'action'>; open: (target: Target) => void }) {
+  const label = editLabels[item.kind] + ' ' + item.name;
+  return (
+    <div className="library-tools">
+      <button className="library-tool" aria-label={'Sửa ' + label}
+        title={item.kind === 'lesson' ? 'Đổi tên hoặc chuyển buổi' : 'Đổi tên'}
+        onClick={() => open({ ...item, action: 'edit' })}><Pencil size={16} /></button>
+      <button className="library-tool danger" aria-label={'Xóa ' + label} title="Xóa"
+        onClick={() => open({ ...item, action: 'delete' })}><Trash2 size={16} /></button>
+    </div>
+  );
+}
+
+function Filter({ label, value, change }: { label: string; value: string; change: (s: string) => void }) {
+  return (
+    <label className="search-box">
+      <Search className="search-box-icon" size={17} />
+      <input className="search-input" type="search" placeholder={label} aria-label={label}
+        value={value} onChange={event => change(event.target.value)} />
+    </label>
+  );
+}
+
 export function CoursesPage() {
-  const notify = useToast();
-  const { courseId: rawCourseId } = useParams();
+  const { courseId } = useParams();
+  const [params] = useSearchParams();
   const navigate = useNavigate();
-
-  const routeCourseId = useMemo(() => {
-    if (!rawCourseId) return null;
-    const parsed = Number(rawCourseId);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : -1;
-  }, [rawCourseId]);
-
-  // Left column: course list
-  const [courses, setCourses] = useState<CourseSummary[]>([]);
-  const [loadingList, setLoadingList] = useState(true);
-  const [listError, setListError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-
-  // Active selected course detail (right column)
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [courseDetail, setCourseDetail] = useState<CourseDetail | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-  const [detailError, setDetailError] = useState<string | null>(null);
-
-  // Create course modal
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newCourseName, setNewCourseName] = useState('');
-  const [createCourseError, setCreateCourseError] = useState<string | null>(null);
-  const [creatingCourse, setCreatingCourse] = useState(false);
-
-  // Rename selected course inline
-  const [editingCourse, setEditingCourse] = useState(false);
-  const [courseNameDraft, setCourseNameDraft] = useState('');
-  const [courseRenameError, setCourseRenameError] = useState<string | null>(null);
-  const [savingCourseName, setSavingCourseName] = useState(false);
-
-  // Add chapter inline panel
-  const [showAddChapter, setShowAddChapter] = useState(false);
-  const [chapterName, setChapterName] = useState('');
-  const [chapterPosition, setChapterPosition] = useState('');
-  const [createChapterError, setCreateChapterError] = useState<string | null>(null);
-  const [creatingChapter, setCreatingChapter] = useState(false);
-
-  // Rename chapter inline
-  const [editingChapterId, setEditingChapterId] = useState<number | null>(null);
-  const [chapterNameDraft, setChapterNameDraft] = useState('');
-  const [chapterRenameError, setChapterRenameError] = useState<string | null>(null);
-  const [savingChapterName, setSavingChapterName] = useState(false);
-
-  // Delete confirmations
-  const [confirmDeleteCourse, setConfirmDeleteCourse] = useState(false);
-  const [deletingCourse, setDeletingCourse] = useState(false);
-  const [confirmDeleteChapterId, setConfirmDeleteChapterId] = useState<number | null>(null);
-  const [deletingChapterId, setDeletingChapterId] = useState<number | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-
-  const loadCourseList = useCallback(async (signal?: AbortSignal) => {
-    setLoadingList(true);
-    setListError(null);
-    try {
-      const items = await listCourses(signal);
-      setCourses(items);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setListError(
-        err instanceof ApiError
-          ? err.message
-          : 'Không thể tải danh sách môn học. Vui lòng thử lại.',
-      );
-    } finally {
-      if (!signal?.aborted) {
-        setLoadingList(false);
-      }
-    }
-  }, []);
+  const notify = useToast();
+  const [courses, setCourses] = useState<CourseSummary[] | null>(null);
+  const [detail, setDetail] = useState<CourseDetail | null>(null);
+  const [listError, setListError] = useState('');
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [subject, setSubject] = useState('');
+  const [query, setQuery] = useState('');
+  const [target, setTarget] = useState<Target | null>(null);
+  const [closed, setClosed] = useState<number[]>([]);
+  const id = courseId ? Number(courseId) : courses?.[0]?.id;
+  const course = detail?.id === id ? detail : null;
+  const activeCourse = courses?.find(item => item.id === id);
+  const focus = Number(params.get('session'));
+  const refresh = () => setRevision(previous => previous + 1);
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadCourseList(controller.signal);
-    return () => controller.abort();
-  }, [loadCourseList]);
-
-  // Determine which course ID should be active
-  useEffect(() => {
-    if (routeCourseId !== null) {
-      setSelectedId(routeCourseId);
-      return;
-    }
-    if (!loadingList) {
-      if (courses.length > 0) {
-        setSelectedId((prev) =>
-          prev && courses.some((c) => c.id === prev) ? prev : courses[0].id,
-        );
-      } else {
-        setSelectedId(null);
-      }
-    }
-  }, [routeCourseId, courses, loadingList]);
-
-  // Load right-column detail whenever selectedId changes
-  const loadCourseDetail = useCallback(async (id: number, signal?: AbortSignal) => {
-    if (id <= 0) {
-      setCourseDetail(null);
-      setDetailError('Mã môn học không hợp lệ.');
-      setLoadingDetail(false);
-      return;
-    }
-    setLoadingDetail(true);
-    setDetailError(null);
-    setEditingCourse(false);
-    setEditingChapterId(null);
-    setShowAddChapter(false);
-    setConfirmDeleteCourse(false);
-    setConfirmDeleteChapterId(null);
-    setActionError(null);
-    try {
-      const detail = await getCourseDetail(id, signal);
-      setCourseDetail(detail);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setCourseDetail(null);
-      setDetailError(
-        err instanceof ApiError
-          ? err.message
-          : 'Không thể tải danh sách chương của môn học này.',
-      );
-    } finally {
-      if (!signal?.aborted) {
-        setLoadingDetail(false);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    if (selectedId === null) {
-      setCourseDetail(null);
-      setDetailError(null);
-      return;
-    }
-    const controller = new AbortController();
-    void loadCourseDetail(selectedId, controller.signal);
-    return () => controller.abort();
-  }, [selectedId, loadCourseDetail]);
-
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-
-  const filteredCourses = useMemo(() => {
-    if (!normalizedQuery) return courses;
-    return courses.filter((course) => {
-      if (course.name.toLowerCase().includes(normalizedQuery)) return true;
-      if (courseDetail && courseDetail.id === course.id) {
-        return courseDetail.chapters.some((ch) =>
-          ch.name.toLowerCase().includes(normalizedQuery),
-        );
-      }
-      return false;
+    const { signal } = controller;
+    setListError('');
+    api.listCourses(signal).then(data => {
+      if (!signal.aborted) setCourses(data);
+    }).catch(err => {
+      if (!signal.aborted) setListError(err instanceof ApiError ? err.message : 'Không thể tải danh sách môn học.');
     });
-  }, [courses, courseDetail, normalizedQuery]);
+    return () => controller.abort();
+  }, [revision]);
 
-  const filteredChapters = useMemo(() => {
-    if (!courseDetail) return [];
-    if (!normalizedQuery) return courseDetail.chapters;
-    if (courseDetail.name.toLowerCase().includes(normalizedQuery)) {
-      return courseDetail.chapters;
-    }
-    return courseDetail.chapters.filter((ch) =>
-      ch.name.toLowerCase().includes(normalizedQuery),
-    );
-  }, [courseDetail, normalizedQuery]);
+  useEffect(() => {
+    setClosed([]);
+    setQuery('');
+    setTarget(null);
+  }, [id]);
 
-  function handleSelectCourse(courseId: number) {
-    setSelectedId(courseId);
-    navigate(`/courses/${courseId}`);
-  }
-
-  function openCreateModal() {
-    setNewCourseName('');
-    setCreateCourseError(null);
-    setShowCreateModal(true);
-  }
-
-  async function handleCreateCourse(event: FormEvent) {
-    event.preventDefault();
-    setCreateCourseError(null);
-
-    const trimmed = newCourseName.trim();
-    if (trimmed.length < 2) {
-      setCreateCourseError('Tên môn học phải có ít nhất 2 ký tự.');
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setDetail(null);
+    setError('');
+    if (id === undefined) return;
+    if (!Number.isSafeInteger(id) || id < 1) {
+      setError('Đường dẫn môn học không hợp lệ.');
       return;
     }
+    api.getCourseDetail(id, signal).then(data => {
+      if (!signal.aborted) setDetail(data);
+    }).catch(err => {
+      if (!signal.aborted) setError(err instanceof ApiError ? err.message : 'Không thể tải buổi học.');
+    });
+    return () => controller.abort();
+  }, [id, revision]);
 
-    setCreatingCourse(true);
-    try {
-      const created = await createCourse(trimmed);
-      notify('Đã tạo môn học.');
-      setCourses((prev) => [created, ...prev]);
-      setShowCreateModal(false);
-      setNewCourseName('');
-      setSelectedId(created.id);
-      navigate(`/courses/${created.id}`);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setCreateCourseError(err.fieldErrors.name ?? err.message);
+  useEffect(() => {
+    if (course && focus) {
+      setClosed(previous => previous.filter(value => value !== focus));
+      document.getElementById('session-' + focus)?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [course, focus]);
+
+  useEffect(() => {
+    const item = document.querySelector<HTMLElement>('.library-index [aria-current]');
+    if (item && window.matchMedia('(max-width: 820px)').matches) {
+      const list = item.parentElement!;
+      list.scrollLeft = item.offsetLeft - list.offsetLeft - 2;
+    }
+  }, [activeCourse, subject]);
+
+  async function save(name: string, sessionId: number, position?: number) {
+    if (!target) return;
+    const { kind, action, id: itemId } = target;
+    if (kind === 'course') {
+      if (action === 'create') {
+        const created = await api.createCourse(name);
+        setSubject('');
+        navigate('/courses/' + created.id);
+      } else if (action === 'edit') {
+        await api.renameCourse(itemId!, name);
       } else {
-        setCreateCourseError('Không thể tạo môn học mới. Vui lòng thử lại.');
-      }
-    } finally {
-      setCreatingCourse(false);
-    }
-  }
-
-  function startRenameCourse() {
-    if (!courseDetail) return;
-    setCourseNameDraft(courseDetail.name);
-    setCourseRenameError(null);
-    setEditingCourse(true);
-  }
-
-  async function handleRenameCourseSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!courseDetail) return;
-    setCourseRenameError(null);
-
-    const trimmed = courseNameDraft.trim();
-    if (trimmed.length < 2) {
-      setCourseRenameError('Tên môn học phải có ít nhất 2 ký tự.');
-      return;
-    }
-
-    setSavingCourseName(true);
-    try {
-      const updated = await renameCourse(courseDetail.id, trimmed);
-      notify('Đã đổi tên môn học.');
-      setCourseDetail((prev) =>
-        prev ? { ...prev, name: updated.name, updatedAt: updated.updatedAt } : prev,
-      );
-      setCourses((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-      setEditingCourse(false);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setCourseRenameError(err.fieldErrors.name ?? err.message);
-      } else {
-        setCourseRenameError('Không thể đổi tên môn học. Vui lòng thử lại.');
-      }
-    } finally {
-      setSavingCourseName(false);
-    }
-  }
-
-  async function handleAddChapter(event: FormEvent) {
-    event.preventDefault();
-    if (!courseDetail) return;
-    setCreateChapterError(null);
-
-    const trimmed = chapterName.trim();
-    if (trimmed.length < 2) {
-      setCreateChapterError('Tên chương phải có ít nhất 2 ký tự.');
-      return;
-    }
-
-    let parsedPosition: number | undefined;
-    if (chapterPosition.trim() !== '') {
-      const num = Number(chapterPosition.trim());
-      if (!Number.isInteger(num) || num < 1) {
-        setCreateChapterError('Thứ tự chương phải là số nguyên lớn hơn hoặc bằng 1.');
-        return;
-      }
-      parsedPosition = num;
-    }
-
-    setCreatingChapter(true);
-    try {
-      const created = await createChapter(courseDetail.id, {
-        name: trimmed,
-        ...(parsedPosition !== undefined ? { position: parsedPosition } : {}),
-      });
-      notify('Đã thêm chương.');
-      setCourseDetail((prev) => {
-        if (!prev) return prev;
-        const nextChapters = [...prev.chapters, created].sort(
-          (a, b) => a.position - b.position || a.id - b.id,
-        );
-        return { ...prev, chapters: nextChapters };
-      });
-      setCourses((prev) =>
-        prev.map((c) =>
-          c.id === courseDetail.id ? { ...c, chapterCount: c.chapterCount + 1 } : c,
-        ),
-      );
-      setChapterName('');
-      setChapterPosition('');
-      setShowAddChapter(false);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setCreateChapterError(
-          err.fieldErrors.name ?? err.fieldErrors.position ?? err.message,
-        );
-      } else {
-        setCreateChapterError('Không thể thêm chương mới. Vui lòng thử lại.');
-      }
-    } finally {
-      setCreatingChapter(false);
-    }
-  }
-
-  function startRenameChapter(chapter: Chapter) {
-    setEditingChapterId(chapter.id);
-    setChapterNameDraft(chapter.name);
-    setChapterRenameError(null);
-  }
-
-  function cancelRenameChapter() {
-    setEditingChapterId(null);
-    setChapterNameDraft('');
-    setChapterRenameError(null);
-  }
-
-  async function handleRenameChapterSubmit(event: FormEvent, chapterId: number) {
-    event.preventDefault();
-    if (!courseDetail) return;
-    setChapterRenameError(null);
-
-    const trimmed = chapterNameDraft.trim();
-    if (trimmed.length < 2) {
-      setChapterRenameError('Tên chương phải có ít nhất 2 ký tự.');
-      return;
-    }
-
-    setSavingChapterName(true);
-    try {
-      const updated = await renameChapter(courseDetail.id, chapterId, trimmed);
-      notify('Đã đổi tên chương.');
-      setCourseDetail((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          chapters: prev.chapters.map((ch) => (ch.id === chapterId ? updated : ch)),
-        };
-      });
-      cancelRenameChapter();
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setChapterRenameError(err.fieldErrors.name ?? err.message);
-      } else {
-        setChapterRenameError('Không thể đổi tên chương. Vui lòng thử lại.');
-      }
-    } finally {
-      setSavingChapterName(false);
-    }
-  }
-
-  async function handleConfirmDeleteCourse() {
-    if (!courseDetail) return;
-    setDeletingCourse(true);
-    setActionError(null);
-    try {
-      await deleteCourse(courseDetail.id);
-      notify('Đã xóa môn học.');
-      const remaining = courses.filter((c) => c.id !== courseDetail.id);
-      setCourses(remaining);
-      setConfirmDeleteCourse(false);
-      if (remaining.length > 0) {
-        setSelectedId(remaining[0].id);
-        navigate(`/courses/${remaining[0].id}`, { replace: true });
-      } else {
-        setSelectedId(null);
-        setCourseDetail(null);
+        await api.deleteCourse(itemId!);
+        setCourses(items => items?.filter(item => item.id !== itemId) ?? []);
         navigate('/courses', { replace: true });
       }
-    } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.message
-          : 'Không thể xóa môn học này. Vui lòng thử lại.',
-      );
-    } finally {
-      setDeletingCourse(false);
+    } else if (course) {
+      let destination = sessionId;
+      if (kind === 'session') {
+        if (action === 'create') destination = (await api.createSession(course.id, name)).id;
+        else if (action === 'edit') destination = (await api.renameSession(course.id, itemId!, name)).id;
+        else await api.deleteSession(course.id, itemId!);
+      } else if (action === 'create') {
+        const lesson = await api.createChapter(course.id, { name, sessionId, position });
+        notify('Đã tạo bài học.');
+        navigate(`/courses/${course.id}/chapters/${lesson.id}/lecture`);
+        return;
+      } else if (action === 'edit') {
+        await api.renameChapter(course.id, itemId!, name, sessionId);
+      } else {
+        await api.deleteChapter(course.id, itemId!);
+      }
+      setQuery('');
+      if (action === 'delete') setClosed(ids => ids.filter(value => value !== itemId));
+      navigate('/courses/' + course.id + (destination ? '?session=' + destination : ''), { replace: true });
+    } else {
+      throw new Error();
     }
+    notify('Đã ' + ({ create: 'tạo', edit: 'cập nhật', delete: 'xóa' })[action] + ' ' + editLabels[kind] + '.');
+    refresh();
   }
 
-  async function handleConfirmDeleteChapter(chapterId: number) {
-    if (!courseDetail) return;
-    setDeletingChapterId(chapterId);
-    setActionError(null);
-    try {
-      await deleteChapter(courseDetail.id, chapterId);
-      notify('Đã xóa chương.');
-      setCourseDetail((prev) =>
-        prev
-          ? { ...prev, chapters: prev.chapters.filter((ch) => ch.id !== chapterId) }
-          : prev,
-      );
-      setCourses((prev) =>
-        prev.map((c) =>
-          c.id === courseDetail.id
-            ? { ...c, chapterCount: Math.max(0, c.chapterCount - 1) }
-            : c,
-        ),
-      );
-      setConfirmDeleteChapterId(null);
-    } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.message
-          : 'Không thể xóa chương này. Vui lòng thử lại.',
-      );
-    } finally {
-      setDeletingChapterId(null);
-    }
+  const newCourse = () => setTarget({ kind: 'course', action: 'create' });
+  const newSession = () => setTarget({ kind: 'session', action: 'create' });
+  const filtered = courses?.filter(item => fold(item.name).includes(fold(subject))) ?? [];
+  const bySession = new Map<number, Chapter[]>();
+  for (const lesson of course?.chapters ?? []) {
+    const list = bySession.get(lesson.sessionId) ?? [];
+    list.push(lesson);
+    bySession.set(lesson.sessionId, list);
   }
+  const keyword = fold(query);
+  const groups = course?.sessions.map((group, index) => {
+    const lessons = bySession.get(group.id) ?? [];
+    const matched = fold(group.name).includes(keyword);
+    const visible = lessons.filter(lesson => matched || fold(lesson.name).includes(keyword));
+    return { group, index, lessons, visible, matched };
+  }).filter(row => row.matched || row.visible.length) ?? [];
+  const retry = <button className="btn btn-secondary" onClick={refresh}>Thử lại</button>;
 
   return (
-    <div className="section-stack">
-      <div className="page-header banner-book tint-sun">
-        <div>
-          <h1 className="page-title">Môn học</h1>
-          <p className="page-subtitle">
-            Chọn một môn để quản lý chương và lưu, chỉnh sửa nội dung bài giảng.
-          </p>
-        </div>
-
-        <button type="button" className="btn btn-primary" onClick={openCreateModal}>
-          <Plus size={18} />
-          <span>Thêm môn học</span>
-        </button>
+    <div className="library section-stack">
+      <div className="study-heading">
+        <h1 className="page-title">Môn học</h1>
+        <button className="btn btn-primary" onClick={newCourse}><Plus size={18} /> Thêm môn học</button>
       </div>
-
-      {loadingList ? (
-        <LoadingState label="Đang tải danh sách môn học..." />
-      ) : listError ? (
-        <ErrorAlert
-          message={listError}
-          action={
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => void loadCourseList()}
-            >
-              <RefreshCw size={14} />
-              <span>Thử lại</span>
-            </button>
-          }
-        />
-      ) : courses.length === 0 && routeCourseId === null ? (
-        <EmptyState
-          icon={<BookOpen size={24} />}
-          title="Chưa có môn học nào"
-          description="Bắt đầu bằng cách tạo môn học đầu tiên, sau đó thêm các chương học phần để tổ chức lộ trình ôn thi của bạn."
-          action={
-            <button type="button" className="btn btn-primary" onClick={openCreateModal}>
-              <Plus size={17} />
-              <span>Thêm môn học đầu tiên</span>
-            </button>
-          }
-        />
+      {listError && <ErrorAlert message={listError} action={retry} />}
+      {!courses ? !listError && <LoadingState label="Đang tải môn học…" /> : courses.length === 0 ? (
+        <div className="library-start">
+          <img src="/hoc-vui/mascot.svg" alt="" />
+          <h2>Tạo môn học đầu tiên</h2>
+          <p>Chia môn học thành từng buổi. Trong mỗi buổi, bạn có thể thêm nhiều bài học và tài liệu.</p>
+          <button className="btn btn-primary" onClick={newCourse}><Plus size={18} /> Tạo môn học</button>
+        </div>
       ) : (
-        <div className="courses-grid-layout">
-          {/* Left Column: Danh sách môn (Figma 1:354) */}
-          <aside className="courses-sidebar-card" aria-label="Danh sách môn học">
-            <div className="sidebar-header">
-              <h2 className="sidebar-title">Danh sách môn</h2>
-              <span className="sidebar-count">{courses.length} môn</span>
-            </div>
-
-            <div className="search-box">
-              <Search size={16} className="search-box-icon" aria-hidden="true" />
-              <input
-                type="search"
-                className="search-input"
-                placeholder="Tìm môn học hoặc chương..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                aria-label="Tìm môn học hoặc chương"
-              />
-            </div>
-
-            {filteredCourses.length === 0 ? (
-              <div style={{ padding: '20px 8px', textAlign: 'center', color: '#64748b' }}>
-                Không tìm thấy môn học phù hợp với &ldquo;{searchQuery}&rdquo;.
-              </div>
-            ) : (
-              <div className="course-listbox" role="listbox" aria-label="Danh sách môn học">
-                {filteredCourses.map((course) => {
-                  const isSelected = selectedId === course.id;
-                  return (
-                    <button
-                      key={course.id}
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      className={`course-option${isSelected ? ' selected' : ''}`}
-                      onClick={() => handleSelectCourse(course.id)}
-                    >
-                      <span className="course-option-title">{course.name}</span>
-                      <span className="course-option-meta">
-                        {course.chapterCount} chương • Bộ câu hỏi sắp ra mắt
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+        <div className="library-grid">
+          <aside className="library-index">
+            <h2>Môn của bạn <span>{courses.length}</span></h2>
+            <Filter label="Tìm môn học" value={subject} change={setSubject} />
+            <nav aria-label="Danh sách môn học">
+              {filtered.map(item => (
+                <Link key={item.id} to={'/courses/' + item.id} aria-current={item.id === id ? 'page' : undefined}>
+                  <i><BookOpen size={20} /></i>
+                  <span>{item.name}<small>{item.sessionCount} buổi · {item.chapterCount} bài học</small></span>
+                </Link>
+              ))}
+              {!filtered.length && <p>Không có môn phù hợp.</p>}
+            </nav>
           </aside>
-
-          {/* Right Column: Chương học phần (Figma 1:385) */}
-          <section className="chapters-panel-card" aria-label="Chương học phần">
-            {loadingDetail ? (
-              <LoadingState label="Đang tải chương học phần..." />
-            ) : detailError ? (
-              <ErrorAlert
-                message={detailError}
-                action={
-                  selectedId && selectedId > 0 ? (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => void loadCourseDetail(selectedId)}
-                    >
-                      <RefreshCw size={14} />
-                      <span>Thử lại</span>
-                    </button>
-                  ) : null
-                }
-              />
-            ) : !courseDetail ? (
-              <EmptyState
-                icon={<Layers size={24} />}
-                title="Chọn một môn học để xem chương"
-                description="Chọn môn ở cột bên trái để xem, thêm mới hoặc đổi tên các chương học phần."
-              />
-            ) : (
+          <section className="library-main" aria-label="Nội dung môn học">
+            {error ? <ErrorAlert message={error} action={retry} /> : !course ? <LoadingState label="Đang tải buổi học…" /> : (
               <>
-                <div className="chapters-panel-head">
-                  {editingCourse ? (
-                    <form
-                      className="form-stack"
-                      style={{ width: '100%', gap: 10 }}
-                      onSubmit={handleRenameCourseSubmit}
-                      noValidate
-                    >
-                      <div className="panel-eyebrow">Đổi tên môn học</div>
-                      <div className="inline-row">
-                        <div className="form-field">
-                          <input
-                            type="text"
-                            aria-label="Tên môn học mới"
-                            className={`form-input form-input-sm${courseRenameError ? ' has-error' : ''}`}
-                            value={courseNameDraft}
-                            onChange={(e) => {
-                              setCourseNameDraft(e.target.value);
-                              if (courseRenameError) setCourseRenameError(null);
-                            }}
-                            disabled={savingCourseName}
-                            autoFocus
-                          />
-                        </div>
-                        <button
-                          type="submit"
-                          className="btn btn-primary btn-sm"
-                          disabled={savingCourseName}
-                        >
-                          {savingCourseName ? (
-                            <span className="spinner spinner-sm spinner-light" aria-hidden="true" />
-                          ) : (
-                            <Check size={15} />
-                          )}
-                          <span>Lưu</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => setEditingCourse(false)}
-                          disabled={savingCourseName}
-                        >
-                          <X size={15} />
-                          <span>Hủy</span>
-                        </button>
-                      </div>
-                      {courseRenameError ? <ErrorAlert message={courseRenameError} /> : null}
-                    </form>
-                  ) : (
-                    <>
-                      <div>
-                        <div className="panel-eyebrow">Chương học phần</div>
-                        <h2 className="panel-course-title">{courseDetail.name}</h2>
-                      </div>
-
-                      <div className="panel-head-actions">
-                        <span className="pill pill-neutral">
-                          {courseDetail.chapters.length} chương
-                        </span>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={startRenameCourse}
-                        >
-                          <Pencil size={14} />
-                          <span>Đổi tên môn</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-danger-outline btn-sm"
-                          onClick={() => {
-                            setActionError(null);
-                            setConfirmDeleteCourse((prev) => !prev);
-                          }}
-                        >
-                          <Trash2 size={14} />
-                          <span>Xóa môn</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          onClick={() => {
-                            setCreateChapterError(null);
-                            setShowAddChapter((prev) => !prev);
-                          }}
-                        >
-                          <Plus size={15} />
-                          <span>Thêm chương</span>
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                {actionError ? <ErrorAlert message={actionError} /> : null}
-
-                {confirmDeleteCourse ? (
-                  <div className="confirm-inline-bar">
-                    <span>
-                      Xóa môn <strong>{courseDetail.name}</strong> cùng toàn bộ{' '}
-                      {courseDetail.chapters.length} chương bên trong? Thao tác này không thể hoàn tác.
-                    </span>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button
-                        type="button"
-                        className="btn btn-danger-outline btn-sm"
-                        disabled={deletingCourse}
-                        onClick={() => void handleConfirmDeleteCourse()}
-                      >
-                        {deletingCourse ? (
-                          <span className="spinner spinner-sm" aria-hidden="true" />
-                        ) : (
-                          <Trash2 size={14} />
-                        )}
-                        <span>Xác nhận xóa</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        disabled={deletingCourse}
-                        onClick={() => setConfirmDeleteCourse(false)}
-                      >
-                        Hủy
-                      </button>
+                <header className="library-cover">
+                  <div>
+                    <div className="library-kicker"><Layers size={16} /> {course.sessions.length} buổi học <span>·</span> {course.chapters.length} bài học</div>
+                    <h2>{course.name}</h2>
+                    <div className="library-row">
+                      <button className="btn btn-primary" onClick={newSession}><Plus size={17} /> Thêm buổi học</button>
+                      <Tools open={setTarget} item={{ kind: 'course', id: course.id, name: course.name,
+                        warning: `Toàn bộ ${course.sessions.length} buổi, ${course.chapters.length} bài học và tài liệu trong môn sẽ bị xóa.` }} />
                     </div>
                   </div>
-                ) : null}
-
-                {showAddChapter ? (
-                  <form className="inline-form-box" onSubmit={handleAddChapter} noValidate>
-                    <div className="inline-row">
-                      <div className="form-field" style={{ flex: 3, minWidth: 200 }}>
-                        <label className="form-label" htmlFor="new-chapter-name">
-                          Tên chương mới
-                        </label>
-                        <input
-                          id="new-chapter-name"
-                          type="text"
-                          className={`form-input form-input-sm${createChapterError ? ' has-error' : ''}`}
-                          placeholder="Ví dụ: Khóa chính và khóa ngoại"
-                          value={chapterName}
-                          onChange={(e) => {
-                            setChapterName(e.target.value);
-                            if (createChapterError) setCreateChapterError(null);
-                          }}
-                          disabled={creatingChapter}
-                          autoFocus
-                        />
-                      </div>
-
-                      <div className="form-field" style={{ flex: 1, minWidth: 120 }}>
-                        <label className="form-label" htmlFor="new-chapter-position">
-                          Thứ tự (tùy chọn)
-                        </label>
-                        <input
-                          id="new-chapter-position"
-                          type="number"
-                          min={1}
-                          step={1}
-                          className="form-input form-input-sm"
-                          placeholder="Tự nối tiếp"
-                          value={chapterPosition}
-                          onChange={(e) => {
-                            setChapterPosition(e.target.value);
-                            if (createChapterError) setCreateChapterError(null);
-                          }}
-                          disabled={creatingChapter}
-                        />
-                      </div>
-
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <button
-                          type="submit"
-                          className="btn btn-primary btn-sm"
-                          disabled={creatingChapter}
-                        >
-                          {creatingChapter ? (
-                            <span className="spinner spinner-sm spinner-light" aria-hidden="true" />
-                          ) : (
-                            <Check size={15} />
-                          )}
-                          <span>Lưu chương</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => setShowAddChapter(false)}
-                          disabled={creatingChapter}
-                        >
-                          Hủy
-                        </button>
-                      </div>
-                    </div>
-                    {createChapterError ? <ErrorAlert message={createChapterError} /> : null}
-                  </form>
-                ) : null}
-
-                {courseDetail.chapters.length === 0 ? (
-                  <EmptyState
-                    icon={<Layers size={24} />}
-                    title="Môn học này chưa có chương nào"
-                    description="Thêm chương đầu tiên để phân chia kiến thức theo từng phần rõ ràng."
-                    action={
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => setShowAddChapter(true)}
-                      >
-                        <Plus size={16} />
-                        <span>Thêm chương đầu tiên</span>
-                      </button>
-                    }
-                  />
-                ) : filteredChapters.length === 0 ? (
-                  <div style={{ padding: '24px 12px', textAlign: 'center', color: '#64748b' }}>
-                    Không có chương nào khớp với từ khóa &ldquo;{searchQuery}&rdquo;.
-                  </div>
+                  <img src="/hoc-vui/mascot.svg" alt="" />
+                </header>
+                {!course.sessions.length ? (
+                  <EmptyState icon={<Layers size={25} />} title="Bắt đầu với buổi học đầu tiên"
+                    description="Đặt tên buổi học theo chủ đề hoặc ngày học, sau đó thêm từng bài vào buổi."
+                    action={<button className="btn btn-secondary" onClick={newSession}>Tạo buổi học</button>} />
                 ) : (
-                  <div className="chapter-cards-list">
-                    {filteredChapters.map((chapter) => {
-                      const isEditing = editingChapterId === chapter.id;
-                      return (
-                        <article key={chapter.id} className="chapter-card">
-                          {isEditing ? (
-                            <form
-                              className="form-stack"
-                              style={{ gap: 10 }}
-                              onSubmit={(e) => handleRenameChapterSubmit(e, chapter.id)}
-                              noValidate
-                            >
-                              <div className="inline-row">
-                                <span className="pill pill-blue" style={{ alignSelf: 'center' }}>
-                                  Chương {chapter.position}
-                                </span>
-                                <div className="form-field">
-                                  <input
-                                    type="text"
-                                    aria-label={`Đổi tên chương ${chapter.position}`}
-                                    className={`form-input form-input-sm${chapterRenameError ? ' has-error' : ''}`}
-                                    value={chapterNameDraft}
-                                    onChange={(e) => {
-                                      setChapterNameDraft(e.target.value);
-                                      if (chapterRenameError) setChapterRenameError(null);
-                                    }}
-                                    disabled={savingChapterName}
-                                    autoFocus
-                                  />
-                                </div>
-                                <button
-                                  type="submit"
-                                  className="btn btn-primary btn-sm"
-                                  disabled={savingChapterName}
-                                >
-                                  {savingChapterName ? (
-                                    <span
-                                      className="spinner spinner-sm spinner-light"
-                                      aria-hidden="true"
-                                    />
-                                  ) : (
-                                    <Check size={14} />
-                                  )}
-                                  <span>Lưu</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary btn-sm"
-                                  onClick={cancelRenameChapter}
-                                  disabled={savingChapterName}
-                                >
-                                  <X size={14} />
-                                  <span>Hủy</span>
-                                </button>
-                              </div>
-                              {chapterRenameError ? (
-                                <span className="field-error">{chapterRenameError}</span>
-                              ) : null}
-                            </form>
-                          ) : (
-                            <div className="chapter-card-row">
-                              <div className="chapter-card-info">
-                                <h3 className="chapter-card-title">{chapter.name}</h3>
-                                <span className="chapter-card-sub">
-                                  Chương {chapter.position} •{' '}
-                                  {chapter.hasLecture
-                                    ? `Đã lưu bài giảng (${chapter.lectureCharCount.toLocaleString('vi-VN')} ký tự)`
-                                    : 'Chưa có nội dung bài giảng'}{' '}
-                                  • Sinh đề AI sắp ra mắt
-                                </span>
-                              </div>
-
-                              <div className="chapter-card-actions">
-                                <button
-                                  type="button"
-                                  className={
-                                    chapter.hasLecture
-                                      ? 'btn btn-secondary btn-sm'
-                                      : 'btn btn-primary btn-sm'
-                                  }
-                                  onClick={() =>
-                                    navigate(
-                                      `/courses/${courseDetail.id}/chapters/${chapter.id}/lecture`,
-                                    )
-                                  }
-                                >
-                                  <FileText size={15} />
-                                  <span>{chapter.hasLecture ? 'Mở & Sửa bài giảng' : 'Soạn bài giảng'}</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  className="btn btn-secondary btn-sm"
-                                  onClick={() => startRenameChapter(chapter)}
-                                >
-                                  <Pencil size={15} />
-                                  <span>Đổi tên</span>
-                                </button>
-
-                                {confirmDeleteChapterId === chapter.id ? (
-                                  <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                                    <button
-                                      type="button"
-                                      className="btn btn-danger-outline btn-sm"
-                                      disabled={deletingChapterId === chapter.id}
-                                      onClick={() => void handleConfirmDeleteChapter(chapter.id)}
-                                    >
-                                      {deletingChapterId === chapter.id ? (
-                                        <span className="spinner spinner-sm" aria-hidden="true" />
-                                      ) : (
-                                        <Trash2 size={14} />
-                                      )}
-                                      <span>Xác nhận</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="btn btn-secondary btn-sm"
-                                      disabled={deletingChapterId === chapter.id}
-                                      onClick={() => setConfirmDeleteChapterId(null)}
-                                    >
-                                      Hủy
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost btn-sm"
-                                    onClick={() => {
-                                      setActionError(null);
-                                      setConfirmDeleteChapterId(chapter.id);
-                                    }}
-                                    title="Xóa chương này"
-                                    aria-label={`Xóa chương ${chapter.position}`}
-                                  >
-                                    <Trash2 size={15} />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          )}
-                        </article>
-                      );
-                    })}
+                  <div className="library-filter">
+                    <Filter label="Tìm buổi hoặc bài học" value={query} change={setQuery} />
+                    {!keyword && <button onClick={() => setClosed(closed.length ? [] : course.sessions.map(g => g.id))}>
+                      {closed.length ? 'Mở tất cả' : 'Thu gọn'}
+                    </button>}
                   </div>
                 )}
+                {!!course.sessions.length && !groups.length && (
+                  <EmptyState icon={<Search size={24} />} title="Không tìm thấy nội dung"
+                    description="Thử tên buổi hoặc tên bài khác." action={<button className="btn btn-secondary" onClick={() => setQuery('')}>Xóa tìm kiếm</button>} />
+                )}
+                {groups.map(({ group, index, lessons, visible }) => {
+                  const expanded = !!keyword || !closed.includes(group.id);
+                  return (
+                    <article key={group.id} id={'session-' + group.id}
+                      className={'library-session tone-' + (index % 4) + (focus === group.id ? ' current' : '')}>
+                      <div className="library-session-head">
+                        <button className="library-toggle" aria-expanded={expanded} disabled={!!keyword}
+                          onClick={() => setClosed(ids => expanded ? [...ids, group.id] : ids.filter(n => n !== group.id))}>
+                          <b>{number(index + 1)}</b>
+                          <span><small>Buổi {index + 1} · {lessons.length} bài học</small>{group.name}</span>
+                          {!keyword && <ChevronDown size={17} />}
+                        </button>
+                        <Tools open={setTarget} item={{ kind: 'session', id: group.id, name: group.name,
+                          warning: lessons.length ? `Cả ${lessons.length} bài học và tài liệu trong buổi sẽ bị xóa.` : '' }} />
+                      </div>
+                      {expanded && (
+                        <div className="library-list">
+                          {visible.map(lesson => (
+                            <div key={lesson.id} className="library-lesson">
+                              <Link to={`/courses/${course.id}/chapters/${lesson.id}/lecture`}>
+                                <i>{lesson.hasLecture ? <FileText size={18} /> : <FilePenLine size={18} />}</i>
+                                <span>{lesson.name}
+                                  <small>{lesson.hasLecture
+                                    ? lesson.lectureCharCount
+                                      ? lesson.lectureCharCount.toLocaleString('vi-VN') + ' ký tự'
+                                      : 'Đã có hình ảnh'
+                                    : 'Chưa soạn bài'}</small>
+                                </span>
+                                <ArrowUpRight size={16} />
+                              </Link>
+                              <Tools open={setTarget} item={{ kind: 'lesson', id: lesson.id, sessionId: group.id,
+                                name: lesson.name, warning: 'Nội dung và ảnh của bài cũng sẽ bị xóa.' }} />
+                            </div>
+                          ))}
+                          <button className="library-add" aria-label={'Thêm bài học vào ' + group.name}
+                            onClick={() => setTarget({ kind: 'lesson', action: 'create', sessionId: group.id })}>
+                            <Plus size={17} /> {lessons.length ? 'Thêm bài học' : 'Thêm bài học đầu tiên'}
+                          </button>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
               </>
             )}
           </section>
         </div>
       )}
-
-      {/* Create Course Modal */}
-      {showCreateModal ? (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="create-course-modal-title"
-          onClick={() => {
-            if (!creatingCourse) setShowCreateModal(false);
-          }}
-        >
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2 id="create-course-modal-title" className="modal-title">
-                Thêm môn học mới
-              </h2>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setShowCreateModal(false)}
-                disabled={creatingCourse}
-                aria-label="Đóng hộp thoại"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <form className="form-stack" onSubmit={handleCreateCourse} noValidate>
-              {createCourseError ? <ErrorAlert message={createCourseError} /> : null}
-
-              <div className="form-field">
-                <label className="form-label" htmlFor="modal-course-name">
-                  Tên môn học
-                </label>
-                <input
-                  id="modal-course-name"
-                  type="text"
-                  className={`form-input${createCourseError ? ' has-error' : ''}`}
-                  placeholder="Ví dụ: Cơ sở dữ liệu"
-                  value={newCourseName}
-                  onChange={(e) => {
-                    setNewCourseName(e.target.value);
-                    if (createCourseError) setCreateCourseError(null);
-                  }}
-                  disabled={creatingCourse}
-                  autoFocus
-                />
-                <span className="field-hint">
-                  Bạn có thể đổi tên môn hoặc thêm chương bất cứ lúc nào sau khi tạo.
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowCreateModal(false)}
-                  disabled={creatingCourse}
-                >
-                  Hủy
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={creatingCourse}>
-                  {creatingCourse ? (
-                    <>
-                      <span className="spinner spinner-sm spinner-light" aria-hidden="true" />
-                      <span>Đang tạo...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Plus size={16} />
-                      <span>Tạo môn học</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
+      {target && <CourseDialog target={target} sessions={course?.sessions ?? []} onClose={() => setTarget(null)} onSubmit={save} />}
     </div>
   );
 }

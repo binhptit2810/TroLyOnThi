@@ -6,6 +6,7 @@ import java.time.Instant;
 public record ChapterResponse(
         Long id,
         Long courseId,
+        Long sessionId,
         String name,
         Integer position,
         boolean hasLecture,
@@ -18,6 +19,7 @@ public record ChapterResponse(
         return new ChapterResponse(
                 chapter.getId(),
                 chapter.getCourse().getId(),
+                chapter.getSession().getId(),
                 chapter.getName(),
                 chapter.getPosition(),
                 chapter.hasLectureContent(),

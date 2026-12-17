@@ -153,7 +153,7 @@ export function AccountLinkPage() {
               </button>
             </div>
             <span className="field-hint">
-              Sau khi liên kết thành công, bạn sẽ giữ nguyên toàn bộ môn học, chương và có thể đăng
+              Sau khi liên kết thành công, bạn sẽ giữ nguyên toàn bộ môn học, bài học và có thể đăng
               nhập bằng cả mật khẩu lẫn Google.
             </span>
           </div>

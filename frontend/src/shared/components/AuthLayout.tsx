@@ -6,7 +6,7 @@ import ClickSpark from './ClickSpark';
 
 const introductions = {
   login: ['Học tiếp nhé!', 'Mở lại môn học của bạn hoặc tham gia lớp để ôn tập cùng bạn bè.'],
-  register: ['Bắt đầu từ một chương nhỏ.', 'Sắp xếp bài học theo chương và cùng bạn bè chuẩn bị cho kỳ thi.'],
+  register: ['Bắt đầu từ một bài học nhỏ.', 'Sắp xếp bài học theo buổi và cùng bạn bè chuẩn bị cho kỳ thi.'],
 };
 
 interface AuthLayoutProps {

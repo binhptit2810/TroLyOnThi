@@ -143,12 +143,12 @@ public class ChapterController {
             @PathVariable Long chapterId,
             @PathVariable Long imageId
     ) {
-        LectureImage image = lectureImageService.getOwnedImage(principal.getId(), courseId, chapterId, imageId);
+        var image = lectureImageService.getOwnedImage(principal.getId(), courseId, chapterId, imageId);
         return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(image.getContentType()))
+                .contentType(MediaType.parseMediaType(image.contentType()))
                 .header("X-Content-Type-Options", "nosniff")
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
-                .body(image.getImageData());
+                .body(image.bytes());
     }
 
     @DeleteMapping("/{chapterId}")

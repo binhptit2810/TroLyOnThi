@@ -5,6 +5,8 @@ import com.cohortprep.trolyonthi.courses.dto.CourseDetailResponse;
 import com.cohortprep.trolyonthi.courses.dto.CourseSummaryResponse;
 import com.cohortprep.trolyonthi.courses.dto.CreateCourseRequest;
 import com.cohortprep.trolyonthi.courses.dto.RenameCourseRequest;
+import com.cohortprep.trolyonthi.courses.dto.SessionRequest;
+import com.cohortprep.trolyonthi.courses.dto.SessionResponse;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -41,6 +43,29 @@ public class CourseController {
     ) {
         CourseSummaryResponse created = courseService.createCourse(principal.getId(), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @PostMapping("/{courseId}/sessions")
+    public ResponseEntity<SessionResponse> createSession(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long courseId,
+            @Valid @RequestBody SessionRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(courseService.createSession(principal.getId(), courseId, request));
+    }
+
+    @PatchMapping("/{courseId}/sessions/{sessionId}")
+    public SessionResponse renameSession(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long courseId,
+            @PathVariable Long sessionId, @Valid @RequestBody SessionRequest request) {
+        return courseService.renameSession(principal.getId(), courseId, sessionId, request);
+    }
+
+    @DeleteMapping("/{courseId}/sessions/{sessionId}")
+    public ResponseEntity<Void> deleteSession(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long courseId,
+            @PathVariable Long sessionId) {
+        courseService.deleteSession(principal.getId(), courseId, sessionId);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{courseId}")

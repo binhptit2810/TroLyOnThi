@@ -53,7 +53,7 @@ public class LectureDocumentExtractorService {
         chapterRepository.findByIdAndCourseId(chapterId, course.getId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "CHAPTER_NOT_FOUND",
-                        "Không tìm thấy chương trong môn học này."
+                        "Không tìm thấy bài học trong môn này."
                 ));
 
         if (file == null || file.isEmpty()) {

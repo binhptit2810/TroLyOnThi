@@ -33,6 +33,7 @@ import {
   type DragEvent,
 } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { LectureExitDialog } from '../components/LectureExitDialog';
 import { ApiError } from '../../../shared/api/httpClient';
 import { ErrorAlert, WarningAlert } from '../../../shared/components/Alerts';
 import { LoadingState } from '../../../shared/components/States';
@@ -184,22 +185,27 @@ export function ChapterLecturePage() {
 
   const stats = useMemo(() => extractLectureStats(currentHtml), [currentHtml]);
   const isOverLimit = currentHtml.length > MAX_HTML_CHARS;
+  const busy = saving || convertingImages > 0 || extractingDoc;
   const isDirty = sanitizeLectureHtml(currentHtml) !== sanitizeLectureHtml(savedHtml);
   const formattedUpdatedAt = formatVietnameseDateTime(lecture?.lectureUpdatedAt ?? null);
 
   const handleSave = useCallback(async () => {
-    if (!courseId || !chapterId || saving || loading || convertingImages > 0) return;
+    if (!courseId || !chapterId || busy || loading) return false;
     setSaveError(null);
 
     const cleaned = sanitizeLectureHtml(editorRef.current?.innerHTML ?? currentHtml);
     if (cleaned.length > MAX_HTML_CHARS) {
       setSaveError('Nội dung bài giảng vượt quá giới hạn lưu trữ (500.000 ký tự HTML).');
-      return;
+      return false;
     }
 
     setSaving(true);
     try {
-      const updated = await updateChapterLecture(courseId, chapterId, cleaned);
+      // Ghi rõ dạng HTML cho cả dòng văn bản đơn, kể cả khi có ký tự đặc biệt.
+      const html = cleaned && !cleaned.includes('<') && cleaned.length + 7 <= MAX_HTML_CHARS
+        ? `<p>${cleaned}</p>`
+        : cleaned;
+      const updated = await updateChapterLecture(courseId, chapterId, html);
       const normalized = normalizeInitialLectureHtml(updated.lectureContent);
       setLecture(updated);
       setSavedHtml(normalized);
@@ -210,18 +216,20 @@ export function ChapterLecturePage() {
       notify(
         updated.hasLecture
           ? 'Đã lưu nội dung bài giảng.'
-          : 'Đã xóa nội dung bài giảng của chương.',
+          : 'Đã xóa nội dung bài học.',
       );
+      return true;
     } catch (err) {
       if (err instanceof ApiError) {
         setSaveError(err.fieldErrors.lectureContent ?? err.message);
       } else {
         setSaveError('Không thể lưu nội dung bài giảng. Vui lòng thử lại.');
       }
+      return false;
     } finally {
       setSaving(false);
     }
-  }, [courseId, chapterId, saving, loading, convertingImages, currentHtml, notify]);
+  }, [courseId, chapterId, busy, loading, currentHtml, notify]);
 
   // Hỗ trợ phím tắt Ctrl+S / Cmd+S để lưu nhanh
   useEffect(() => {
@@ -497,6 +505,10 @@ export function ChapterLecturePage() {
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     setIsDragOver(false);
+    if (saving) {
+      event.preventDefault();
+      return;
+    }
     const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : [];
     if (files.length === 0) return;
 
@@ -514,10 +526,16 @@ export function ChapterLecturePage() {
     }
   }
 
-  const backPath = courseId ? `/courses/${courseId}` : '/courses';
+  const backPath = courseId ? `/courses/${courseId}${lecture ? `?session=${lecture.sessionId}` : ''}` : '/courses';
 
   return (
     <div className="section-stack lecture-page-stack">
+      <LectureExitDialog
+        dirty={isDirty || busy || pendingExtraction !== null}
+        canSave={isDirty && !busy && !isOverLimit && !pendingExtraction}
+        saving={saving}
+        onSave={handleSave}
+      />
       <div className="lecture-page-header">
         <div className="lecture-page-header-left">
           <button
@@ -534,8 +552,7 @@ export function ChapterLecturePage() {
               <div className="panel-eyebrow">
                 <Link to={backPath} className="lecture-breadcrumb-link">
                   {lecture.courseName}
-                </Link>{' '}
-                • Chương {lecture.position}
+                </Link> / {lecture.sessionName}
               </div>
               <h1 className="lecture-page-title">{lecture.name}</h1>
             </div>
@@ -571,7 +588,7 @@ export function ChapterLecturePage() {
             type="button"
             className="btn btn-primary"
             onClick={() => void handleSave()}
-            disabled={saving || loading || convertingImages > 0 || isOverLimit || !isDirty}
+            disabled={busy || loading || isOverLimit || !isDirty}
           >
             {saving ? (
               <>
@@ -898,7 +915,7 @@ export function ChapterLecturePage() {
                 className="lecture-tool-btn lecture-tool-btn-labeled"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => fileInputRef.current?.click()}
-                disabled={convertingImages > 0}
+                disabled={busy}
                 title="Chèn ảnh từ máy tính (PNG, JPG, WebP, GIF ≤ 5 MB)"
               >
                 <ImagePlus size={16} />

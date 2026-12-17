@@ -25,6 +25,10 @@ public class Chapter {
     @JoinColumn(name = "course_id", nullable = false)
     private Course course;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "session_id", nullable = false)
+    private CourseSession session;
+
     @Column(name = "name", nullable = false, length = 200)
     private String name;
 
@@ -46,8 +50,9 @@ public class Chapter {
     protected Chapter() {
     }
 
-    public Chapter(Course course, String name, Integer position) {
+    public Chapter(Course course, CourseSession session, String name, Integer position) {
         this.course = course;
+        this.session = session;
         this.name = name;
         this.position = position;
     }
@@ -73,6 +78,10 @@ public class Chapter {
     public Course getCourse() {
         return course;
     }
+
+    public CourseSession getSession() { return session; }
+
+    public void moveTo(CourseSession session) { this.session = session; }
 
     public String getName() {
         return name;

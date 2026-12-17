@@ -1,12 +1,19 @@
 export interface CourseSummary {
   id: number;
   name: string;
+  sessionCount: number;
   chapterCount: number;
   createdAt: string;
   updatedAt: string;
 }
 
+export interface CourseSession {
+  id: number;
+  name: string;
+}
+
 export interface Chapter {
+  sessionId: number;
   id: number;
   courseId: number;
   name: string;
@@ -19,6 +26,8 @@ export interface Chapter {
 }
 
 export interface ChapterLecture {
+  sessionId: number;
+  sessionName: string;
   id: number;
   courseId: number;
   courseName: string;
@@ -55,6 +64,7 @@ export interface LectureDocumentExtraction {
 export interface CourseDetail {
   id: number;
   name: string;
+  sessions: CourseSession[];
   chapters: Chapter[];
   createdAt: string;
   updatedAt: string;

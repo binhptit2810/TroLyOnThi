@@ -43,18 +43,21 @@ public class ChapterService {
         if (chapterRepository.existsByCourseIdAndPosition(course.getId(), targetPosition)) {
             throw new ConflictException(
                     "CHAPTER_POSITION_CONFLICT",
-                    "Vị trí chương " + targetPosition + " đã tồn tại trong môn học này. Vui lòng chọn vị trí khác."
+                    "Vị trí bài học " + targetPosition + " đã tồn tại trong môn học này. Vui lòng chọn vị trí khác."
             );
         }
 
         try {
-            Chapter chapter = new Chapter(course, request.name().trim(), targetPosition);
+            CourseSession session = request.sessionId() == null
+                    ? courseService.firstOrCreateSession(course)
+                    : courseService.requireSession(courseId, request.sessionId());
+            Chapter chapter = new Chapter(course, session, request.name(), targetPosition);
             Chapter saved = chapterRepository.saveAndFlush(chapter);
             return ChapterResponse.from(saved);
         } catch (DataIntegrityViolationException ex) {
             throw new ConflictException(
                     "CHAPTER_POSITION_CONFLICT",
-                    "Vị trí chương " + targetPosition + " đã tồn tại trong môn học này. Vui lòng thử lại."
+                    "Vị trí bài học " + targetPosition + " đã tồn tại trong môn học này. Vui lòng thử lại."
             );
         }
     }
@@ -81,7 +84,10 @@ public class ChapterService {
     @Transactional
     public ChapterResponse renameChapter(Long ownerId, Long courseId, Long chapterId, RenameChapterRequest request) {
         Chapter chapter = getOwnedChapter(ownerId, courseId, chapterId);
-        chapter.rename(request.name().trim());
+        if (request.sessionId() != null) {
+            chapter.moveTo(courseService.requireSession(courseId, request.sessionId()));
+        }
+        chapter.rename(request.name());
         Chapter saved = chapterRepository.saveAndFlush(chapter);
         return ChapterResponse.from(saved);
     }
@@ -98,7 +104,7 @@ public class ChapterService {
         return chapterRepository.findByIdAndCourseId(chapterId, course.getId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "CHAPTER_NOT_FOUND",
-                        "Không tìm thấy chương trong môn học này."
+                        "Không tìm thấy bài học trong môn học này."
                 ));
     }
 }

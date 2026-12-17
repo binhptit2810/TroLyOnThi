@@ -3,6 +3,7 @@ import type {
   Chapter,
   ChapterLecture,
   CourseDetail,
+  CourseSession,
   CourseSummary,
   LectureDocumentExtraction,
   LectureImageAsset,
@@ -36,9 +37,25 @@ export function deleteCourse(courseId: number): Promise<void> {
   });
 }
 
+export function createSession(courseId: number, name: string) {
+  return apiRequest<CourseSession>(`/api/v1/courses/${courseId}/sessions`, {
+    method: 'POST', body: { name },
+  });
+}
+
+export function renameSession(courseId: number, id: number, name: string) {
+  return apiRequest<CourseSession>(`/api/v1/courses/${courseId}/sessions/${id}`, {
+    method: 'PATCH', body: { name },
+  });
+}
+
+export function deleteSession(courseId: number, id: number) {
+  return apiRequest<void>(`/api/v1/courses/${courseId}/sessions/${id}`, { method: 'DELETE' });
+}
+
 export function createChapter(
   courseId: number,
-  payload: { name: string; position?: number },
+  payload: { name: string; sessionId: number; position?: number },
 ): Promise<Chapter> {
   return apiRequest<Chapter>(`/api/v1/courses/${courseId}/chapters`, {
     method: 'POST',
@@ -50,10 +67,11 @@ export function renameChapter(
   courseId: number,
   chapterId: number,
   name: string,
+  sessionId: number,
 ): Promise<Chapter> {
   return apiRequest<Chapter>(`/api/v1/courses/${courseId}/chapters/${chapterId}`, {
     method: 'PATCH',
-    body: { name },
+    body: { name, sessionId },
   });
 }
 

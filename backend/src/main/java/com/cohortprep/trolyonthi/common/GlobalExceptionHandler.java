@@ -94,6 +94,14 @@ public class GlobalExceptionHandler {
         ));
     }
 
+    @ExceptionHandler(ImageStorageException.class)
+    public ResponseEntity<ApiErrorResponse> handleImageStorage(ImageStorageException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ApiErrorResponse.of(
+                HttpStatus.SERVICE_UNAVAILABLE.value(), "IMAGE_STORAGE_UNAVAILABLE",
+                ex.getMessage(), request.getRequestURI()
+        ));
+    }
+
     @ExceptionHandler(EmailDeliveryException.class)
     public ResponseEntity<ApiErrorResponse> handleEmailDelivery(
             EmailDeliveryException ex,

@@ -35,8 +35,11 @@ public class LectureImage {
     private Integer sizeBytes;
 
     @Lob
-    @Column(name = "image_data", nullable = false, columnDefinition = "MEDIUMBLOB")
+    @Column(name = "image_data", columnDefinition = "MEDIUMBLOB")
     private byte[] imageData;
+
+    @Column(name = "object_key", length = 128)
+    private String objectKey;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -81,6 +84,15 @@ public class LectureImage {
 
     public byte[] getImageData() {
         return imageData;
+    }
+
+    public String getObjectKey() {
+        return objectKey;
+    }
+
+    void moveToObject(String key) {
+        this.objectKey = java.util.Objects.requireNonNull(key);
+        this.imageData = null;
     }
 
     public Instant getCreatedAt() {

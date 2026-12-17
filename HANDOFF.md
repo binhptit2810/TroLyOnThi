@@ -6,14 +6,14 @@
 
 ## 1. Thông tin phiên gần nhất
 
-- **Cập nhật lúc:** `2026-12-17 08:36 (+07:00)` — Hoàn thành trọn bộ task ngày 17/12: **`T07 / F03`** (Rich Text Editor + tự động chuyển đổi ảnh dán) và **`T08 / F20`** (tải tệp `PDF/DOCX/TXT` ≤ 10 MB, trích xuất văn bản tiếng Việt sạch & cảnh báo PDF ảnh scan `R07`), giữ nguyên toàn bộ thay đổi Học vui V3 chưa commit của Codex.
-- **AI thực hiện gần nhất:** Antigravity
-- **Nhiệm vụ hiện tại:** Đã hoàn thành cả `T07 / F03` và `T08 / F20` (toàn bộ task ngày `17/12/2026`); sẵn sàng chuyển sang `T09 / F19` & `T10 / F17` (ngày `18/12/2026`), hoặc cập nhật Google Sheet / commit theo yêu cầu người dùng.
+- **Cập nhật lúc:** `2026-12-17 10:50 (+07:00)` — Codex bổ sung Môn học → Buổi học (Session) → Bài học (Lesson) theo yêu cầu.
+- **AI thực hiện gần nhất:** OpenAI Codex
+- **Nhiệm vụ hiện tại:** V9 đã áp dụng tại localhost:3000. Đối chiếu ngay trước và sau migration có 7 bài thuộc 4 môn, 5 bài có nội dung và 15 ảnh. CRC tổng hợp của bài và ảnh không đổi. Mốc 21 ảnh trước đây thuộc phiên khác. Giữ `APP_CLOUDINARY_ENABLED=true`, `APP_CLOUDINARY_MIGRATE_EXISTING=false`.
 - **Thiết kế đã duyệt** — Dùng bộ **Học vui V3** trên [Stitch Trợ lý ôn thi AI](https://stitch.withgoogle.com/projects/3867180787174139674) làm tham chiếu. Đã xác minh Canvas còn 23 màn hình V3 và 1 bảng Design System. Đã gỡ có thể hoàn tác 23 bản gốc và 3 phương án thử, giữ tệp nguồn trên Stitch.
-- **Git** — Đã commit và push trọn bộ Học vui V3 (Codex) + `AGENTS.md`/`HANDOFF.md` + `T07 / F03` + `T08 / F20` (Antigravity) lên nhánh `master` (`origin/master`), working tree sạch.
+- **Git** — Đã commit và push trọn bộ Học vui V3 (Codex) + `AGENTS.md`/`HANDOFF.md` + `T07 / F03` + `T08 / F20` (Antigravity) lên nhánh `master` (`origin/master` cùng trỏ tới `9ecb668` khi rà soát). Checkpoint kế tiếp trên `master` gồm các bản sửa T07/T08, Cloudinary T08.1 và cấu trúc buổi học F03 (V8–V9). Kiểm tra `git log -1` và `git status -sb` khi tiếp nhận.
 - **Specification & Implementation Plan liên quan:**
   - Kiến trúc nền & hướng dẫn chạy: `README.md`, `compose.yaml`, `.env.example`
-  - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V7`
+  - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V9`
   - Backlog 25 tính năng (`F01–F25`) & 30 task (`T01–T30`): Google Sheet `1TT9LfiCjl84Y1X7ChczwClmUBtPZI0DlMf6r-pjXS_A`
   - Giao diện tham chiếu: Google Stitch project **"Trợ lý ôn thi AI"**
 
@@ -56,7 +56,7 @@
 - **Lớp học phần** — `StudentLayout` dùng `features/cohorts/useCohorts.ts` và chia sẻ danh sách qua `Outlet`. Dùng `useStudentCohorts()` trong trang con. `/study-together#lop-{id}` mở đúng lớp, `#tham-gia` mở phần nhập mã. Sao chép mã thất bại hiển thị lỗi.
 - **Thông báo** — `main.tsx` bọc ứng dụng bằng `ToastProvider`. Dùng `const notify = useToast()` rồi gọi `notify(message)` sau khi thao tác thành công. Áp dụng cho xác thực, tài khoản, môn, chương, lớp và quản lý người dùng. Thông báo góc trên phải tồn tại qua chuyển trang, có nút đóng và tự ẩn sau 3 giây tính từ thông báo mới nhất. Giữ lỗi tại biểu mẫu.
 - **Hiệu ứng** — Tiêu đề, thẻ, linh vật, nút và hộp thoại có chuyển động CSS hỗ trợ `prefers-reduced-motion`. Đã sửa 6 SVG thiếu `xmlns` và hiển thị icon tiêu đề trên màn hình nhỏ.
-- **Phạm vi** — `App.tsx` bổ sung `/create-quiz`, `/mock-exam`, `/exam-schedule` dưới dạng `ComingSoonPage`. Chưa có nghiệp vụ cho ba trang này. Codex không sửa backend, OTP, OAuth phía máy chủ, API, schema hay dependency.
+- **Phạm vi** — `App.tsx` bổ sung `/create-quiz`, `/mock-exam`, `/exam-schedule` dưới dạng `ComingSoonPage`. Chưa có nghiệp vụ cho ba trang này. Trong giai đoạn V3, Codex không sửa backend, OTP, OAuth phía máy chủ, API, schema hay dependency.
 
 ### Nền tảng có sẵn trước khi Codex triển khai V3
 - **`T01–T03` (Tuần 1):** Chốt backlog `F01–F25`, dựng khung Backend (Spring Boot 3.5.16 + Java 21) + Frontend (React 19 + TS + Vite 6) + Docker Compose (MySQL 8.4 + `mysql_data`) + Flyway `V1–V2` (`users`, `courses`, `chapters`, `cohorts`, `cohort_members`).
@@ -70,14 +70,14 @@
 - **Tích hợp React Bits & Animation trang Auth (16/12/2026 — commit `bdfc820`):**
   - Cấu hình `frontend/components.json` (`@react-bits`), path alias `@/*` (`tsconfig`, `vite.config.ts`) và MCP `shadcn` cục bộ.
   - Gắn 5 component `@react-bits/*-TS-CSS` (`Aurora`, `BlurText`, `AnimatedContent`, `GlareHover`, `ClickSpark`) đồng bộ cho `AuthLayout`, `LoginPage` và `RegisterPage` qua `AuthSubmitButton.tsx`.
-- **Thiết lập bàn giao Antigravity ↔ Codex (16/12/2026 — chưa commit):** Tạo `AGENTS.md` và `HANDOFF.md` ở thư mục gốc.
+- **Thiết lập bàn giao Antigravity ↔ Codex (16/12/2026 — đã commit trong 9ecb668):** Tạo `AGENTS.md` và `HANDOFF.md` ở thư mục gốc.
 
 ---
 
 ## 3. Các công việc chưa hoàn thành (Ưu tiên gần nhất)
 
 - **Tuần 2 (`17/12/2026 – 18/12/2026`, trước kỳ nghỉ ôn thi PTIT `21–25/12/2026`):**
-  - ~~`T07 / F03`~~ & ~~`T08 / F20`~~ *(đã hoàn thành code, test & Docker build ngày 17/12/2026; chưa cập nhật Google Sheet và chưa commit)*.
+  - ~~`T07 / F03`~~ & ~~`T08 / F20`~~ *(đã hoàn thành code, test & Docker build ngày 17/12/2026; chưa cập nhật Google Sheet, đã sửa lỗi sau rà soát)*.
   - `T09 / F19` *(ưu tiên kế tiếp — hạn 18/12/2026)*: Hoàn thiện lớp học phần & gắn nối với kho đề lớp (bản nền API `V2` & UI `/study-together` đã có).
   - `T10 / F17` *(hạn 18/12/2026)*: Rà soát hoàn thiện tìm kiếm, lọc và khóa/mở khóa tài khoản trên `/admin/users`.
 - **Tuần 3–6 (`28/12/2026 – 15/01/2027`):** `T11–T30` (sinh & duyệt câu hỏi AI, kho đề lớp, đóng góp/duyệt/báo lỗi, làm bài & thi thử bấm giờ, kết quả/lịch sử, sổ câu sai, thảo luận/phòng ôn tập, tiến độ, hồ sơ/lịch thi, test E2E & deploy v1.0).
@@ -85,6 +85,12 @@
 ---
 
 ## 4. Các file đã thay đổi ở checkpoint gần nhất
+- **Môn → Buổi → Bài** — Flyway V9, `CourseSession`, repository và DTO, `CourseController`, `CourseService`, `ChapterService`, DTO chương và môn, test tích hợp. Frontend `CoursesPage`, `CourseDialog`, `ChapterLecturePage`, API và types môn học, CSS, Tổng quan và nhãn liên quan.
+
+- **T08.1** — `V8__lecture_image_object_storage.sql`, `LectureImage`, `LectureImageService`, `ChapterController`, `CloudinaryImageClient`, `LectureImageStorage`, `LectureImageJobs`, `ImageStorageException`, `GlobalExceptionHandler`, `CloudinaryImageStorageTests`, `application.yml`, `compose.yaml`, `.env.example`, `README.md` mục 3.1.
+
+- **Codex sau 9ecb668** — `frontend/src/App.tsx` dùng data router của React Router để hỗ trợ `useBlocker`, giữ nguyên route. `StudentLayout.tsx`, `features/courses/{components/LectureExitDialog.tsx,pages/ChapterLecturePage.tsx,utils/lectureHtml.ts}`, `styles/global.css`, `frontend/nginx.conf`. Backend thay đổi `LectureImageRepository`, thêm `LectureImageCleanup`, mở rộng `TroLyOnThiIntegrationTests`. Không thêm dependency hay migration.
+
 
 - **Đã commit & push trong đợt bàn giao 17/12/2026 (`master`):**
   - **Tài liệu điều phối:** `AGENTS.md`, `HANDOFF.md`.
@@ -96,6 +102,13 @@
 ---
 
 ## 5. Các quyết định kỹ thuật quan trọng
+- **F03 mở rộng** — Mỗi môn có nhiều `course_sessions`. Dùng `chapters` cho bài học để giữ nguyên ID, nội dung và đường dẫn ảnh. V9 gom các chương cũ vào một buổi “Bài học đã có” cho mỗi môn có dữ liệu. FK kép đảm bảo bài và buổi cùng môn. Giữ thứ tự bài theo vị trí toàn môn. API cũ thiếu sessionId dùng buổi đầu hoặc tự tạo “Nội dung chung”. Xóa buổi xóa các bài trực thuộc qua FK, có xác nhận trên giao diện.
+
+- **Đã áp dụng** — Tránh mã hóa HTML hai lần, tách từ giữa các khối, hỏi lưu/bỏ/ở lại khi điều hướng trong ứng dụng hoặc đăng xuất. Tải lại và đóng tab dùng cảnh báo trình duyệt. Nginx cho phép request 12 MiB, tệp vẫn tối đa 10 MiB.
+- **Dọn ảnh** — Mỗi ngày 03:15 giờ Việt Nam, xóa ảnh khi cả ảnh và chương chứa ảnh đều cũ hơn 7 ngày và không chương nào lưu đường dẫn tới ID ảnh. Không giữ được ảnh chỉ có trong bản nháp chưa lưu quá thời hạn. Có thể cần tối ưu truy vấn khi số ảnh và chương tăng.
+- **T08.1** — Bật `APP_CLOUDINARY_ENABLED` để ghi ảnh mới vào Cloudinary. API kiểm tra chủ sở hữu, giữ URL cũ. Bảng `lecture_image_objects` theo dõi dọn đối tượng sau rollback hoặc xóa cascade. Bật `APP_CLOUDINARY_MIGRATE_EXISTING` riêng sau khi xác minh kết nối và sao lưu để chuyển tối đa 20 ảnh mỗi đợt. Giữ BLOB nếu dữ liệu đọc lại không khớp. Không ghi khóa thật vào tài liệu.
+
+
 
 - **Multi-provider Auth không viết lại module cũ:** Giữ `users.password_hash` nullable + thêm bảng `auth_providers` (`V4`) và `AuthSessionService` dùng chung cho `LOCAL`/`GOOGLE`.
 - **Pending Registration (`V5`):** Không chèn dòng `users` trước khi xác thực OTP; tránh rác DB và chặn Pre-hijacking.
@@ -109,6 +122,12 @@
 
 | Kiểm tra | Lệnh | Kết quả | Thời điểm |
 |---|---|---|---|
+| Môn, buổi và bài | Maven H2, TypeScript, Vite, MySQL 8.4 và Docker | PASS 20/20, typecheck, build (cảnh báo JS ~750 kB), Flyway V9 thành công. | 2026-12-17 |
+| Chrome E2E | Stack thử riêng với backend thật và MySQL trong RAM, tắt OTP và Cloudinary riêng cho test | PASS tạo môn, 2 buổi, 3 bài, lưu, tìm không dấu, thu gọn, chuyển bài giữ nội dung, xóa buổi. Không tràn ngang ở 1366/390/360 px. Đã dừng và gỡ stack thử. | 2026-12-17 |
+| Cloudinary thật | Dùng CloudinaryImageClient trong image Docker với PNG thử 1×1 | Upload authenticated thành công, đọc có chữ ký đúng từng byte, đọc không chữ ký bị 401, xóa ảnh thử thành công. Chưa thử từ UI bằng phiên sinh viên. | 2026-12-17 |
+| T08.1 | Maven H2, Docker Compose | PASS 20/20 gồm ký URL authenticated, quyền, chuyển ảnh, dọn ảnh và retry với Cloudinary mô phỏng. Flyway V8 MySQL 8.4 thành công, backend healthy. Đã thử tài khoản thật sau kiểm thử mô phỏng. | 2026-12-17 |
+| Sau rà soát 9ecb668 | Maven H2 / TypeScript / Vite / Docker | PASS 18/18 gồm vòng đời ảnh, tệp 10 MiB và vượt 1 byte. Typecheck và build đạt, JS ~755 kB có cảnh báo. Nginx chuyển tiếp multipart 10 MiB đến bước xác thực (403 khi không có phiên). | 2026-12-17 |
+| Chrome sau sửa | API mô phỏng | PASS lưu và mở lại ký tự đặc biệt, đếm từ, hủy, quay lại, chặn đăng xuất, lỗi lưu, lưu khi rời, bỏ thay đổi và 22 URL × 4 kích thước. | 2026-12-17 |
 | Backend Unit + Integration + Security | `Set-Location backend; .\mvnw.cmd clean test -B` | **PASS** `18/18` (`0` failures/errors, gồm test `T07` & `T08`) | `2026-12-17` (`T08`) |
 | Frontend Typecheck | `Set-Location frontend; npm run typecheck` | **PASS** (`0` lỗi TS) | `2026-12-17` (`T08`) |
 | Frontend Production Build | `Set-Location frontend; npm run build` | **PASS** (`vite build` ~`8.45s`, cảnh báo chunk >500 kB) | `2026-12-17` (`T08`) |
@@ -120,6 +139,7 @@
 
 ## 7. Những lỗi / hạn chế đang tồn tại
 
+- Kiểm thử dọn ảnh chạy với H2. Không kích hoạt xóa thủ công trên MySQL thật. Chưa kiểm thử upload 10 MiB với phiên đăng nhập thật.
 - Backend tc15 đăng nhập Google đồng thời từng trả LINK_REQUIRED thay vì AUTHENTICATED. Cần kiểm tra độ ổn định riêng.
 - `frontend/package.json` chưa cài script `lint` (ESLint).
 - `AuthRateLimiter` dùng in-memory `ConcurrentHashMap` (đủ cho triển khai 1 instance hiện tại; cần chuyển Redis nếu scale nhiều node).
@@ -130,11 +150,11 @@
 
 ## 8. Blocker hiện tại
 
-- **Không có blocker.** Cả 3 container Docker (`mysql`, `backend`, `frontend`) đều đang chạy khỏe trên `http://localhost:3000`.
+- Google Drive trả UNAUTHORIZED, trình duyệt chưa kết nối. Cần ghi T08.1 vào Sheet sau khi xác thực lại. Cả 3 container Docker (`mysql`, `backend`, `frontend`) đều đang chạy khỏe trên `http://localhost:3000`.
 
 ---
 
 ## 9. Bước tiếp theo cần thực hiện
 
-1. Cập nhật Google Sheet (`T07 / F03`, `T08 / F20`, rủi ro `R07` → `Đã xử lý`) khi cần đồng bộ bảng tiến độ.
+1. Nếu cần chuyển 21 ảnh cũ, sao lưu trước và thực hiện theo README mục 3.1. Cập nhật Google Sheet cho T08.1 và (`T07 / F03`, `T08 / F20`, rủi ro `R07` → `Đã xử lý`) khi cần đồng bộ bảng tiến độ.
 2. Tiếp tục task ngày `18/12/2026`: **`T09 / F19`** (hoàn thiện lớp học phần) và **`T10 / F17`** (rà soát hoàn thiện quản trị tài khoản `/admin/users`), cập nhật lại Mục 1–9 của `HANDOFF.md` sau mỗi checkpoint.

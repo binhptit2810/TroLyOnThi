@@ -189,6 +189,10 @@ export function normalizeInitialLectureHtml(rawContent: string): string {
   if (/<[a-z][\s\S]*>/i.test(trimmed)) {
     return sanitizeLectureHtml(trimmed);
   }
+  // contentEditable có thể trả HTML chỉ gồm text node, không có thẻ bao.
+  if (/&(?:amp|lt|gt|nbsp|quot|#\d+|#x[\da-f]+);/i.test(trimmed)) {
+    return sanitizeLectureHtml(trimmed.replace(/\r?\n/g, '<br>'));
+  }
   // Nội dung thuần từ bản trước -> chuyển thành đoạn <p> sạch để soạn thảo
   const escaped = trimmed
     .replace(/&/g, '&amp;')
@@ -212,6 +216,13 @@ export function extractLectureStats(html: string): {
   const parser = new DOMParser();
   const doc = parser.parseFromString(html, 'text/html');
   const imageCount = doc.body.querySelectorAll('img').length;
+  // Tách khối và dòng nhưng giữ liền các từ được định dạng bằng thẻ inline.
+  for (const el of doc.body.querySelectorAll(
+    'p, div, h1, h2, h3, h4, br, hr, li, ul, ol, blockquote, pre, td, th, figure, figcaption',
+  )) {
+    el.before(' ');
+    el.after(' ');
+  }
   const text = (doc.body.textContent ?? '').replace(/\s+/g, ' ').trim();
   const charCount = text.length;
   const wordCount = text ? text.split(' ').length : 0;

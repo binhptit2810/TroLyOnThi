@@ -16,6 +16,7 @@ import com.cohortprep.trolyonthi.auth.AdminBootstrapInitializer;
 import com.cohortprep.trolyonthi.auth.EmailSender;
 import com.cohortprep.trolyonthi.auth.OtpPurpose;
 import com.cohortprep.trolyonthi.auth.PendingRegistrationRepository;
+import com.cohortprep.trolyonthi.courses.LectureImageRepository;
 import com.cohortprep.trolyonthi.users.UserRepository;
 import com.cohortprep.trolyonthi.users.UserRole;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -23,6 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
@@ -53,6 +55,9 @@ import org.springframework.test.web.servlet.MvcResult;
 @ActiveProfiles("test")
 @Import(TroLyOnThiIntegrationTests.CapturingEmailSenderConfig.class)
 class TroLyOnThiIntegrationTests {
+
+    @Autowired
+    private LectureImageRepository lectureImages;
 
     static class CapturingEmailSender implements EmailSender {
         private final Map<String, String> lastOtpByKey = new ConcurrentHashMap<>();
@@ -744,6 +749,50 @@ class TroLyOnThiIntegrationTests {
                         .header("X-XSRF-TOKEN", csrfB.token()))
                 .andExpect(status().isForbidden());
 
+        // Existing lessons can move between sessions without changing their IDs.
+        String base = "/api/v1/courses/" + courseId;
+        long originalSession = objectMapper.readTree(chRes.getResponse().getContentAsString()).get("sessionId").asLong();
+        MvcResult group = mockMvc.perform(post(base + "/sessions")
+                        .session(sessionA).cookie(csrfA.cookie()).header("X-XSRF-TOKEN", csrfA.token())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Đồng bộ\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        long target = objectMapper.readTree(group.getResponse().getContentAsString()).get("id").asLong();
+        mockMvc.perform(get("/api/v1/courses").session(sessionA))
+                .andExpect(jsonPath("$[0].sessionCount").value(2));
+        String sessionPath = base + "/sessions/" + target;
+        mockMvc.perform(delete(sessionPath).session(sessionB).cookie(csrfB.cookie())
+                        .header("X-XSRF-TOKEN", csrfB.token())).andExpect(status().isForbidden());
+        mockMvc.perform(patch(sessionPath).session(sessionA).cookie(csrfA.cookie())
+                        .header("X-XSRF-TOKEN", csrfA.token()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Đồng bộ tiến trình\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Đồng bộ tiến trình"));
+        String lesson = objectMapper.writeValueAsString(Map.of("name", "Khóa", "sessionId", target));
+        mockMvc.perform(post(base + "/chapters").session(sessionA).cookie(csrfA.cookie())
+                        .header("X-XSRF-TOKEN", csrfA.token()).contentType(MediaType.APPLICATION_JSON).content(lesson))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.sessionId").value(target));
+        mockMvc.perform(patch(base + "/chapters/" + chapterId).session(sessionA).cookie(csrfA.cookie())
+                        .header("X-XSRF-TOKEN", csrfA.token()).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("name", "Luồng", "sessionId", target))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.sessionId").value(target));
+        mockMvc.perform(get(base).session(sessionA))
+                .andExpect(jsonPath("$.sessions.length()").value(2))
+                .andExpect(jsonPath("$.chapters[0].sessionId").value(target))
+                .andExpect(jsonPath("$.chapters[1].sessionId").value(target));
+        mockMvc.perform(get(base + "/chapters/" + chapterId + "/lecture").session(sessionA))
+                .andExpect(jsonPath("$.sessionName").value("Đồng bộ tiến trình"));
+        mockMvc.perform(post(base + "/chapters").session(sessionA).cookie(csrfA.cookie())
+                        .header("X-XSRF-TOKEN", csrfA.token()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Sai buổi\",\"sessionId\":9999999}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(patch(base + "/chapters/" + chapterId).session(sessionA).cookie(csrfA.cookie())
+                        .header("X-XSRF-TOKEN", csrfA.token()).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("name", "Luồng", "sessionId", originalSession))))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete(sessionPath).session(sessionA).cookie(csrfA.cookie())
+                        .header("X-XSRF-TOKEN", csrfA.token())).andExpect(status().isNoContent());
+        mockMvc.perform(get(base).session(sessionA)).andExpect(jsonPath("$.chapters.length()").value(1))
+                .andExpect(jsonPath("$.chapters[0].id").value(chapterId));
+
         // Student A deletes chapter then course
         mockMvc.perform(delete("/api/v1/courses/{courseId}/chapters/{chapterId}", courseId, chapterId)
                         .session(sessionA)
@@ -1083,6 +1132,25 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BLOCKED_IMAGE_HOST"));
 
+        // An abandoned upload and a saved image must have different lifetimes.
+        MvcResult abandoned = mockMvc.perform(multipart("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture/images", courseId, chapterId)
+                        .file(pngFile).session(ownerSession).cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()))
+                .andExpect(status().isCreated()).andReturn();
+        long abandonedId = objectMapper.readTree(abandoned.getResponse().getContentAsString()).get("id").asLong();
+        long savedId = objectMapper.readTree(imgRes.getResponse().getContentAsString()).get("id").asLong();
+        String richText = "<p>A &amp; B &lt; C</p><img src='" + imgUrl + "'>";
+        mockMvc.perform(put("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
+                        .session(ownerSession).cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", richText))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.lectureContent").value(richText));
+        lectureImages.deleteUnusedBefore(Instant.now().minusSeconds(7 * 86400));
+        assertThat(lectureImages.existsById(abandonedId)).isTrue();
+        lectureImages.deleteUnusedBefore(Instant.now().plusSeconds(60));
+        assertThat(lectureImages.existsById(abandonedId)).isFalse();
+        assertThat(lectureImages.existsById(savedId)).isTrue();
+
         // 10. Clear lecture content resets hasLecture to false
         mockMvc.perform(put("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
                         .session(ownerSession)
@@ -1095,6 +1163,9 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.lectureContent").value(""))
                 .andExpect(jsonPath("$.charCount").value(0))
                 .andExpect(jsonPath("$.lectureUpdatedAt").doesNotExist());
+
+        lectureImages.deleteUnusedBefore(Instant.now().plusSeconds(60));
+        assertThat(lectureImages.existsById(savedId)).isFalse();
 
         // 11. T08 Document Extraction: TXT (UTF-8 BOM + Vietnamese)
         byte[] txtBytes = ("\uFEFFChuẩn hóa cơ sở dữ liệu\n\nGiúp giảm dư thừa dữ liệu và tránh dị thường cập nhật.")
@@ -1110,6 +1181,23 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.possiblyScanned").value(false))
                 .andExpect(jsonPath("$.extractedText").value(org.hamcrest.Matchers.containsString("Chuẩn hóa cơ sở dữ liệu")))
                 .andExpect(jsonPath("$.extractedHtml").value(org.hamcrest.Matchers.containsString("<p>Chuẩn hóa cơ sở dữ liệu</p>")));
+
+        int maxBytes = 10 * 1024 * 1024;
+        byte[] atLimit = new byte[maxBytes];
+        java.util.Arrays.fill(atLimit, (byte) 'a');
+        String extractPath = "/api/v1/courses/{courseId}/chapters/{chapterId}/lecture/extract-document";
+        mockMvc.perform(multipart(extractPath, courseId, chapterId)
+                        .file(new MockMultipartFile("file", "limit.txt", "text/plain", atLimit))
+                        .session(ownerSession).cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sizeBytes").value(maxBytes));
+        mockMvc.perform(multipart(extractPath, courseId, chapterId)
+                        .file(new MockMultipartFile("file", "large.txt", "text/plain", new byte[maxBytes + 1]))
+                        .session(ownerSession).cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("DOCUMENT_TOO_LARGE"));
 
         // 12. T08 Document Extraction: DOCX (real ZIP with word/document.xml)
         ByteArrayOutputStream docxOut = new ByteArrayOutputStream();

@@ -10,7 +10,7 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useCohorts } from '../../features/cohorts/useCohorts';
 import { useAuth } from '../../features/auth/context/AuthContext';
@@ -30,6 +30,7 @@ export function StudentLayout() {
   const { user, logout } = useAuth();
   const classes = useCohorts();
   const navigate = useNavigate();
+  const beforeLogout = useRef<((proceed: () => void) => void) | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
@@ -114,7 +115,10 @@ export function StudentLayout() {
             <button
               type="button"
               className="logout-btn"
-              onClick={handleLogout}
+              onClick={() => {
+                if (beforeLogout.current) beforeLogout.current(handleLogout);
+                else void handleLogout();
+              }}
               disabled={loggingOut}
             >
               {loggingOut ? (
@@ -129,7 +133,7 @@ export function StudentLayout() {
       </header>
 
       <main className="main-container">
-        <Outlet context={classes} />
+        <Outlet context={{ ...classes, beforeLogout }} />
       </main>
     </div>
   );
