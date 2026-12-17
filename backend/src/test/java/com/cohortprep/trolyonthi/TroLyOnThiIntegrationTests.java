@@ -3,8 +3,12 @@ package com.cohortprep.trolyonthi;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,8 +21,17 @@ import com.cohortprep.trolyonthi.users.UserRole;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
@@ -30,6 +43,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -871,5 +885,324 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"lan.cohort@student.edu.vn\",\"password\":\"Password123!\"}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void chapterLectureSaveEditClearAndOwnershipIsolationWorkEndToEnd() throws Exception {
+        // Register & verify Owner student
+        CsrfContext ownerCsrf = fetchCsrf();
+        String ownerEmail = "lecture.owner@student.edu.vn";
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName": "Nguyễn Hải Đăng",
+                                  "email": "%s",
+                                  "password": "Password123!"
+                                }
+                                """.formatted(ownerEmail)))
+                .andExpect(status().isCreated());
+        MvcResult ownerVerify = verifyStudentEmail(ownerEmail, ownerCsrf);
+        MockHttpSession ownerSession = (MockHttpSession) ownerVerify.getRequest().getSession(false);
+        ownerCsrf = extractUpdatedCsrf(ownerVerify, ownerCsrf);
+
+        // Register & verify Intruder student
+        CsrfContext otherCsrf = fetchCsrf();
+        String otherEmail = "lecture.other@student.edu.vn";
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .cookie(otherCsrf.cookie())
+                        .header("X-XSRF-TOKEN", otherCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "displayName": "Trần Minh Quân",
+                                  "email": "%s",
+                                  "password": "Password123!"
+                                }
+                                """.formatted(otherEmail)))
+                .andExpect(status().isCreated());
+        MvcResult otherVerify = verifyStudentEmail(otherEmail, otherCsrf);
+        MockHttpSession otherSession = (MockHttpSession) otherVerify.getRequest().getSession(false);
+        otherCsrf = extractUpdatedCsrf(otherVerify, otherCsrf);
+
+        // Create course & chapter -> initially no lecture content
+        MvcResult courseRes = mockMvc.perform(post("/api/v1/courses")
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Cơ sở dữ liệu\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long courseId = objectMapper.readTree(courseRes.getResponse().getContentAsString()).get("id").asLong();
+
+        MvcResult chapterRes = mockMvc.perform(post("/api/v1/courses/{courseId}/chapters", courseId)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Chuẩn hóa 1NF, 2NF, 3NF\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.hasLecture").value(false))
+                .andExpect(jsonPath("$.lectureCharCount").value(0))
+                .andReturn();
+        long chapterId = objectMapper.readTree(chapterRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // 1. Read empty lecture
+        mockMvc.perform(get("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
+                        .session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasLecture").value(false))
+                .andExpect(jsonPath("$.lectureContent").value(""))
+                .andExpect(jsonPath("$.charCount").value(0))
+                .andExpect(jsonPath("$.wordCount").value(0));
+
+        // 2. Save Vietnamese lecture content
+        String lectureV1 = "Chuẩn 1NF: Mọi thuộc tính đều chứa giá trị nguyên tố.\nChuẩn 2NF: Đạt 1NF và không có phụ thuộc hàm bộ phận.";
+        mockMvc.perform(put("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", lectureV1))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasLecture").value(true))
+                .andExpect(jsonPath("$.lectureContent").value(lectureV1))
+                .andExpect(jsonPath("$.charCount").value(lectureV1.length()))
+                .andExpect(jsonPath("$.lectureUpdatedAt").isNotEmpty());
+
+        // 3. Reopen course detail & lecture -> persisted accurately
+        mockMvc.perform(get("/api/v1/courses/{courseId}", courseId).session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.chapters[0].hasLecture").value(true))
+                .andExpect(jsonPath("$.chapters[0].lectureCharCount").value(lectureV1.length()));
+
+        mockMvc.perform(get("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
+                        .session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lectureContent").value(lectureV1));
+
+        // 4. Edit lecture content
+        String lectureV2 = lectureV1 + "\nChuẩn 3NF: Không có phụ thuộc bắc cầu.";
+        mockMvc.perform(put("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", lectureV2))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lectureContent").value(lectureV2))
+                .andExpect(jsonPath("$.charCount").value(lectureV2.length()));
+
+        // 5. Ownership isolation: other student cannot read or edit owner's lecture
+        mockMvc.perform(get("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
+                        .session(otherSession))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COURSE_ACCESS_DENIED"));
+
+        mockMvc.perform(put("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
+                        .session(otherSession)
+                        .cookie(otherCsrf.cookie())
+                        .header("X-XSRF-TOKEN", otherCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lectureContent\":\"Ghi đè trái phép\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COURSE_ACCESS_DENIED"));
+
+        // 6. Validation: reject > 500,000 characters
+        String oversized = "a".repeat(500_001);
+        mockMvc.perform(put("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", oversized))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        // 7. Rich HTML XSS sanitization preserves formatting while stripping script/onclick
+        String dirtyHtml = "<h2>Chuẩn hóa</h2><script>alert(1)</script><p onclick=\"evil()\"><strong>1NF</strong></p>";
+        MvcResult sanitizedRes = mockMvc.perform(put("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", dirtyHtml))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasLecture").value(true))
+                .andReturn();
+        String savedHtml = objectMapper.readTree(sanitizedRes.getResponse().getContentAsString())
+                .get("lectureContent").asText();
+        assertThat(savedHtml).contains("<h2>Chuẩn hóa</h2>", "<strong>1NF</strong>");
+        assertThat(savedHtml).doesNotContain("<script", "onclick");
+
+        // 8. Upload valid PNG image -> owner can read with nosniff, intruder gets 403
+        byte[] minimalPng = new byte[] {
+            (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52
+        };
+        MockMultipartFile pngFile = new MockMultipartFile("file", "diagram.png", "image/png", minimalPng);
+        MvcResult imgRes = mockMvc.perform(multipart("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture/images", courseId, chapterId)
+                        .file(pngFile)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contentType").value("image/png"))
+                .andExpect(jsonPath("$.url").isNotEmpty())
+                .andReturn();
+        String imgUrl = objectMapper.readTree(imgRes.getResponse().getContentAsString()).get("url").asText();
+
+        mockMvc.perform(get(imgUrl).session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/png"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+
+        mockMvc.perform(get(imgUrl).session(otherSession))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COURSE_ACCESS_DENIED"));
+
+        // 9. Reject spoofed non-image file & SSRF local URL import
+        MockMultipartFile fakePng = new MockMultipartFile("file", "evil.png", "image/png", "<html>not-an-image</html>".getBytes());
+        mockMvc.perform(multipart("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture/images", courseId, chapterId)
+                        .file(fakePng)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_IMAGE_TYPE"));
+
+        mockMvc.perform(post("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture/images/from-url", courseId, chapterId)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"http://127.0.0.1:8080/internal.png\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BLOCKED_IMAGE_HOST"));
+
+        // 10. Clear lecture content resets hasLecture to false
+        mockMvc.perform(put("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lectureContent\":\"   \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasLecture").value(false))
+                .andExpect(jsonPath("$.lectureContent").value(""))
+                .andExpect(jsonPath("$.charCount").value(0))
+                .andExpect(jsonPath("$.lectureUpdatedAt").doesNotExist());
+
+        // 11. T08 Document Extraction: TXT (UTF-8 BOM + Vietnamese)
+        byte[] txtBytes = ("\uFEFFChuẩn hóa cơ sở dữ liệu\n\nGiúp giảm dư thừa dữ liệu và tránh dị thường cập nhật.")
+                .getBytes(StandardCharsets.UTF_8);
+        MockMultipartFile txtFile = new MockMultipartFile("file", "bai-giang.txt", "text/plain", txtBytes);
+        mockMvc.perform(multipart("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture/extract-document", courseId, chapterId)
+                        .file(txtFile)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fileType").value("TXT"))
+                .andExpect(jsonPath("$.possiblyScanned").value(false))
+                .andExpect(jsonPath("$.extractedText").value(org.hamcrest.Matchers.containsString("Chuẩn hóa cơ sở dữ liệu")))
+                .andExpect(jsonPath("$.extractedHtml").value(org.hamcrest.Matchers.containsString("<p>Chuẩn hóa cơ sở dữ liệu</p>")));
+
+        // 12. T08 Document Extraction: DOCX (real ZIP with word/document.xml)
+        ByteArrayOutputStream docxOut = new ByteArrayOutputStream();
+        try (ZipOutputStream zos = new ZipOutputStream(docxOut)) {
+            zos.putNextEntry(new ZipEntry("word/document.xml"));
+            String xml = """
+                    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                    <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+                      <w:body>
+                        <w:p><w:r><w:t>Chương 1: Khóa chính và khóa ngoại</w:t></w:r></w:p>
+                        <w:p><w:r><w:t>Khóa chính xác định duy nhất mỗi bộ trong quan hệ.</w:t></w:r></w:p>
+                      </w:body>
+                    </w:document>
+                    """;
+            zos.write(xml.getBytes(StandardCharsets.UTF_8));
+            zos.closeEntry();
+        }
+        MockMultipartFile docxFile = new MockMultipartFile(
+                "file",
+                "slide-chuong1.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                docxOut.toByteArray()
+        );
+        mockMvc.perform(multipart("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture/extract-document", courseId, chapterId)
+                        .file(docxFile)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fileType").value("DOCX"))
+                .andExpect(jsonPath("$.possiblyScanned").value(false))
+                .andExpect(jsonPath("$.extractedText").value(org.hamcrest.Matchers.containsString("Khóa chính và khóa ngoại")));
+
+        // 13. T08 Document Extraction: Text PDF (real PDFBox document)
+        ByteArrayOutputStream pdfOut = new ByteArrayOutputStream();
+        try (PDDocument pdfDoc = new PDDocument()) {
+            PDPage page = new PDPage();
+            pdfDoc.addPage(page);
+            try (PDPageContentStream cs = new PDPageContentStream(pdfDoc, page)) {
+                cs.beginText();
+                cs.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                cs.newLineAtOffset(50, 700);
+                cs.showText("Database Normalization 1NF 2NF 3NF BCNF Lecture Notes For Exam Preparation");
+                cs.endText();
+            }
+            pdfDoc.save(pdfOut);
+        }
+        MockMultipartFile pdfFile = new MockMultipartFile("file", "lecture.pdf", "application/pdf", pdfOut.toByteArray());
+        mockMvc.perform(multipart("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture/extract-document", courseId, chapterId)
+                        .file(pdfFile)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fileType").value("PDF"))
+                .andExpect(jsonPath("$.pageCount").value(1))
+                .andExpect(jsonPath("$.possiblyScanned").value(false))
+                .andExpect(jsonPath("$.extractedText").value(org.hamcrest.Matchers.containsString("Database Normalization")));
+
+        // 14. T08 Document Extraction: Blank/Scanned PDF triggers possiblyScanned warning (R07)
+        ByteArrayOutputStream scannedPdfOut = new ByteArrayOutputStream();
+        try (PDDocument blankPdf = new PDDocument()) {
+            blankPdf.addPage(new PDPage());
+            blankPdf.save(scannedPdfOut);
+        }
+        MockMultipartFile scannedPdf = new MockMultipartFile("file", "scan.pdf", "application/pdf", scannedPdfOut.toByteArray());
+        mockMvc.perform(multipart("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture/extract-document", courseId, chapterId)
+                        .file(scannedPdf)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fileType").value("PDF"))
+                .andExpect(jsonPath("$.pageCount").value(1))
+                .andExpect(jsonPath("$.possiblyScanned").value(true))
+                .andExpect(jsonPath("$.warning").isNotEmpty());
+
+        // 15. T08 Security: spoofed PDF rejected + other student blocked with 403
+        MockMultipartFile fakePdf = new MockMultipartFile("file", "fake.pdf", "application/pdf", "not-a-pdf".getBytes());
+        mockMvc.perform(multipart("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture/extract-document", courseId, chapterId)
+                        .file(fakePdf)
+                        .session(ownerSession)
+                        .cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_DOCUMENT_TYPE"));
+
+        mockMvc.perform(multipart("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture/extract-document", courseId, chapterId)
+                        .file(txtFile)
+                        .session(otherSession)
+                        .cookie(otherCsrf.cookie())
+                        .header("X-XSRF-TOKEN", otherCsrf.token()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("COURSE_ACCESS_DENIED"));
     }
 }

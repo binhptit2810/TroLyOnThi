@@ -17,6 +17,7 @@ import { LoginPage } from './features/auth/pages/LoginPage';
 import { RegisterPage } from './features/auth/pages/RegisterPage';
 import { VerifyEmailPage } from './features/auth/pages/VerifyEmailPage';
 import { StudyTogetherPage } from './features/cohorts/pages/StudyTogetherPage';
+import { ChapterLecturePage } from './features/courses/pages/ChapterLecturePage';
 import { CoursesPage } from './features/courses/pages/CoursesPage';
 import { OverviewPage } from './features/overview/pages/OverviewPage';
 import { AdminLayout } from './shared/components/AdminLayout';
@@ -117,15 +118,59 @@ export function App() {
             <Route path="/overview" element={<OverviewPage />} />
             <Route path="/courses" element={<CoursesPage />} />
             <Route path="/courses/:courseId" element={<CoursesPage />} />
+            <Route
+              path="/courses/:courseId/chapters/:chapterId/lecture"
+              element={<ChapterLecturePage />}
+            />
             <Route path="/study-together" element={<StudyTogetherPage />} />
             <Route path="/account" element={<AccountSecurityPage />} />
+            <Route
+              path="/create-quiz"
+              element={
+                <ComingSoonPage
+                  art="mascot"
+                  related={{ to: "/mock-exam", label: "Thi thử bấm giờ · Sắp ra mắt" }}
+                  title="Tạo đề bằng AI"
+                  subtitle="Tạo câu hỏi trắc nghiệm từ bài giảng của bạn."
+                  phaseNote="Bạn sẽ có thể chọn chương, tạo 5 hoặc 10 câu hỏi và xem lại lời giải cùng đoạn trích từ bài giảng."
+                  backTo="/courses"
+                  backLabel="Về môn học"
+                />
+              }
+            />
+            <Route
+              path="/exam-schedule"
+              element={
+                <ComingSoonPage
+                  art="note"
+                  title="Lịch thi"
+                  subtitle="Sắp xếp lịch ôn tập theo ngày thi của từng môn."
+                  phaseNote="Bạn sẽ có thể lưu ngày thi và xem những môn sắp đến hạn."
+                  backTo="/account"
+                  backLabel="Về tài khoản"
+                />
+              }
+            />
+            <Route
+              path="/mock-exam"
+              element={
+                <ComingSoonPage
+                  art="timer"
+                  title="Thi thử bấm giờ"
+                  subtitle="Luyện thi theo chương hoặc cả môn."
+                  phaseNote="Bạn sẽ chọn số câu và thời gian làm bài. Khi hết giờ, bài thi sẽ tự nộp."
+                  backTo="/courses"
+                  backLabel="Về môn học"
+                />
+              }
+            />
             <Route
               path="/question-bank"
               element={
                 <ComingSoonPage
                   title="Kho đề"
                   subtitle="Khám phá bộ câu hỏi theo lớp học phần và chia sẻ đề ôn tập chung."
-                  phaseNote="Phân hệ Kho đề và Lớp học phần sẽ cho phép bạn tìm, lọc và làm lại các bộ câu hỏi đã được duyệt theo từng môn và chương."
+                  phaseNote="Bạn sẽ có thể lọc đề theo lớp và chương, rồi chọn một bộ đề để luyện tập."
                   backTo="/courses"
                   backLabel="Quay về Môn học"
                 />
@@ -135,6 +180,7 @@ export function App() {
               path="/mistakes"
               element={
                 <ComingSoonPage
+                  art="mascot"
                   title="Sổ câu sai"
                   subtitle="Tự động lưu những câu trả lời chưa đúng để ôn tập tập trung theo chủ đề."
                   phaseNote="Sau khi bạn làm bài trắc nghiệm trên hệ thống, mọi câu làm sai sẽ được gom tự động tại đây để ôn lại cho tới khi nắm vững."
@@ -147,6 +193,7 @@ export function App() {
               path="/progress"
               element={
                 <ComingSoonPage
+                  art="chart"
                   title="Tiến độ"
                   subtitle="Biểu đồ mức độ thành thạo theo từng môn học và chương học phần."
                   phaseNote="Màn Tiến độ sẽ trực quan hóa tỷ lệ đúng theo từng chương và gợi ý chương ưu tiên cần ôn trước kỳ thi."
@@ -159,6 +206,7 @@ export function App() {
               path="/history"
               element={
                 <ComingSoonPage
+                  art="timer"
                   title="Lịch sử"
                   subtitle="Xem lại toàn bộ các lượt làm bài, điểm số và lời giải chi tiết."
                   phaseNote="Mọi lượt làm đề trắc nghiệm và phiên ôn tập chung sẽ được lưu lại tại đây để bạn đối chiếu tiến bộ theo thời gian."
@@ -193,9 +241,10 @@ export function App() {
               path="review"
               element={
                 <ComingSoonPage
+                  art="check"
                   title="Duyệt câu hỏi"
                   subtitle="Đối chiếu câu hỏi do người học đóng góp trước khi công bố vào kho đề theo lớp."
-                  phaseNote="Phân hệ Duyệt câu hỏi sẽ được kích hoạt ngay sau khi hoàn tất phân hệ lớp học phần và kho câu hỏi."
+                  phaseNote="Khi có câu hỏi được gửi lên, bạn sẽ có thể duyệt hoặc gửi góp ý cho người đóng góp."
                   backTo="/admin"
                   backLabel="Quay về Tổng quan quản trị"
                 />
@@ -205,9 +254,10 @@ export function App() {
               path="reports"
               element={
                 <ComingSoonPage
+                  art="note"
                   title="Câu hỏi & Báo lỗi"
                   subtitle="Tiếp nhận và xử lý phản hồi sai đáp án, thiếu lời giải từ sinh viên."
-                  phaseNote="Trang xử lý báo lỗi câu hỏi sẽ được kết nối dữ liệu thực cùng với phân hệ kho câu hỏi và lượt làm bài."
+                  phaseNote="Bạn sẽ có thể xem câu hỏi bị báo lỗi, đối chiếu đáp án và phản hồi cho người học."
                   backTo="/admin"
                   backLabel="Quay về Tổng quan quản trị"
                 />

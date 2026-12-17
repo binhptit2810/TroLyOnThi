@@ -1,3 +1,4 @@
+import { useToast } from '../../../shared/components/ToastProvider';
 import { MailCheck, RefreshCw } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -15,6 +16,7 @@ interface VerifyLocationState {
 }
 
 export function VerifyEmailPage() {
+  const notify = useToast();
   const { verifyEmail } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -66,6 +68,7 @@ export function VerifyEmailPage() {
     setSubmitting(true);
     try {
       await verifyEmail({ email: trimmedEmail, otp });
+      notify('Đã xác thực email thành công.');
       navigate('/overview', { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
@@ -122,7 +125,7 @@ export function VerifyEmailPage() {
             <MailCheck size={20} />
           </span>
           <div className="verify-mail-copy">
-            <div className="verify-mail-label">Mã OTP được gửi qua Brevo tới:</div>
+            <div className="verify-mail-label">Mã OTP được gửi tới:</div>
             {editingEmail ? (
               <input
                 id="verify-email-input"

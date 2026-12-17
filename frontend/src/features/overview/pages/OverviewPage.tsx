@@ -1,251 +1,146 @@
 import {
-  ArrowRight,
-  BookOpen,
-  Layers,
-  Plus,
-  RefreshCw,
-  Users,
+  ArrowRight, ArrowUpRight, BookOpen, FileText, GraduationCap, Layers, Plus, RefreshCw,
+  Sparkles, Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
 import { ErrorAlert } from '../../../shared/components/Alerts';
-import { EmptyState, LoadingState } from '../../../shared/components/States';
-import { listMyCohorts } from '../../cohorts/api/cohortsApi';
-import type { CohortSummary } from '../../cohorts/types';
+import { LoadingState } from '../../../shared/components/States';
+import { useAuth } from '../../auth/context/AuthContext';
+import { useStudentCohorts } from '../../cohorts/useCohorts';
 import { listCourses } from '../../courses/api/coursesApi';
 import type { CourseSummary } from '../../courses/types';
 
+const courseIcons = [BookOpen, FileText, GraduationCap];
+
 export function OverviewPage() {
+  const { user } = useAuth();
+  const classes = useStudentCohorts();
   const [courses, setCourses] = useState<CourseSummary[]>([]);
-  const [cohorts, setCohorts] = useState<CohortSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async (signal?: AbortSignal) => {
+  const loadCourses = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
-      const [courseItems, cohortItems] = await Promise.all([
-        listCourses(signal),
-        listMyCohorts(signal),
-      ]);
-      setCourses(courseItems);
-      setCohorts(cohortItems);
+      const items = await listCourses(signal);
+      if (!signal?.aborted) setCourses(items);
     } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : 'Không thể tải dữ liệu tổng quan ôn tập. Vui lòng thử lại.',
-      );
-    } finally {
       if (!signal?.aborted) {
-        setLoading(false);
+        setError(err instanceof ApiError ? err.message : 'Không thể tải danh sách môn học.');
       }
+    } finally {
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadData(controller.signal);
+    void loadCourses(controller.signal);
     return () => controller.abort();
-  }, [loadData]);
+  }, [loadCourses]);
 
-  const totalChapters = courses.reduce((sum, c) => sum + c.chapterCount, 0);
+  function refresh() {
+    void loadCourses();
+    void classes.loadCohorts();
+  }
+
+  const featured = courses[0];
+  const totalChapters = courses.reduce((sum, course) => sum + course.chapterCount, 0);
+  const name = user?.displayName.trim().split(/\s+/).slice(-2).join(' ');
 
   return (
-    <div className="section-stack">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Tổng quan ôn tập</h1>
-          <p className="page-subtitle">
-            Theo dõi môn học cá nhân, chương học phần và các lớp học phần bạn đang tham gia.
-          </p>
-        </div>
-
+    <div className="study-home">
+      <div className="study-heading">
+        <h1 className="page-title">Chào {name || 'bạn'}!</h1>
         <div className="panel-head-actions">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => void loadData()}
-            disabled={loading}
-          >
-            <RefreshCw size={15} />
-            <span>Làm mới</span>
+          <button className="btn btn-secondary" onClick={refresh} disabled={loading || classes.loading}
+            title="Làm mới" aria-label="Làm mới">
+            <RefreshCw size={17} />
           </button>
-          <Link to="/courses" className="btn btn-primary">
-            <Plus size={18} />
-            <span>Quản lý môn học</span>
+          <Link className="btn btn-secondary" to="/courses"><Plus size={18} />Môn học</Link>
+          <Link className="btn btn-ai" to="/create-quiz">
+            <Sparkles size={18} /> Tạo đề bằng AI <small>Sắp ra mắt</small>
           </Link>
         </div>
       </div>
 
-      {loading ? (
-        <LoadingState label="Đang tải tổng quan ôn tập..." />
-      ) : error ? (
-        <ErrorAlert
-          message={error}
-          action={
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => void loadData()}
-            >
-              <RefreshCw size={14} />
-              <span>Thử lại</span>
-            </button>
-          }
-        />
-      ) : courses.length === 0 && cohorts.length === 0 ? (
-        <EmptyState
-          icon={<BookOpen size={24} />}
-          title="Chào mừng bạn đến với Trợ lý ôn thi"
-          description="Tài khoản mới của bạn chưa có môn học hay lớp học phần nào. Hãy thêm môn học đầu tiên hoặc nhập mã tham gia lớp để bắt đầu."
-          action={
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <Link to="/courses" className="btn btn-primary">
-                <Plus size={16} />
-                <span>Thêm môn học</span>
-              </Link>
-              <Link to="/study-together" className="btn btn-secondary">
-                <Users size={16} />
-                <span>Tham gia lớp học phần</span>
-              </Link>
-            </div>
-          }
-        />
+      {loading ? <LoadingState label="Đang tải môn học…" /> : error ? (
+        <ErrorAlert message={error} action={<button className="btn btn-secondary" onClick={refresh}>Thử lại</button>} />
       ) : (
         <>
-          <section className="overview-kpi-grid" aria-label="Chỉ số ôn tập">
-            <Link to="/courses" className="overview-kpi-card">
-              <div className="overview-kpi-top">
-                <span className="overview-kpi-label">Môn đang học</span>
-                <span className="overview-kpi-icon blue" aria-hidden="true">
-                  <BookOpen size={19} />
-                </span>
+          <section className="study-hero">
+            <div>
+              <strong><BookOpen size={19} />{featured ? 'Tiếp tục ôn tập' : 'Bắt đầu ôn tập'}</strong>
+              <h2>{featured?.name ?? 'Học từng chương, vững từng môn.'}</h2>
+              <p>{featured
+                ? featured.chapterCount ? `${featured.chapterCount} chương · Chọn chương bạn muốn ôn hôm nay.` : 'Thêm chương đầu tiên cho môn học này.'
+                : 'Tạo môn học đầu tiên hoặc tham gia lớp bằng mã mời.'}</p>
+              <div className="panel-head-actions">
+                <Link className="btn btn-primary" to={featured ? `/courses/${featured.id}` : '/courses'}>
+                  {featured ? 'Mở môn học' : 'Thêm môn học'} <ArrowRight size={18} />
+                </Link>
+                <Link className="btn btn-secondary" to="/study-together#tham-gia">Tham gia lớp</Link>
               </div>
-              <div className="overview-kpi-bottom">
-                <span className="overview-kpi-value">{courses.length}</span>
-                <span className="overview-kpi-link">
-                  Xem danh sách <ArrowRight size={14} />
-                </span>
-              </div>
-            </Link>
-
-            <Link to="/courses" className="overview-kpi-card">
-              <div className="overview-kpi-top">
-                <span className="overview-kpi-label">Tổng số chương</span>
-                <span className="overview-kpi-icon green" aria-hidden="true">
-                  <Layers size={19} />
-                </span>
-              </div>
-              <div className="overview-kpi-bottom">
-                <span className="overview-kpi-value">{totalChapters}</span>
-                <span className="overview-kpi-link">
-                  Mở chương học <ArrowRight size={14} />
-                </span>
-              </div>
-            </Link>
-
-            <Link to="/study-together" className="overview-kpi-card">
-              <div className="overview-kpi-top">
-                <span className="overview-kpi-label">Lớp học phần</span>
-                <span className="overview-kpi-icon blue" aria-hidden="true">
-                  <Users size={19} />
-                </span>
-              </div>
-              <div className="overview-kpi-bottom">
-                <span className="overview-kpi-value">{cohorts.length}</span>
-                <span className="overview-kpi-link">
-                  Mở lớp học phần <ArrowRight size={14} />
-                </span>
-              </div>
-            </Link>
+            </div>
+            <img src="/hoc-vui/mascot.svg" alt="" />
           </section>
-
-          <div className="overview-two-col">
-            <section className="card section-card-stack">
-              <div className="card-section-head">
-                <h2 className="card-section-title">Tiếp tục ôn tập</h2>
-                <Link to="/courses" className="card-section-link">
-                  Xem tất cả môn
-                </Link>
-              </div>
-
-              {courses.length === 0 ? (
-                <div className="sub-empty-box">
-                  <p>Bạn chưa tạo môn học cá nhân nào.</p>
-                  <Link to="/courses" className="btn btn-primary btn-sm">
-                    <Plus size={15} />
-                    <span>Thêm môn học</span>
-                  </Link>
-                </div>
-              ) : (
-                <div className="overview-list">
-                  {courses.slice(0, 5).map((course) => (
-                    <Link
-                      key={course.id}
-                      to={`/courses/${course.id}`}
-                      className="overview-row-item"
-                    >
-                      <div>
-                        <div className="overview-row-title">{course.name}</div>
-                        <div className="overview-row-sub">
-                          {course.chapterCount} chương học phần
-                        </div>
-                      </div>
-                      <span className="pill pill-blue">Mở môn →</span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            <section className="card section-card-stack">
-              <div className="card-section-head">
-                <h2 className="card-section-title">Lớp học phần gần đây</h2>
-                <Link to="/study-together" className="card-section-link">
-                  Quản lý lớp
-                </Link>
-              </div>
-
-              {cohorts.length === 0 ? (
-                <div className="sub-empty-box">
-                  <p>Bạn chưa tham gia lớp học phần nào. Nhập mã mời để học cùng nhóm!</p>
-                  <Link to="/study-together" className="btn btn-secondary btn-sm">
-                    <Users size={15} />
-                    <span>Tham gia / Tạo lớp</span>
-                  </Link>
-                </div>
-              ) : (
-                <div className="overview-list">
-                  {cohorts.slice(0, 5).map((cohort) => (
-                    <Link
-                      key={cohort.id}
-                      to="/study-together"
-                      className="overview-row-item"
-                    >
-                      <div>
-                        <div className="overview-row-title">{cohort.name}</div>
-                        <div className="overview-row-sub">
-                          {cohort.subjectName} · {cohort.memberCount} thành viên · Mã{' '}
-                          <code>{cohort.joinCode}</code>
-                        </div>
-                      </div>
-                      <span
-                        className={`pill ${cohort.memberRole === 'OWNER' ? 'pill-blue' : 'pill-neutral'}`}
-                      >
-                        {cohort.memberRole === 'OWNER' ? 'Quản trị lớp' : 'Thành viên'}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </section>
+          <div className="study-stats">
+            <Link to="/courses"><BookOpen size={19} />{courses.length} môn học</Link>
+            <Link to="/courses"><Layers size={19} />{totalChapters} chương</Link>
+            <Link to="/study-together"><Users size={19} />
+              {classes.loading || classes.error ? 'Lớp học phần' : `${classes.cohorts.length} lớp học phần`}
+            </Link>
           </div>
+
+          {featured && (
+            <section>
+              <div className="card-section-head">
+                <h2>Môn học của bạn</h2>
+                <Link to="/courses">Tất cả môn →</Link>
+              </div>
+              <div className="study-tiles">
+                {courses.slice(0, 3).map((course, index) => {
+                  const Icon = courseIcons[index];
+                  return (
+                    <Link key={course.id} to={`/courses/${course.id}`}>
+                      <Icon size={27} />
+                      <span>{course.name}<small>{course.chapterCount} chương</small></span>
+                      <ArrowUpRight size={19} />
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </>
       )}
+
+      <div className="study-bottom">
+        <section className="card">
+          <div className="card-section-head">
+            <h2>Lớp học phần</h2>
+            <Link to="/study-together">Xem tất cả →</Link>
+          </div>
+          {classes.loading ? <LoadingState label="Đang tải lớp…" /> : classes.error ? (
+            <ErrorAlert message={classes.error} />
+          ) : classes.cohorts.length ? classes.cohorts.slice(0, 3).map(group => (
+            <Link className="study-group" key={group.id} to={`/study-together#lop-${group.id}`}>
+              <Users size={20} />
+              <span>{group.name}<small>{group.subjectName} · {group.memberCount} thành viên</small></span>
+              <ArrowUpRight size={18} />
+            </Link>
+          )) : <p>Bạn chưa tham gia lớp nào. Nhập mã mời hoặc tạo lớp để học cùng bạn bè.</p>}
+        </section>
+        <aside className="study-note">
+          <strong><FileText size={18} /> Gợi ý hôm nay</strong>
+          <h2>{classes.cohorts.length ? 'Ôn tập cùng lớp' : 'Rủ bạn học cùng'}</h2>
+          <p>Chia sẻ mã mời để bạn bè cùng tham gia lớp học phần của bạn.</p>
+          <Link className="btn btn-secondary" to="/study-together">Mở lớp học phần <ArrowUpRight size={17} /></Link>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { useToast } from '../../../shared/components/ToastProvider';
 import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -10,6 +11,7 @@ interface AdminLoginLocationState {
 }
 
 export function AdminLoginPage() {
+  const notify = useToast();
   const { adminLogin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -47,6 +49,7 @@ export function AdminLoginPage() {
         state?.from && state.from.startsWith('/admin') && state.from !== '/admin/login'
           ? state.from
           : '/admin';
+      notify('Đăng nhập thành công.');
       navigate(target, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
@@ -66,7 +69,7 @@ export function AdminLoginPage() {
         <div className="admin-auth-brand-wrap">
           <span className="admin-portal-pill">
             <Lock size={12} />
-            <span>Cổng quản trị hệ thống · Admin Portal</span>
+            <span>Cổng quản trị hệ thống</span>
           </span>
           <div className="admin-auth-brand">
             <span className="admin-auth-brand-mark" aria-hidden="true">
@@ -92,7 +95,7 @@ export function AdminLoginPage() {
 
             <div className="admin-security-note">
               <ShieldCheck size={16} color="#2563eb" style={{ flexShrink: 0 }} />
-              <span>Khu vực nội bộ — chỉ tài khoản vai trò ADMIN mới được cấp phiên truy cập.</span>
+              <span>Chỉ tài khoản quản trị viên mới có thể đăng nhập tại đây.</span>
             </div>
 
             <form className="form-stack" onSubmit={handleSubmit} noValidate>

@@ -1,3 +1,4 @@
+import { useToast } from '../../../shared/components/ToastProvider';
 import {
   CheckCircle2,
   Eye,
@@ -10,9 +11,9 @@ import {
   Unlink,
 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
-import { ErrorAlert, InfoAlert, SuccessAlert, WarningAlert } from '../../../shared/components/Alerts';
+import { ErrorAlert, InfoAlert, WarningAlert } from '../../../shared/components/Alerts';
 import { LoadingState } from '../../../shared/components/States';
 import { OtpCodeInput } from '../../auth/components/OtpCodeInput';
 import { PasswordStrengthMeter } from '../../auth/components/PasswordStrengthMeter';
@@ -27,6 +28,7 @@ import {
 } from '../api/accountApi';
 
 export function AccountSecurityPage() {
+  const notify = useToast();
   const { refreshUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -34,7 +36,6 @@ export function AccountSecurityPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [bannerSuccess, setBannerSuccess] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerInfo, setBannerInfo] = useState<string | null>(null);
 
@@ -56,7 +57,6 @@ export function AccountSecurityPage() {
   const [sendingOtp, setSendingOtp] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
 
   const loadAuthMethods = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -88,7 +88,7 @@ export function AccountSecurityPage() {
     const linked = searchParams.get('oauthLinked');
     const oauthErr = searchParams.get('oauthError');
     if (linked === '1') {
-      setBannerSuccess('Đã liên kết tài khoản Google thành công! Bạn có thể đăng nhập bằng Google từ bây giờ.');
+      notify('Đã liên kết tài khoản Google thành công! Bạn có thể đăng nhập bằng Google từ bây giờ.');
       void refreshUser();
       setSearchParams({}, { replace: true });
     } else if (oauthErr) {
@@ -100,7 +100,7 @@ export function AccountSecurityPage() {
       }
       setSearchParams({}, { replace: true });
     }
-  }, [searchParams, setSearchParams, refreshUser]);
+  }, [searchParams, setSearchParams, refreshUser, notify]);
 
   useEffect(() => {
     if (otpCooldown <= 0) return;
@@ -113,7 +113,6 @@ export function AccountSecurityPage() {
   function handleStartGoogleLink() {
     if (!methods || linkingGoogle) return;
     setBannerError(null);
-    setBannerSuccess(null);
     setBannerInfo(null);
 
     if (!methods.googleEnabled) {
@@ -131,7 +130,6 @@ export function AccountSecurityPage() {
     event.preventDefault();
     if (unlinking) return;
     setBannerError(null);
-    setBannerSuccess(null);
 
     if (!unlinkPassword) {
       setBannerError('Vui lòng nhập mật khẩu hiện tại để xác nhận hủy liên kết Google.');
@@ -144,7 +142,7 @@ export function AccountSecurityPage() {
       setMethods(updated);
       setShowUnlinkBox(false);
       setUnlinkPassword('');
-      setBannerSuccess('Đã hủy liên kết tài khoản Google. Bạn vẫn có thể đăng nhập bằng email và mật khẩu.');
+      notify('Đã hủy liên kết tài khoản Google. Bạn vẫn có thể đăng nhập bằng email và mật khẩu.');
       await refreshUser();
     } catch (err) {
       setBannerError(
@@ -160,13 +158,12 @@ export function AccountSecurityPage() {
   async function handleSendOtpForPassword() {
     if (sendingOtp || otpCooldown > 0) return;
     setPasswordError(null);
-    setPasswordSuccess(null);
     setSendingOtp(true);
     try {
       const res = await sendSetPasswordOtp();
       setOtpSent(true);
       setOtpCooldown(res.cooldownSeconds || 60);
-      setPasswordSuccess(res.message);
+      notify(res.message);
     } catch (err) {
       setPasswordError(
         err instanceof ApiError ? err.message : 'Không thể gửi mã OTP lúc này. Vui lòng thử lại.',
@@ -180,7 +177,6 @@ export function AccountSecurityPage() {
     event.preventDefault();
     if (!methods || savingPassword) return;
     setPasswordError(null);
-    setPasswordSuccess(null);
 
     if (methods.hasPassword && !currentPassword) {
       setPasswordError('Vui lòng nhập mật khẩu hiện tại.');
@@ -211,7 +207,7 @@ export function AccountSecurityPage() {
       setConfirmNewPassword('');
       setOtpCode('');
       setOtpSent(false);
-      setPasswordSuccess(
+      notify(
         methods.hasPassword
           ? 'Đổi mật khẩu thành công!'
           : 'Thiết lập mật khẩu thành công! Bây giờ bạn có thể đăng nhập bằng cả Google lẫn email và mật khẩu.',
@@ -249,20 +245,20 @@ export function AccountSecurityPage() {
 
   return (
     <div className="section-stack">
-      <div className="page-header">
+      <div className="page-header banner-mascot tint-sky">
         <div>
           <h1 className="page-title">Tài khoản &amp; Bảo mật</h1>
           <p className="page-subtitle">
-            Quản lý các phương thức đăng nhập (Email/Mật khẩu và Google OAuth) gắn với cùng một tài khoản.
+            Quản lý mật khẩu và liên kết tài khoản Google.
           </p>
         </div>
+        <Link className="btn btn-secondary" to="/exam-schedule">Lịch thi · Sắp ra mắt</Link>
         <span className="pill pill-blue">
           <ShieldCheck size={14} />
           <span>ID #{methods.userId}</span>
         </span>
       </div>
 
-      {bannerSuccess ? <SuccessAlert message={bannerSuccess} /> : null}
       {bannerInfo ? <InfoAlert message={bannerInfo} /> : null}
       {bannerError ? <ErrorAlert message={bannerError} /> : null}
 
@@ -312,7 +308,7 @@ export function AccountSecurityPage() {
                   <KeyRound size={17} />
                 </div>
                 <div>
-                  <div className="provider-name">Email &amp; Mật khẩu (LOCAL)</div>
+                  <div className="provider-name">Email và mật khẩu</div>
                   <div className="provider-sub">
                     {methods.hasPassword
                       ? `Đăng nhập bằng ${methods.email} và mật khẩu`
@@ -332,7 +328,7 @@ export function AccountSecurityPage() {
                   <Link2 size={17} />
                 </div>
                 <div>
-                  <div className="provider-name">Google OAuth 2.0</div>
+                  <div className="provider-name">Google</div>
                   <div className="provider-sub">
                     {methods.googleLinked
                       ? `Đã liên kết${methods.googleEmail ? ` (${methods.googleEmail})` : ''}`
@@ -422,7 +418,6 @@ export function AccountSecurityPage() {
             </p>
           </div>
 
-          {passwordSuccess ? <SuccessAlert message={passwordSuccess} /> : null}
           {passwordError ? <ErrorAlert message={passwordError} /> : null}
 
           <form className="form-stack" onSubmit={handlePasswordSubmit} noValidate>

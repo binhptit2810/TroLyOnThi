@@ -1,47 +1,20 @@
-import { GraduationCap } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import AnimatedContent from './AnimatedContent';
 import Aurora from './Aurora';
 import BlurText from './BlurText';
 import ClickSpark from './ClickSpark';
 
-interface HeroSlide {
-  lines: [string, string, string, string];
-}
-
-const DEFAULT_HERO_SLIDES: HeroSlide[] = [
-  {
-    lines: [
-      'Quản lý môn học theo chương,',
-      'Sinh câu hỏi trắc nghiệm bằng AI,',
-      'Luyện tập cùng lớp học phần,',
-      'Và tự tin chinh phục mọi kỳ thi!',
-    ],
-  },
-  {
-    lines: [
-      'Lưu trữ bài giảng có hệ thống,',
-      'Tự động gom sổ câu làm sai,',
-      'Theo dõi tiến độ từng chương,',
-      'Ôn tập thông minh mỗi ngày!',
-    ],
-  },
-  {
-    lines: [
-      'Tạo lớp học phần bằng mã mời,',
-      'Chia sẻ bộ đề đã kiểm duyệt,',
-      'Cùng bạn bè luyện đề mỗi tối,',
-      'Sẵn sàng bứt phá điểm số!',
-    ],
-  },
-];
+const introductions = {
+  login: ['Học tiếp nhé!', 'Mở lại môn học của bạn hoặc tham gia lớp để ôn tập cùng bạn bè.'],
+  register: ['Bắt đầu từ một chương nhỏ.', 'Sắp xếp bài học theo chương và cùng bạn bè chuẩn bị cho kỳ thi.'],
+};
 
 interface AuthLayoutProps {
   title: string;
   subtitle: string;
   children: ReactNode;
   footer?: ReactNode;
-  initialSlide?: number;
+  variant?: 'login' | 'register' | 'verify';
 }
 
 export function AuthLayout({
@@ -49,21 +22,9 @@ export function AuthLayout({
   subtitle,
   children,
   footer,
-  initialSlide = 0,
+  variant = 'verify',
 }: AuthLayoutProps) {
-  const [activeSlide, setActiveSlide] = useState(
-    initialSlide % DEFAULT_HERO_SLIDES.length,
-  );
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.hidden) return;
-      setActiveSlide((prev) => (prev + 1) % DEFAULT_HERO_SLIDES.length);
-    }, 6500);
-    return () => window.clearInterval(timer);
-  }, [activeSlide]);
-
-  const currentSlide = DEFAULT_HERO_SLIDES[activeSlide];
+  const intro = variant === 'verify' ? null : introductions[variant];
 
   return (
     <ClickSpark
@@ -76,96 +37,28 @@ export function AuthLayout({
       className="auth-click-spark-root"
       style={{ height: 'auto' }}
     >
-      <div className="auth-split-shell">
-        {/* Cột trái: Editorial Hero Panel + React Bits Aurora & BlurText */}
-        <aside className="auth-hero-panel" aria-label="Giới thiệu Trợ lý ôn thi">
-          <div className="auth-hero-overlay" aria-hidden="true" />
-          <div className="auth-hero-aurora" aria-hidden="true">
-            <Aurora
-              colorStops={['#22d3ee', '#3b82f6', '#8b5cf6']}
-              amplitude={1.05}
-              blend={0.58}
-              speed={0.62}
-              height={0.62}
-              opacity={0.72}
-              mouseInteraction
-              intro
-            />
-          </div>
-
-          <div className="auth-hero-content">
-            <AnimatedContent
-              trigger="mount"
-              distance={14}
-              duration={0.5}
-              ease="power3.out"
-              initialOpacity={0}
-            >
-              <div className="auth-hero-brand">
-                <span className="auth-hero-brand-icon" aria-hidden="true">
-                  <GraduationCap size={20} />
-                </span>
-                <span className="auth-hero-brand-name">Trợ lý ôn thi.</span>
-              </div>
-            </AnimatedContent>
-
-            <div className="auth-hero-copy">
-              <div
-                className="auth-hero-headline"
-                role="heading"
-                aria-level={2}
-                key={activeSlide}
-              >
-                {currentSlide.lines.map((line, index) => (
-                  <BlurText
-                    key={`${activeSlide}-${index}`}
-                    text={line}
-                    animateBy="words"
-                    direction="bottom"
-                    trigger="load"
-                    delay={38}
-                    stepDuration={0.32}
-                    blur={7}
-                    distance={16}
-                    className="auth-hero-headline-line"
-                  />
-                ))}
-              </div>
-              <div
-                className="auth-hero-rule"
-                key={`rule-${activeSlide}`}
-                aria-hidden="true"
-              />
+      <div className={intro ? 'auth-split-shell' : 'auth-split-shell auth-verify'}>
+        {intro && (
+          <aside className="auth-hero-panel" aria-label="Trợ lý ôn thi">
+            <div className="auth-hero-aurora" aria-hidden="true">
+              <Aurora colorStops={['#ffaf40', '#fff9ac', '#ffce54']} opacity={0.35} speed={0.5} />
             </div>
-          </div>
-
-          <div
-            className="auth-hero-dots"
-            role="tablist"
-            aria-label="Điểm nổi bật của Trợ lý ôn thi"
-          >
-            {DEFAULT_HERO_SLIDES.map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                role="tab"
-                aria-selected={idx === activeSlide}
-                aria-label={`Xem giới thiệu ${idx + 1}`}
-                className={`auth-hero-dot${idx === activeSlide ? ' is-active' : ''}`}
-                onClick={() => setActiveSlide(idx)}
-              />
-            ))}
-          </div>
-        </aside>
-
-        {/* Cột phải: Form nền trắng tinh gọn + React Bits BlurText & AnimatedContent */}
+            <div className="auth-hero-brand">
+              <img src="/hoc-vui/brand.svg" width="36" height="36" alt="" />
+              Trợ lý ôn thi
+            </div>
+            <AnimatedContent trigger="mount" distance={16} duration={0.5}>
+              <img className="auth-mascot" src="/hoc-vui/mascot.svg" alt="" />
+              <h2>{intro[0]}</h2>
+              <p>{intro[1]}</p>
+            </AnimatedContent>
+          </aside>
+        )}
         <main className="auth-form-panel">
           <div className="auth-form-inner">
             <div className="auth-mobile-brand">
-              <span className="brand-mark" aria-hidden="true">
-                <GraduationCap size={19} />
-              </span>
-              <span className="auth-mobile-brand-name">Trợ lý ôn thi.</span>
+              <img src={intro ? '/hoc-vui/brand.svg' : '/hoc-vui/mascot.svg'} width={intro ? 34 : 92} alt="" />
+              <span className="auth-mobile-brand-name">Trợ lý ôn thi</span>
             </div>
 
             <header className="auth-form-head">

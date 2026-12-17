@@ -1,0 +1,40 @@
+package com.cohortprep.trolyonthi.courses.dto;
+
+import com.cohortprep.trolyonthi.courses.Chapter;
+import com.cohortprep.trolyonthi.courses.LectureHtmlSanitizer;
+import java.time.Instant;
+
+public record ChapterLectureResponse(
+        Long id,
+        Long courseId,
+        String courseName,
+        String name,
+        Integer position,
+        String lectureContent,
+        boolean hasLecture,
+        int charCount,
+        int wordCount,
+        Instant lectureUpdatedAt,
+        Instant updatedAt
+) {
+    public static ChapterLectureResponse from(Chapter chapter) {
+        String content = chapter.getLectureContent() == null ? "" : chapter.getLectureContent();
+        boolean hasLecture = LectureHtmlSanitizer.hasMeaningfulContent(content);
+        String plain = LectureHtmlSanitizer.extractPlainText(content);
+        int charCount = plain.length();
+        int wordCount = plain.isBlank() ? 0 : plain.split("\\s+").length;
+        return new ChapterLectureResponse(
+                chapter.getId(),
+                chapter.getCourse().getId(),
+                chapter.getCourse().getName(),
+                chapter.getName(),
+                chapter.getPosition(),
+                content,
+                hasLecture,
+                charCount,
+                wordCount,
+                chapter.getLectureUpdatedAt(),
+                chapter.getUpdatedAt()
+        );
+    }
+}

@@ -1,5 +1,6 @@
-import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { AlertCircle, AlertTriangle, Info } from 'lucide-react';
+import { useEffect, type ReactNode } from 'react';
+import { useToast } from './ToastProvider';
 
 interface ErrorAlertProps {
   message: string;
@@ -40,14 +41,11 @@ interface SuccessAlertProps {
 }
 
 export function SuccessAlert({ message }: SuccessAlertProps) {
-  return (
-    <div className="alert alert-success" role="status">
-      <div className="alert-content">
-        <CheckCircle2 size={17} className="alert-icon" />
-        <span>{message}</span>
-      </div>
-    </div>
-  );
+  const notify = useToast();
+  useEffect(() => {
+    notify(message);
+  }, [message, notify]);
+  return null;
 }
 
 interface InfoAlertProps {

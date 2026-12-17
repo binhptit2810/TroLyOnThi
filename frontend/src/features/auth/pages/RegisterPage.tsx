@@ -122,7 +122,7 @@ export function RegisterPage() {
     <AuthLayout
       title="Tạo tài khoản mới"
       subtitle="Đăng ký miễn phí để lưu bộ câu hỏi và theo dõi tiến độ ôn thi."
-      initialSlide={1}
+      variant="register"
       footer={
         <span>
           Đã có tài khoản? <Link to="/login">Đăng nhập</Link>

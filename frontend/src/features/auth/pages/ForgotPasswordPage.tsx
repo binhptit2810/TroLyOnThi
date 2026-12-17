@@ -139,7 +139,7 @@ export function ForgotPasswordPage() {
       title={step === 'request' ? 'Quên mật khẩu' : 'Đặt lại mật khẩu mới'}
       subtitle={
         step === 'request'
-          ? 'Nhập email tài khoản của bạn. Chúng tôi sẽ gửi mã OTP 6 chữ số qua Brevo để xác nhận.'
+          ? 'Nhập email tài khoản của bạn. Chúng tôi sẽ gửi mã OTP 6 chữ số để xác nhận.'
           : 'Nhập mã OTP vừa nhận trong hộp thư và tạo mật khẩu mới cho tài khoản.'
       }
       footer={

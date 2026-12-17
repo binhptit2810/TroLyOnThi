@@ -31,6 +31,12 @@ public class Chapter {
     @Column(name = "position", nullable = false)
     private Integer position;
 
+    @Column(name = "lecture_content", columnDefinition = "MEDIUMTEXT")
+    private String lectureContent;
+
+    @Column(name = "lecture_updated_at")
+    private Instant lectureUpdatedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -78,6 +84,33 @@ public class Chapter {
 
     public Integer getPosition() {
         return position;
+    }
+
+    public String getLectureContent() {
+        return lectureContent;
+    }
+
+    public Instant getLectureUpdatedAt() {
+        return lectureUpdatedAt;
+    }
+
+    public boolean hasLectureContent() {
+        return LectureHtmlSanitizer.hasMeaningfulContent(lectureContent);
+    }
+
+    public int getLectureCharCount() {
+        return LectureHtmlSanitizer.extractPlainText(lectureContent).length();
+    }
+
+    public void updateLectureContent(String rawContent) {
+        String sanitized = LectureHtmlSanitizer.sanitize(rawContent);
+        if (sanitized == null) {
+            this.lectureContent = null;
+            this.lectureUpdatedAt = null;
+        } else {
+            this.lectureContent = sanitized;
+            this.lectureUpdatedAt = Instant.now();
+        }
     }
 
     public Instant getCreatedAt() {

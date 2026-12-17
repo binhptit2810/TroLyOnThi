@@ -1,3 +1,4 @@
+import { useToast } from '../../../shared/components/ToastProvider';
 import {
   Check,
   Clock,
@@ -13,28 +14,27 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
-import { ErrorAlert, SuccessAlert } from '../../../shared/components/Alerts';
+import { ErrorAlert } from '../../../shared/components/Alerts';
 import { EmptyState, LoadingState } from '../../../shared/components/States';
 import {
   createCohort,
   deleteCohort,
   joinCohort,
   leaveCohort,
-  listMyCohorts,
 } from '../api/cohortsApi';
+import { useStudentCohorts } from '../useCohorts';
 import type { CohortSummary } from '../types';
 
 type ActiveTab = 'classes' | 'friends' | 'room';
 
 export function StudyTogetherPage() {
+  const notify = useToast();
   const [activeTab, setActiveTab] = useState<ActiveTab>('classes');
-  const [cohorts, setCohorts] = useState<CohortSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const { cohorts, setCohorts, loading, error, loadCohorts } = useStudentCohorts();
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Create cohort form
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -53,36 +53,18 @@ export function StudyTogetherPage() {
   const [confirmCohortId, setConfirmCohortId] = useState<number | null>(null);
   const [mutatingCohortId, setMutatingCohortId] = useState<number | null>(null);
 
-  const loadCohorts = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const items = await listMyCohorts(signal);
-      setCohorts(items);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : 'Không thể tải danh sách lớp học phần. Vui lòng thử lại.',
-      );
-    } finally {
-      if (!signal?.aborted) {
-        setLoading(false);
-      }
-    }
-  }, []);
-
+  const { hash, key } = useLocation();
   useEffect(() => {
-    const controller = new AbortController();
-    void loadCohorts(controller.signal);
-    return () => controller.abort();
-  }, [loadCohorts]);
+    if (hash.startsWith('#lop-') || hash === '#tham-gia') {
+      setActiveTab('classes');
+      const frame = requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'center' }));
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [hash, key, loading]);
 
   async function handleCreateCohort(event: FormEvent) {
     event.preventDefault();
     setCreateError(null);
-    setFeedback(null);
 
     const name = newName.trim();
     const subjectName = newSubject.trim();
@@ -102,7 +84,7 @@ export function StudyTogetherPage() {
       setNewName('');
       setNewSubject('');
       setShowCreateForm(false);
-      setFeedback(
+      notify(
         `Đã tạo lớp "${created.name}" thành công. Mã mời lớp là ${created.joinCode}.`,
       );
     } catch (err) {
@@ -119,7 +101,6 @@ export function StudyTogetherPage() {
   async function handleJoinCohort(event: FormEvent) {
     event.preventDefault();
     setJoinError(null);
-    setFeedback(null);
 
     const code = joinCode.trim().toUpperCase();
     if (code.length < 4) {
@@ -132,7 +113,7 @@ export function StudyTogetherPage() {
       const joined = await joinCohort(code);
       setCohorts((prev) => [joined, ...prev]);
       setJoinCode('');
-      setFeedback(`Bạn đã tham gia lớp học phần "${joined.name}" (${joined.joinCode}).`);
+      notify(`Bạn đã tham gia lớp học phần "${joined.name}" (${joined.joinCode}).`);
     } catch (err) {
       if (err instanceof ApiError) {
         setJoinError(err.fieldErrors.joinCode ?? err.message);
@@ -148,10 +129,12 @@ export function StudyTogetherPage() {
     try {
       await navigator.clipboard.writeText(code);
     } catch {
-      // Fallback gracefully if clipboard unavailable
+      setActionError('Không thể sao chép tự động. Hãy chọn và sao chép mã lớp.');
+      return;
     }
+    setActionError(null);
     setCopiedCode(code);
-    setFeedback(`Đã sao chép mã lớp ${code} để chia sẻ cho bạn học.`);
+    notify(`Đã sao chép mã lớp ${code} để chia sẻ cho bạn học.`);
     window.setTimeout(() => {
       setCopiedCode((prev) => (prev === code ? null : prev));
     }, 2000);
@@ -159,20 +142,19 @@ export function StudyTogetherPage() {
 
   async function handleRemoveCohort(cohort: CohortSummary) {
     setMutatingCohortId(cohort.id);
-    setError(null);
-    setFeedback(null);
+    setActionError(null);
     try {
       if (cohort.memberRole === 'OWNER') {
         await deleteCohort(cohort.id);
-        setFeedback(`Đã xóa lớp học phần "${cohort.name}".`);
+        notify(`Đã xóa lớp học phần "${cohort.name}".`);
       } else {
         await leaveCohort(cohort.id);
-        setFeedback(`Bạn đã rời khỏi lớp học phần "${cohort.name}".`);
+        notify(`Bạn đã rời khỏi lớp học phần "${cohort.name}".`);
       }
       setCohorts((prev) => prev.filter((c) => c.id !== cohort.id));
       setConfirmCohortId(null);
     } catch (err) {
-      setError(
+      setActionError(
         err instanceof ApiError
           ? err.message
           : 'Không thể cập nhật trạng thái lớp học phần. Vui lòng thử lại.',
@@ -186,11 +168,11 @@ export function StudyTogetherPage() {
 
   return (
     <div className="section-stack">
-      <div className="page-header">
+      <div className="page-header banner-chat tint-sun">
         <div>
-          <h1 className="page-title">Lớp học phần &amp; Ôn tập chung</h1>
+          <h1 className="page-title">Ôn tập chung</h1>
           <p className="page-subtitle">
-            Tham gia lớp học phần bằng mã mời, tạo nhóm học theo môn và chuẩn bị cho phòng ôn tập chung.
+            Tham gia lớp bằng mã mời hoặc tạo lớp mới để học cùng bạn bè.
           </p>
         </div>
 
@@ -241,7 +223,7 @@ export function StudyTogetherPage() {
         </button>
       </div>
 
-      {feedback ? <SuccessAlert message={feedback} /> : null}
+      {actionError && <ErrorAlert message={actionError} />}
       {error ? (
         <ErrorAlert
           message={error}
@@ -331,7 +313,7 @@ export function StudyTogetherPage() {
             </form>
           ) : null}
 
-          <section className="card join-code-card" aria-label="Tham gia bằng mã lớp">
+          <section id="tham-gia" className={`card join-code-card${hash === '#tham-gia' ? ' is-target' : ''}`} aria-label="Tham gia bằng mã lớp">
             <div>
               <div className="join-code-title">Tham gia nhanh bằng mã lớp</div>
               <p className="join-code-desc">
@@ -399,7 +381,7 @@ export function StudyTogetherPage() {
                 const isConfirming = confirmCohortId === cohort.id;
                 const isMutating = mutatingCohortId === cohort.id;
                 return (
-                  <article key={cohort.id} className="card cohort-card">
+                  <article id={`lop-${cohort.id}`} key={cohort.id} className={`card cohort-card${hash === '#lop-' + cohort.id ? ' is-target' : ''}`}>
                     <div className="cohort-card-body">
                       <div className="cohort-card-top">
                         <span className={`pill ${isOwner ? 'pill-blue' : 'pill-neutral'}`}>

@@ -1,17 +1,18 @@
+import { useToast } from './ToastProvider';
 import {
   AlertCircle,
   BookOpen,
   FolderOpen,
-  GraduationCap,
+  Plus,
   History,
   LayoutGrid,
   LogOut,
   TrendingUp,
-  User,
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useCohorts } from '../../features/cohorts/useCohorts';
 import { useAuth } from '../../features/auth/context/AuthContext';
 
 const STUDENT_NAV = [
@@ -25,7 +26,9 @@ const STUDENT_NAV = [
 ] as const;
 
 export function StudentLayout() {
+  const notify = useToast();
   const { user, logout } = useAuth();
+  const classes = useCohorts();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -33,6 +36,7 @@ export function StudentLayout() {
     setLoggingOut(true);
     try {
       await logout();
+      notify('Bạn đã đăng xuất.');
       navigate('/login', { replace: true });
     } finally {
       setLoggingOut(false);
@@ -44,9 +48,7 @@ export function StudentLayout() {
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/overview" className="brand-link">
-            <span className="brand-mark" aria-hidden="true">
-              <GraduationCap size={20} />
-            </span>
+            <img width="34" height="34" src="/hoc-vui/brand.svg" alt="" />
             <span>Trợ lý ôn thi</span>
           </Link>
 
@@ -67,6 +69,24 @@ export function StudentLayout() {
             })}
           </nav>
 
+          <section className="rail-classes" aria-label="Lớp học phần">
+            <Link to="/study-together#tham-gia" className="rail-heading">
+              Lớp học phần <Plus size={18} />
+            </Link>
+            {classes.loading ? <span>Đang tải lớp…</span> : classes.error ? (
+              <Link to="/study-together">Kiểm tra danh sách lớp</Link>
+            ) : classes.cohorts.length ? classes.cohorts.slice(0, 2).map((group, index) => (
+              <Link key={group.id} className="rail-group" to={`/study-together#lop-${group.id}`}>
+                <b>{String(index + 1).padStart(2, '0')}</b>
+                <span>{group.name}<small>{group.memberCount} thành viên</small></span>
+              </Link>
+            )) : <Link to="/study-together#tham-gia">Tham gia lớp bằng mã mời</Link>}
+          </section>
+
+          <Link className="rail-note" to="/mock-exam">
+            <strong>Thi thử bấm giờ</strong>
+            <span>Sắp ra mắt</span>
+          </Link>
           <div className="topbar-right">
             {user ? (
               <NavLink
@@ -84,7 +104,9 @@ export function StudentLayout() {
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <User size={15} className="topbar-user-icon" aria-hidden="true" />
+                  <b className="profile-initials" aria-hidden="true">
+                    {user.displayName.trim().split(/\s+/).slice(-2).map(word => word[0]).join('').toUpperCase()}
+                  </b>
                 )}
                 <span>{user.displayName}</span>
               </NavLink>
@@ -107,7 +129,7 @@ export function StudentLayout() {
       </header>
 
       <main className="main-container">
-        <Outlet />
+        <Outlet context={classes} />
       </main>
     </div>
   );

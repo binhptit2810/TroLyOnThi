@@ -2,9 +2,11 @@ package com.cohortprep.trolyonthi.courses;
 
 import com.cohortprep.trolyonthi.common.ConflictException;
 import com.cohortprep.trolyonthi.common.ResourceNotFoundException;
+import com.cohortprep.trolyonthi.courses.dto.ChapterLectureResponse;
 import com.cohortprep.trolyonthi.courses.dto.ChapterResponse;
 import com.cohortprep.trolyonthi.courses.dto.CreateChapterRequest;
 import com.cohortprep.trolyonthi.courses.dto.RenameChapterRequest;
+import com.cohortprep.trolyonthi.courses.dto.UpdateChapterLectureRequest;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -57,12 +59,28 @@ public class ChapterService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public ChapterLectureResponse getChapterLecture(Long ownerId, Long courseId, Long chapterId) {
+        Chapter chapter = getOwnedChapter(ownerId, courseId, chapterId);
+        return ChapterLectureResponse.from(chapter);
+    }
+
+    @Transactional
+    public ChapterLectureResponse updateChapterLecture(
+            Long ownerId,
+            Long courseId,
+            Long chapterId,
+            UpdateChapterLectureRequest request
+    ) {
+        Chapter chapter = getOwnedChapter(ownerId, courseId, chapterId);
+        chapter.updateLectureContent(request.lectureContent());
+        Chapter saved = chapterRepository.saveAndFlush(chapter);
+        return ChapterLectureResponse.from(saved);
+    }
+
     @Transactional
     public ChapterResponse renameChapter(Long ownerId, Long courseId, Long chapterId, RenameChapterRequest request) {
-        Course course = courseService.getOwnedCourse(courseId, ownerId);
-        Chapter chapter = chapterRepository.findByIdAndCourseId(chapterId, course.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("CHAPTER_NOT_FOUND", "Không tìm thấy chương trong môn học này."));
-
+        Chapter chapter = getOwnedChapter(ownerId, courseId, chapterId);
         chapter.rename(request.name().trim());
         Chapter saved = chapterRepository.saveAndFlush(chapter);
         return ChapterResponse.from(saved);
@@ -70,11 +88,17 @@ public class ChapterService {
 
     @Transactional
     public void deleteChapter(Long ownerId, Long courseId, Long chapterId) {
-        Course course = courseService.getOwnedCourse(courseId, ownerId);
-        Chapter chapter = chapterRepository.findByIdAndCourseId(chapterId, course.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("CHAPTER_NOT_FOUND", "Không tìm thấy chương trong môn học này."));
-
+        Chapter chapter = getOwnedChapter(ownerId, courseId, chapterId);
         chapterRepository.delete(chapter);
         chapterRepository.flush();
+    }
+
+    private Chapter getOwnedChapter(Long ownerId, Long courseId, Long chapterId) {
+        Course course = courseService.getOwnedCourse(courseId, ownerId);
+        return chapterRepository.findByIdAndCourseId(chapterId, course.getId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "CHAPTER_NOT_FOUND",
+                        "Không tìm thấy chương trong môn học này."
+                ));
     }
 }

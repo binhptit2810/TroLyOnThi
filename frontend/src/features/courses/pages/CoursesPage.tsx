@@ -1,3 +1,4 @@
+import { useToast } from '../../../shared/components/ToastProvider';
 import {
   BookOpen,
   Check,
@@ -28,6 +29,7 @@ import {
 import type { Chapter, CourseDetail, CourseSummary } from '../types';
 
 export function CoursesPage() {
+  const notify = useToast();
   const { courseId: rawCourseId } = useParams();
   const navigate = useNavigate();
 
@@ -219,6 +221,7 @@ export function CoursesPage() {
     setCreatingCourse(true);
     try {
       const created = await createCourse(trimmed);
+      notify('Đã tạo môn học.');
       setCourses((prev) => [created, ...prev]);
       setShowCreateModal(false);
       setNewCourseName('');
@@ -256,6 +259,7 @@ export function CoursesPage() {
     setSavingCourseName(true);
     try {
       const updated = await renameCourse(courseDetail.id, trimmed);
+      notify('Đã đổi tên môn học.');
       setCourseDetail((prev) =>
         prev ? { ...prev, name: updated.name, updatedAt: updated.updatedAt } : prev,
       );
@@ -299,6 +303,7 @@ export function CoursesPage() {
         name: trimmed,
         ...(parsedPosition !== undefined ? { position: parsedPosition } : {}),
       });
+      notify('Đã thêm chương.');
       setCourseDetail((prev) => {
         if (!prev) return prev;
         const nextChapters = [...prev.chapters, created].sort(
@@ -353,6 +358,7 @@ export function CoursesPage() {
     setSavingChapterName(true);
     try {
       const updated = await renameChapter(courseDetail.id, chapterId, trimmed);
+      notify('Đã đổi tên chương.');
       setCourseDetail((prev) => {
         if (!prev) return prev;
         return {
@@ -378,6 +384,7 @@ export function CoursesPage() {
     setActionError(null);
     try {
       await deleteCourse(courseDetail.id);
+      notify('Đã xóa môn học.');
       const remaining = courses.filter((c) => c.id !== courseDetail.id);
       setCourses(remaining);
       setConfirmDeleteCourse(false);
@@ -406,6 +413,7 @@ export function CoursesPage() {
     setActionError(null);
     try {
       await deleteChapter(courseDetail.id, chapterId);
+      notify('Đã xóa chương.');
       setCourseDetail((prev) =>
         prev
           ? { ...prev, chapters: prev.chapters.filter((ch) => ch.id !== chapterId) }
@@ -432,11 +440,11 @@ export function CoursesPage() {
 
   return (
     <div className="section-stack">
-      <div className="page-header">
+      <div className="page-header banner-book tint-sun">
         <div>
           <h1 className="page-title">Môn học</h1>
           <p className="page-subtitle">
-            Chọn môn học để quản lý chương học phần, chuẩn bị bài giảng và bộ câu hỏi ôn tập.
+            Chọn một môn để quản lý chương và lưu, chỉnh sửa nội dung bài giảng.
           </p>
         </div>
 
@@ -833,12 +841,32 @@ export function CoursesPage() {
                               <div className="chapter-card-info">
                                 <h3 className="chapter-card-title">{chapter.name}</h3>
                                 <span className="chapter-card-sub">
-                                  Chương {chapter.position} • Chưa có bộ câu hỏi • Sinh đề AI sắp
-                                  ra mắt
+                                  Chương {chapter.position} •{' '}
+                                  {chapter.hasLecture
+                                    ? `Đã lưu bài giảng (${chapter.lectureCharCount.toLocaleString('vi-VN')} ký tự)`
+                                    : 'Chưa có nội dung bài giảng'}{' '}
+                                  • Sinh đề AI sắp ra mắt
                                 </span>
                               </div>
 
                               <div className="chapter-card-actions">
+                                <button
+                                  type="button"
+                                  className={
+                                    chapter.hasLecture
+                                      ? 'btn btn-secondary btn-sm'
+                                      : 'btn btn-primary btn-sm'
+                                  }
+                                  onClick={() =>
+                                    navigate(
+                                      `/courses/${courseDetail.id}/chapters/${chapter.id}/lecture`,
+                                    )
+                                  }
+                                >
+                                  <FileText size={15} />
+                                  <span>{chapter.hasLecture ? 'Mở & Sửa bài giảng' : 'Soạn bài giảng'}</span>
+                                </button>
+
                                 <button
                                   type="button"
                                   className="btn btn-secondary btn-sm"
@@ -886,14 +914,6 @@ export function CoursesPage() {
                                     <Trash2 size={15} />
                                   </button>
                                 )}
-
-                                <span
-                                  className="pill pill-soon"
-                                  title="Tính năng mở bài giảng & làm bài thuộc giai đoạn tiếp theo"
-                                >
-                                  <FileText size={13} />
-                                  <span>Bài giảng · Sắp ra mắt</span>
-                                </span>
                               </div>
                             </div>
                           )}

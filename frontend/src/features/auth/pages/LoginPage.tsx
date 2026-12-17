@@ -1,3 +1,4 @@
+import { useToast } from '../../../shared/components/ToastProvider';
 import { Eye, EyeOff, MailCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -17,6 +18,7 @@ interface LoginLocationState {
 }
 
 export function LoginPage() {
+  const notify = useToast();
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -108,6 +110,7 @@ export function LoginPage() {
         !state.from.startsWith('/admin')
           ? state.from
           : '/overview';
+      notify('Đăng nhập thành công.');
       navigate(target, { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
@@ -127,6 +130,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout
+      variant="login"
       title="Chào mừng trở lại!"
       subtitle="Tiếp tục với Google hoặc nhập thông tin tài khoản của bạn."
       footer={

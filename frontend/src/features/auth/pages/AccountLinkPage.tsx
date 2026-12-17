@@ -85,7 +85,6 @@ export function AccountLinkPage() {
     <AuthLayout
       title="Xác minh liên kết tài khoản"
       subtitle="Xác nhận quyền sở hữu tài khoản hiện tại trước khi liên kết với Google."
-      initialSlide={2}
       footer={
         <span>
           Muốn dùng tài khoản khác? <Link to="/login">Quay lại đăng nhập</Link>

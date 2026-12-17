@@ -1,7 +1,8 @@
+import { useToast } from '../../../shared/components/ToastProvider';
 import { CheckCircle2, Clock, Lock, RefreshCw, Search, Unlock, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../../../shared/api/httpClient';
-import { ErrorAlert, SuccessAlert } from '../../../shared/components/Alerts';
+import { ErrorAlert } from '../../../shared/components/Alerts';
 import { EmptyState, LoadingState } from '../../../shared/components/States';
 import { useAuth } from '../../auth/context/AuthContext';
 import type { UserRole, UserStatus } from '../../auth/types';
@@ -21,11 +22,11 @@ function formatDate(iso: string): string {
 }
 
 export function AdminUsersPage() {
+  const notify = useToast();
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<AdminUserSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<UserRole | ''>('');
@@ -73,11 +74,10 @@ export function AdminUsersPage() {
     const nextStatus: UserStatus = target.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
     setUpdatingId(target.id);
     setError(null);
-    setFeedback(null);
     try {
       const updated = await updateAdminUserStatus(target.id, nextStatus);
       setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      setFeedback(
+      notify(
         nextStatus === 'DISABLED'
           ? `Đã khóa tài khoản ${updated.displayName} (${updated.email}).`
           : `Đã mở khóa tài khoản ${updated.displayName} (${updated.email}).`,
@@ -95,11 +95,11 @@ export function AdminUsersPage() {
 
   return (
     <div className="section-stack">
-      <div className="page-header">
+      <div className="page-header banner-users tint-sky">
         <div>
           <h1 className="page-title">Quản lý người dùng</h1>
           <p className="page-subtitle">
-            Tra cứu tài khoản người học và quản trị viên, kiểm soát trạng thái hoạt động trực tiếp trên hệ thống.
+            Tìm theo tên hoặc email, lọc và cập nhật trạng thái tài khoản.
           </p>
         </div>
 
@@ -152,7 +152,6 @@ export function AdminUsersPage() {
         </select>
       </section>
 
-      {feedback ? <SuccessAlert message={feedback} /> : null}
       {error ? <ErrorAlert message={error} /> : null}
 
       <section className="admin-table-card" aria-label="Danh sách tài khoản">
@@ -190,18 +189,18 @@ export function AdminUsersPage() {
                   const isBusy = updatingId === item.id;
                   return (
                     <tr key={item.id}>
-                      <td>
+                      <td data-label="Người dùng">
                         <div className="table-user-name">{item.displayName}</div>
                         <div className="table-user-email">{item.email}</div>
                       </td>
-                      <td>
+                      <td data-label="Vai trò">
                         <span
                           className={`pill ${item.role === 'ADMIN' ? 'pill-blue' : 'pill-neutral'}`}
                         >
                           {item.role === 'ADMIN' ? 'Quản trị viên' : 'Người học'}
                         </span>
                       </td>
-                      <td>
+                      <td data-label="Xác thực email">
                         <span
                           className={`pill ${item.emailVerified ? 'pill-success' : 'pill-warning'}`}
                         >
@@ -218,18 +217,18 @@ export function AdminUsersPage() {
                           )}
                         </span>
                       </td>
-                      <td className="tabular-nums">
+                      <td data-label="Môn học / Lớp" className="tabular-nums">
                         {item.courseCount} môn · {item.cohortCount} lớp
                       </td>
-                      <td className="tabular-nums">{formatDate(item.createdAt)}</td>
-                      <td>
+                      <td data-label="Ngày tạo" className="tabular-nums">{formatDate(item.createdAt)}</td>
+                      <td data-label="Trạng thái">
                         <span
                           className={`pill ${item.status === 'ACTIVE' ? 'pill-success' : 'pill-danger'}`}
                         >
                           {item.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã khóa'}
                         </span>
                       </td>
-                      <td style={{ textAlign: 'right' }}>
+                      <td data-label="Thao tác" style={{ textAlign: 'right' }}>
                         {isSelf ? (
                           <span className="pill pill-neutral">Tài khoản hiện tại</span>
                         ) : (

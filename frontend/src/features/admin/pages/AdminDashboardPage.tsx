@@ -40,11 +40,11 @@ export function AdminDashboardPage() {
 
   return (
     <div className="section-stack">
-      <div className="page-header">
+      <div className="page-header banner-dashboard tint-sun">
         <div>
           <h1 className="page-title">Tổng quan quản trị</h1>
           <p className="page-subtitle">
-            Theo dõi hoạt động hệ thống, số tài khoản người học và tình trạng các phân hệ ôn thi.
+            Theo dõi số người học, môn học và lớp học phần.
           </p>
         </div>
 
@@ -106,7 +106,7 @@ export function AdminDashboardPage() {
 
             <article className="admin-kpi-card">
               <span className="admin-kpi-label">Báo lỗi đang chờ xử lý</span>
-              <span className="admin-kpi-value danger">0</span>
+              <span className="admin-kpi-value danger">—</span>
               <Link to="/admin/reports" className="admin-kpi-sub" style={{ color: '#2563eb' }}>
                 Sắp ra mắt →
               </Link>
@@ -124,46 +124,11 @@ export function AdminDashboardPage() {
               </Link>
             </div>
 
-            <div className="admin-table-scroll">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>Câu hỏi</th>
-                    <th>Bộ đề</th>
-                    <th>Lý do</th>
-                    <th>Trạng thái</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td colSpan={5} className="admin-table-empty">
-                      <div
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          gap: 8,
-                        }}
-                      >
-                        <span className="pill pill-blue">
-                          <Clock size={13} />
-                          <span>Sắp ra mắt</span>
-                        </span>
-                        <div style={{ fontWeight: 600, color: '#0f172a', fontSize: 15 }}>
-                          Chưa có báo lỗi nào — Phân hệ kho câu hỏi &amp; báo lỗi đang được triển
-                          khai
-                        </div>
-                        <div style={{ color: '#64748b', maxWidth: 520, fontSize: 13.5 }}>
-                          Bản nền hiện tại hiển thị số liệu thực từ MySQL cho tài khoản người học,
-                          môn học và chương. Các bảng duyệt câu hỏi và xử lý báo lỗi sẽ được nối
-                          dữ liệu ở giai đoạn tiếp theo.
-                        </div>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+            <div className="admin-table-empty">
+              <span className="pill pill-blue">
+                <Clock size={13} /> Sắp ra mắt
+              </span>
+              <p>Phản hồi của sinh viên về câu hỏi và đáp án sẽ xuất hiện tại đây.</p>
             </div>
           </section>
         </>

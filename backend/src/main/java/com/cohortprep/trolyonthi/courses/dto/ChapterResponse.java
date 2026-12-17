@@ -8,6 +8,9 @@ public record ChapterResponse(
         Long courseId,
         String name,
         Integer position,
+        boolean hasLecture,
+        int lectureCharCount,
+        Instant lectureUpdatedAt,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -17,6 +20,9 @@ public record ChapterResponse(
                 chapter.getCourse().getId(),
                 chapter.getName(),
                 chapter.getPosition(),
+                chapter.hasLectureContent(),
+                chapter.getLectureCharCount(),
+                chapter.getLectureUpdatedAt(),
                 chapter.getCreatedAt(),
                 chapter.getUpdatedAt()
         );

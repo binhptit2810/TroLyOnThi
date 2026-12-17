@@ -1,5 +1,12 @@
 import { apiRequest } from '../../../shared/api/httpClient';
-import type { Chapter, CourseDetail, CourseSummary } from '../types';
+import type {
+  Chapter,
+  ChapterLecture,
+  CourseDetail,
+  CourseSummary,
+  LectureDocumentExtraction,
+  LectureImageAsset,
+} from '../types';
 
 export function listCourses(signal?: AbortSignal): Promise<CourseSummary[]> {
   return apiRequest<CourseSummary[]>('/api/v1/courses', { signal });
@@ -54,4 +61,71 @@ export function deleteChapter(courseId: number, chapterId: number): Promise<void
   return apiRequest<void>(`/api/v1/courses/${courseId}/chapters/${chapterId}`, {
     method: 'DELETE',
   });
+}
+
+export function getChapterLecture(
+  courseId: number,
+  chapterId: number,
+  signal?: AbortSignal,
+): Promise<ChapterLecture> {
+  return apiRequest<ChapterLecture>(`/api/v1/courses/${courseId}/chapters/${chapterId}/lecture`, {
+    signal,
+  });
+}
+
+export function updateChapterLecture(
+  courseId: number,
+  chapterId: number,
+  lectureContent: string,
+): Promise<ChapterLecture> {
+  return apiRequest<ChapterLecture>(`/api/v1/courses/${courseId}/chapters/${chapterId}/lecture`, {
+    method: 'PUT',
+    body: { lectureContent },
+  });
+}
+
+export function uploadLectureImage(
+  courseId: number,
+  chapterId: number,
+  file: File,
+): Promise<LectureImageAsset> {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiRequest<LectureImageAsset>(
+    `/api/v1/courses/${courseId}/chapters/${chapterId}/lecture/images`,
+    {
+      method: 'POST',
+      body: formData,
+    },
+  );
+}
+
+export function importLectureImageFromUrl(
+  courseId: number,
+  chapterId: number,
+  url: string,
+): Promise<LectureImageAsset> {
+  return apiRequest<LectureImageAsset>(
+    `/api/v1/courses/${courseId}/chapters/${chapterId}/lecture/images/from-url`,
+    {
+      method: 'POST',
+      body: { url },
+    },
+  );
+}
+
+export function extractLectureDocument(
+  courseId: number,
+  chapterId: number,
+  file: File,
+): Promise<LectureDocumentExtraction> {
+  const formData = new FormData();
+  formData.append('file', file);
+  return apiRequest<LectureDocumentExtraction>(
+    `/api/v1/courses/${courseId}/chapters/${chapterId}/lecture/extract-document`,
+    {
+      method: 'POST',
+      body: formData,
+    },
+  );
 }

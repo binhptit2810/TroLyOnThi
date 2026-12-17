@@ -1,3 +1,4 @@
+import { useToast } from './ToastProvider';
 import {
   BadgeCheck,
   FileCheck2,
@@ -15,10 +16,11 @@ const ADMIN_NAV = [
   { to: '/admin', label: 'Tổng quan', icon: LayoutGrid, end: true, soon: false },
   { to: '/admin/users', label: 'Người dùng', icon: Users, end: false, soon: false },
   { to: '/admin/review', label: 'Duyệt câu hỏi', icon: FileCheck2, end: false, soon: true },
-  { to: '/admin/reports', label: 'Câu hỏi & Báo lỗi', icon: Flag, end: false, soon: true },
+  { to: '/admin/reports', label: 'Xử lý báo lỗi', icon: Flag, end: false, soon: true },
 ] as const;
 
 export function AdminLayout() {
+  const notify = useToast();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [loggingOut, setLoggingOut] = useState(false);
@@ -27,6 +29,7 @@ export function AdminLayout() {
     setLoggingOut(true);
     try {
       await logout();
+      notify('Bạn đã đăng xuất.');
       navigate('/admin/login', { replace: true });
     } finally {
       setLoggingOut(false);
@@ -34,7 +37,7 @@ export function AdminLayout() {
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell admin-shell">
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/admin" className="brand-link">
@@ -66,7 +69,7 @@ export function AdminLayout() {
             {user ? (
               <span className="topbar-user-pill" title={user.email}>
                 <BadgeCheck size={15} className="topbar-user-icon" aria-hidden="true" />
-                <span>{user.displayName} · ADMIN</span>
+                <span>{user.displayName} · Quản trị</span>
               </span>
             ) : null}
             <button
