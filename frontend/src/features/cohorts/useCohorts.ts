@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useLocation, useOutletContext } from 'react-router-dom';
 import { ApiError } from '../../shared/api/httpClient';
 import { listMyCohorts } from './api/cohortsApi';
 import type { CohortSummary } from './types';
 
 export function useCohorts() {
+  const { pathname } = useLocation();
+  const refreshOnEntry = pathname === '/study-together' || pathname === '/question-bank' ? pathname : null;
   const [cohorts, setCohorts] = useState<CohortSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +35,7 @@ export function useCohorts() {
     const controller = new AbortController();
     void loadCohorts(controller.signal);
     return () => controller.abort();
-  }, [loadCohorts]);
+  }, [loadCohorts, refreshOnEntry]);
 
   return { cohorts, setCohorts, loading, error, loadCohorts };
 }

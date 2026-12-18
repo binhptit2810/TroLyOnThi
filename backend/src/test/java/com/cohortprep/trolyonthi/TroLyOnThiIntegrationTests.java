@@ -25,6 +25,7 @@ import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
@@ -819,7 +820,17 @@ class TroLyOnThiIntegrationTests {
         JsonNode cohortJson = objectMapper.readTree(cohortRes.getResponse().getContentAsString());
         long cohortId = cohortJson.get("id").asLong();
         String joinCode = cohortJson.get("joinCode").asText();
-        assertThat(joinCode).hasSize(6);
+        assertThat(joinCode).matches("[A-HJ-NP-Z2-9]{6}");
+        for (String invalid : List.of("ABCD", "ABCDEFG", "AB-123")) {
+            mockMvc.perform(post("/api/v1/cohorts/join").session(sessionB)
+                            .cookie(csrfB.cookie()).header("X-XSRF-TOKEN", csrfB.token())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("joinCode", invalid))))
+                    .andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(delete("/api/v1/cohorts/{id}/leave", cohortId).session(sessionA)
+                        .cookie(csrfA.cookie()).header("X-XSRF-TOKEN", csrfA.token()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("OWNER_CANNOT_LEAVE"));
 
         // Student B joins with lowercase code (trimmed & uppercased)
         mockMvc.perform(post("/api/v1/cohorts/join")
@@ -842,6 +853,9 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ALREADY_COHORT_MEMBER"));
 
+        mockMvc.perform(get("/api/v1/cohorts").session(sessionA))
+                .andExpect(jsonPath("$[0].memberCount").value(2));
+
         // Non-owner cannot delete cohort
         mockMvc.perform(delete("/api/v1/cohorts/{cohortId}", cohortId)
                         .session(sessionB)
@@ -856,11 +870,23 @@ class TroLyOnThiIntegrationTests {
                         .header("X-XSRF-TOKEN", csrfB.token()))
                 .andExpect(status().isNoContent());
 
+        mockMvc.perform(get("/api/v1/cohorts").session(sessionB)).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/api/v1/cohorts").session(sessionA)).andExpect(jsonPath("$[0].memberCount").value(1));
+        String invite = objectMapper.writeValueAsString(Map.of("joinCode", joinCode));
+        mockMvc.perform(post("/api/v1/cohorts/join").session(sessionB)
+                        .cookie(csrfB.cookie()).header("X-XSRF-TOKEN", csrfB.token())
+                        .contentType(MediaType.APPLICATION_JSON).content(invite)).andExpect(status().isOk());
+
         mockMvc.perform(delete("/api/v1/cohorts/{cohortId}", cohortId)
                         .session(sessionA)
                         .cookie(csrfA.cookie())
                         .header("X-XSRF-TOKEN", csrfA.token()))
                 .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/cohorts").session(sessionB)).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(post("/api/v1/cohorts/join").session(sessionB)
+                        .cookie(csrfB.cookie()).header("X-XSRF-TOKEN", csrfB.token())
+                        .contentType(MediaType.APPLICATION_JSON).content(invite)).andExpect(status().isNotFound());
 
         // 3. Admin Users API: student blocked, admin lists & locks/unlocks Student A
         mockMvc.perform(get("/api/v1/admin/users").session(sessionA))
@@ -885,6 +911,15 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$[0].emailVerified").value(true))
                 .andExpect(jsonPath("$[0].passwordHash").doesNotExist());
 
+        mockMvc.perform(get("/api/v1/admin/users").session(adminSession)
+                        .param("search", "  LÊ THỊ lan  ").param("role", "STUDENT").param("status", "ACTIVE"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(studentAId));
+        mockMvc.perform(get("/api/v1/admin/users").session(adminSession)
+                        .param("search", "lan.cohort").param("role", "ADMIN"))
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/api/v1/admin/users").session(adminSession).param("search", "%"))
+                .andExpect(jsonPath("$.length()").value(0));
+
         // Admin cannot disable self
         mockMvc.perform(patch("/api/v1/admin/users/{id}/status", adminId)
                         .session(adminSession)
@@ -896,18 +931,42 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.code").value("CANNOT_DISABLE_SELF"));
 
         // Admin disables Student A -> Student A session & login both rejected with 403 ACCOUNT_DISABLED
+        String reason = "Vi phạm nội quy lớp học";
+        mockMvc.perform(patch("/api/v1/admin/users/{id}/status", studentAId)
+                        .session(adminSession).cookie(csrfAdmin.cookie())
+                        .header("X-XSRF-TOKEN", csrfAdmin.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "status", "DISABLED", "lockReason", "a".repeat(501)))))
+                .andExpect(status().isBadRequest());
+
         mockMvc.perform(patch("/api/v1/admin/users/{id}/status", studentAId)
                         .session(adminSession)
                         .cookie(csrfAdmin.cookie())
                         .header("X-XSRF-TOKEN", csrfAdmin.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"DISABLED\"}"))
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "status", "DISABLED", "lockReason", "  " + reason + "  "))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("DISABLED"));
+                .andExpect(jsonPath("$.status").value("DISABLED"))
+                .andExpect(jsonPath("$.lockReason").value(reason));
 
         mockMvc.perform(get("/api/v1/auth/me").session(sessionA))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"));
+                .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"))
+                .andExpect(jsonPath("$.lockReason").doesNotExist());
+
+        mockMvc.perform(get("/api/v1/cohorts").session(sessionA))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"))
+                .andExpect(jsonPath("$.lockReason").doesNotExist());
+        assertThat(sessionA.isInvalid()).isTrue();
+        mockMvc.perform(get("/api/v1/admin/users").session(adminSession)
+                        .param("search", "LAN.COHORT").param("role", "STUDENT").param("status", "DISABLED"))
+                .andExpect(jsonPath("$[0].id").value(studentAId))
+                .andExpect(jsonPath("$[0].lockReason").value(reason));
+        mockMvc.perform(get("/api/v1/admin/users").session(adminSession)
+                        .param("search", "lan.cohort").param("status", "ACTIVE"))
+                .andExpect(jsonPath("$.length()").value(0));
 
         CsrfContext csrfRetry = fetchCsrf();
         mockMvc.perform(post("/api/v1/auth/login")
@@ -916,7 +975,8 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"lan.cohort@student.edu.vn\",\"password\":\"Password123!\"}"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"));
+                .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"))
+                .andExpect(jsonPath("$.lockReason").doesNotExist());
 
         // Admin re-enables Student A -> login succeeds again
         mockMvc.perform(patch("/api/v1/admin/users/{id}/status", studentAId)
@@ -926,7 +986,8 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ACTIVE"));
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.lockReason").doesNotExist());
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .cookie(csrfRetry.cookie())

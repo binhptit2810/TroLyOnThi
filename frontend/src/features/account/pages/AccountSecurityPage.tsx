@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { useToast } from '../../../shared/components/ToastProvider';
 import {
   CheckCircle2,
@@ -42,8 +43,6 @@ export function AccountSecurityPage() {
   // Liên kết / Hủy liên kết Google
   const [linkingGoogle, setLinkingGoogle] = useState(false);
   const [showUnlinkBox, setShowUnlinkBox] = useState(false);
-  const [unlinkPassword, setUnlinkPassword] = useState('');
-  const [unlinking, setUnlinking] = useState(false);
 
   // Thiết lập / Đổi mật khẩu
   const [currentPassword, setCurrentPassword] = useState('');
@@ -126,33 +125,13 @@ export function AccountSecurityPage() {
     window.location.assign('/api/v1/auth/oauth/google/authorize?mode=link&redirect=%2Faccount');
   }
 
-  async function handleConfirmUnlink(event: FormEvent) {
-    event.preventDefault();
-    if (unlinking) return;
+  async function handleConfirmUnlink(data: FormData) {
     setBannerError(null);
-
-    if (!unlinkPassword) {
-      setBannerError('Vui lòng nhập mật khẩu hiện tại để xác nhận hủy liên kết Google.');
-      return;
-    }
-
-    setUnlinking(true);
-    try {
-      const updated = await unlinkGoogleAccount(unlinkPassword);
-      setMethods(updated);
-      setShowUnlinkBox(false);
-      setUnlinkPassword('');
-      notify('Đã hủy liên kết tài khoản Google. Bạn vẫn có thể đăng nhập bằng email và mật khẩu.');
-      await refreshUser();
-    } catch (err) {
-      setBannerError(
-        err instanceof ApiError
-          ? err.message
-          : 'Không thể hủy liên kết Google lúc này. Vui lòng thử lại.',
-      );
-    } finally {
-      setUnlinking(false);
-    }
+    const updated = await unlinkGoogleAccount(String(data.get('currentPassword') ?? ''));
+    setMethods(updated);
+    setShowUnlinkBox(false);
+    notify('Đã hủy liên kết Google. Bạn vẫn có thể đăng nhập bằng email và mật khẩu.');
+    await refreshUser();
   }
 
   async function handleSendOtpForPassword() {
@@ -345,8 +324,8 @@ export function AccountSecurityPage() {
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        onClick={() => setShowUnlinkBox((prev) => !prev)}
-                        disabled={unlinking}
+                        onClick={() => setShowUnlinkBox(true)}
+                        aria-haspopup="dialog"
                       >
                         <Unlink size={14} />
                         <span>Hủy liên kết</span>
@@ -382,26 +361,19 @@ export function AccountSecurityPage() {
           ) : null}
 
           {showUnlinkBox && methods.canUnlinkGoogle ? (
-            <form className="unlink-confirm-box" onSubmit={handleConfirmUnlink}>
-              <div className="unlink-confirm-title">Xác thực lại để hủy liên kết Google</div>
-              <p className="field-hint" style={{ margin: 0 }}>
-                Nhập mật khẩu hiện tại để xác nhận thao tác. Sau khi hủy, bạn vẫn đăng nhập bình thường bằng email và mật khẩu.
-              </p>
-              <div className="unlink-confirm-row">
-                <input
-                  type="password"
-                  className="form-input form-input-sm"
-                  placeholder="Nhập mật khẩu hiện tại"
-                  value={unlinkPassword}
-                  onChange={(e) => setUnlinkPassword(e.target.value)}
-                  disabled={unlinking}
-                  autoComplete="current-password"
-                />
-                <button type="submit" className="btn btn-danger-outline btn-sm" disabled={unlinking}>
-                  {unlinking ? 'Đang hủy...' : 'Xác nhận hủy'}
-                </button>
-              </div>
-            </form>
+            <ConfirmDialog
+              title="Hủy liên kết Google?"
+              description="Bạn sẽ chỉ đăng nhập được bằng email và mật khẩu. Nhập mật khẩu hiện tại để tiếp tục."
+              confirmLabel="Hủy liên kết"
+              onClose={() => setShowUnlinkBox(false)}
+              onConfirm={handleConfirmUnlink}
+            >
+              <label className="form-field">
+                <span className="form-label">Mật khẩu hiện tại</span>
+                <input type="password" name="currentPassword" className="form-input"
+                  autoComplete="current-password" required />
+              </label>
+            </ConfirmDialog>
           ) : null}
         </section>
 

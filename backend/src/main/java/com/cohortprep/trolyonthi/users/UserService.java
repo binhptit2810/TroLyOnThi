@@ -322,12 +322,17 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public List<User> listAllUsers() {
-        return userRepository.findAllByOrderByCreatedAtDescIdDesc();
+    public List<User> searchUsers(String search, UserRole role, UserStatus status) {
+        return userRepository.searchUsers(search == null ? "" : search.strip(), role, status);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isActive(Long userId) {
+        return userRepository.existsByIdAndStatus(userId, UserStatus.ACTIVE);
     }
 
     @Transactional
-    public User updateStatus(Long actingAdminId, Long targetUserId, UserStatus newStatus) {
+    public User updateStatus(Long actingAdminId, Long targetUserId, UserStatus newStatus, String lockReason) {
         User target = getById(targetUserId);
         if (target.getId().equals(actingAdminId) && newStatus != UserStatus.ACTIVE) {
             throw new ForbiddenException(
@@ -335,7 +340,7 @@ public class UserService {
                     "Bạn không thể tự khóa tài khoản quản trị đang đăng nhập."
             );
         }
-        target.updateStatus(newStatus);
+        target.updateStatus(newStatus, lockReason);
         return userRepository.saveAndFlush(target);
     }
 

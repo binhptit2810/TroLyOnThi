@@ -16,6 +16,7 @@ import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { RegisterPage } from './features/auth/pages/RegisterPage';
 import { VerifyEmailPage } from './features/auth/pages/VerifyEmailPage';
+import { CohortBankPage } from './features/cohorts/pages/CohortBankPage';
 import { StudyTogetherPage } from './features/cohorts/pages/StudyTogetherPage';
 import { ChapterLecturePage } from './features/courses/pages/ChapterLecturePage';
 import { CoursesPage } from './features/courses/pages/CoursesPage';
@@ -163,18 +164,7 @@ const router = createBrowserRouter(
             />
           }
         />
-        <Route
-          path="/question-bank"
-          element={
-            <ComingSoonPage
-              title="Kho đề"
-              subtitle="Khám phá bộ câu hỏi theo lớp học phần và chia sẻ đề ôn tập chung."
-              phaseNote="Bạn sẽ có thể lọc đề theo lớp và bài học, rồi chọn một bộ đề để luyện tập."
-              backTo="/courses"
-              backLabel="Quay về Môn học"
-            />
-          }
-        />
+        <Route path="/question-bank" element={<CohortBankPage />} />
         <Route
           path="/mistakes"
           element={

@@ -44,6 +44,9 @@ public class User {
     @Column(name = "status", nullable = false, length = 32)
     private UserStatus status;
 
+    @Column(name = "lock_reason", length = 500)
+    private String lockReason;
+
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified;
 
@@ -145,8 +148,14 @@ public class User {
         return status;
     }
 
-    public void updateStatus(UserStatus status) {
+    public String getLockReason() {
+        return lockReason;
+    }
+
+    public void updateStatus(UserStatus status, String lockReason) {
         this.status = status;
+        this.lockReason = status == UserStatus.DISABLED && lockReason != null && !lockReason.isBlank()
+                ? lockReason.strip() : null;
     }
 
     public boolean isEmailVerified() {

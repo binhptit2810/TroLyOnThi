@@ -21,9 +21,10 @@ export function fetchAdminUsers(
 export function updateAdminUserStatus(
   userId: number,
   status: UserStatus,
+  lockReason?: string,
 ): Promise<AdminUserSummary> {
   return apiRequest<AdminUserSummary>(`/api/v1/admin/users/${userId}/status`, {
     method: 'PATCH',
-    body: { status },
+    body: { status, lockReason },
   });
 }

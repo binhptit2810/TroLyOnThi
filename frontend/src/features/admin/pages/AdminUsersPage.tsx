@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { useToast } from '../../../shared/components/ToastProvider';
 import { CheckCircle2, Clock, Lock, RefreshCw, Search, Unlock, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -31,7 +32,10 @@ export function AdminUsersPage() {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<UserRole | ''>('');
   const [statusFilter, setStatusFilter] = useState<UserStatus | ''>('');
-  const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const targetUser = users.find((item) => item.id === confirmId);
+  const locking = targetUser?.status === 'ACTIVE';
 
   const loadUsers = useCallback(
     async (signal?: AbortSignal) => {
@@ -42,9 +46,10 @@ export function AdminUsersPage() {
           { search, role: roleFilter, status: statusFilter },
           signal,
         );
-        setUsers(items);
+        if (!signal?.aborted) setUsers(items);
       } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (signal?.aborted) return;
+        setUsers([]);
         setError(
           err instanceof ApiError
             ? err.message
@@ -60,6 +65,8 @@ export function AdminUsersPage() {
   );
 
   useEffect(() => {
+    setConfirmId(null);
+    setLoading(true);
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void loadUsers(controller.signal);
@@ -68,29 +75,18 @@ export function AdminUsersPage() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [loadUsers]);
+  }, [loadUsers, revision]);
 
-  async function handleToggleStatus(target: AdminUserSummary) {
+  async function handleToggleStatus(target: AdminUserSummary, data: FormData) {
     const nextStatus: UserStatus = target.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
-    setUpdatingId(target.id);
     setError(null);
-    try {
-      const updated = await updateAdminUserStatus(target.id, nextStatus);
-      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-      notify(
-        nextStatus === 'DISABLED'
-          ? `Đã khóa tài khoản ${updated.displayName} (${updated.email}).`
-          : `Đã mở khóa tài khoản ${updated.displayName} (${updated.email}).`,
-      );
-    } catch (err) {
-      setError(
-        err instanceof ApiError
-          ? err.message
-          : 'Không thể cập nhật trạng thái tài khoản. Vui lòng thử lại.',
-      );
-    } finally {
-      setUpdatingId(null);
-    }
+    const reason = String(data.get('lockReason') ?? '').trim();
+    const updated = await updateAdminUserStatus(target.id, nextStatus, reason || undefined);
+    setLoading(true);
+    setRevision((value) => value + 1);
+    notify(nextStatus === 'DISABLED'
+      ? `Đã khóa tài khoản ${updated.displayName} (${updated.email}).`
+      : `Đã mở khóa tài khoản ${updated.displayName} (${updated.email}).`);
   }
 
   return (
@@ -106,7 +102,7 @@ export function AdminUsersPage() {
         <button
           type="button"
           className="btn btn-secondary btn-sm"
-          onClick={() => void loadUsers()}
+          onClick={() => setRevision((value) => value + 1)}
           disabled={loading}
         >
           <RefreshCw size={15} />
@@ -136,8 +132,8 @@ export function AdminUsersPage() {
           aria-label="Lọc theo vai trò"
         >
           <option value="">Tất cả vai trò</option>
-          <option value="STUDENT">Người học (STUDENT)</option>
-          <option value="ADMIN">Quản trị viên (ADMIN)</option>
+          <option value="STUDENT">Người học</option>
+          <option value="ADMIN">Quản trị viên</option>
         </select>
 
         <select
@@ -150,18 +146,25 @@ export function AdminUsersPage() {
           <option value="ACTIVE">Đang hoạt động</option>
           <option value="DISABLED">Đã khóa</option>
         </select>
+        {(search || roleFilter || statusFilter) && (
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => {
+            setSearch('');
+            setRoleFilter('');
+            setStatusFilter('');
+          }}>Xóa bộ lọc</button>
+        )}
       </section>
 
       {error ? <ErrorAlert message={error} /> : null}
 
       <section className="admin-table-card" aria-label="Danh sách tài khoản">
         <div className="admin-table-head">
-          <h2 className="admin-table-title">Danh sách tài khoản ({users.length})</h2>
+          <h2 className="admin-table-title">Danh sách tài khoản{!loading && ` (${users.length})`}</h2>
         </div>
 
         {loading ? (
           <LoadingState label="Đang tải danh sách người dùng..." />
-        ) : users.length === 0 ? (
+        ) : error && users.length === 0 ? null : users.length === 0 ? (
           <div style={{ padding: 24 }}>
             <EmptyState
               icon={<Users size={24} />}
@@ -186,7 +189,6 @@ export function AdminUsersPage() {
               <tbody>
                 {users.map((item) => {
                   const isSelf = currentUser?.id === item.id;
-                  const isBusy = updatingId === item.id;
                   return (
                     <tr key={item.id}>
                       <td data-label="Người dùng">
@@ -235,16 +237,10 @@ export function AdminUsersPage() {
                           <button
                             type="button"
                             className={`btn btn-sm ${item.status === 'ACTIVE' ? 'btn-danger-outline' : 'btn-secondary'}`}
-                            disabled={isBusy}
-                            onClick={() => void handleToggleStatus(item)}
+                            aria-haspopup="dialog"
+                            onClick={() => setConfirmId(item.id)}
                           >
-                            {isBusy ? (
-                              <span className="spinner spinner-sm" aria-hidden="true" />
-                            ) : item.status === 'ACTIVE' ? (
-                              <Lock size={14} />
-                            ) : (
-                              <Unlock size={14} />
-                            )}
+                            {item.status === 'ACTIVE' ? <Lock size={14} /> : <Unlock size={14} />}
                             <span>{item.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</span>
                           </button>
                         )}
@@ -257,6 +253,36 @@ export function AdminUsersPage() {
           </div>
         )}
       </section>
+      {targetUser && (
+        <ConfirmDialog
+          title={locking ? 'Khóa tài khoản?' : 'Mở khóa tài khoản?'}
+          description={<><strong>{targetUser.email}</strong> {locking
+            ? 'sẽ không thể đăng nhập hoặc truy cập dữ liệu khi bị khóa.'
+            : 'sẽ có thể đăng nhập và sử dụng tài khoản trở lại.'}</>}
+          danger={locking}
+          confirmLabel={locking ? 'Khóa tài khoản' : 'Mở khóa'}
+          onClose={() => setConfirmId(null)}
+          onConfirm={(data) => handleToggleStatus(targetUser, data)}
+        >
+          {locking ? (
+            <label className="form-field">
+              <span className="form-label">Lý do khóa (tùy chọn)</span>
+              <textarea className="form-input lock-reason" name="lockReason" rows={3}
+                maxLength={500} placeholder="Nhập lý do khóa tài khoản…"
+                aria-describedby="lock-reason-hint" />
+              <span className="field-hint" id="lock-reason-hint">
+                Tối đa 500 ký tự. Chỉ quản trị viên xem được.
+              </span>
+            </label>
+          ) : (
+            <div className="form-field">
+              <span className="form-label">Lý do khóa hiện tại</span>
+              <p className="lock-reason-note">{targetUser.lockReason || 'Không có lý do được ghi lại.'}</p>
+              {targetUser.lockReason && <span className="field-hint">Lý do sẽ được xóa khi mở khóa.</span>}
+            </div>
+          )}
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

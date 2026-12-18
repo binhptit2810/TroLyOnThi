@@ -47,6 +47,6 @@ public class AdminController {
             @PathVariable Long userId,
             @Valid @RequestBody UpdateUserStatusRequest request
     ) {
-        return adminService.updateUserStatus(principal.getId(), userId, request.status());
+        return adminService.updateUserStatus(principal.getId(), userId, request.status(), request.lockReason());
     }
 }

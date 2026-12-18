@@ -6,20 +6,26 @@
 
 ## 1. Thông tin phiên gần nhất
 
-- **Cập nhật lúc:** `2026-12-17 10:50 (+07:00)` — Codex bổ sung Môn học → Buổi học (Session) → Bài học (Lesson) theo yêu cầu.
-- **AI thực hiện gần nhất:** OpenAI Codex
-- **Nhiệm vụ hiện tại:** V9 đã áp dụng tại localhost:3000. Đối chiếu ngay trước và sau migration có 7 bài thuộc 4 môn, 5 bài có nội dung và 15 ảnh. CRC tổng hợp của bài và ảnh không đổi. Mốc 21 ảnh trước đây thuộc phiên khác. Giữ `APP_CLOUDINARY_ENABLED=true`, `APP_CLOUDINARY_MIGRATE_EXISTING=false`.
+- **Bàn giao 18/12/2026** — T09/F19 và T10/F17 đã hoàn thành code, test và Docker cục bộ. Tra commit bằng `git log -1 --grep="18/12/2026 - T09, T10"` trên `master`. Xem mục 11 để cập nhật Sheet sau lần đồng bộ của Anti ở mục 10.
+- **AI thực hiện gần nhất** — OpenAI Codex. Bổ sung hộp thoại xác nhận và lý do khóa tài khoản ngày 18/12 ở mục 12–13. Gộp phần lý do vào T10.
+- **Docker hiện tại** — Đã áp dụng V10 tại localhost:3000 và dọn môi trường thử riêng. Mốc V9 trước đó được giữ để đối chiếu. Đối chiếu ngay trước và sau migration có 7 bài thuộc 4 môn, 5 bài có nội dung và 15 ảnh. CRC tổng hợp của bài và ảnh không đổi. Mốc 21 ảnh trước đây thuộc phiên khác. Giữ `APP_CLOUDINARY_ENABLED=true`, `APP_CLOUDINARY_MIGRATE_EXISTING=false`.
 - **Thiết kế đã duyệt** — Dùng bộ **Học vui V3** trên [Stitch Trợ lý ôn thi AI](https://stitch.withgoogle.com/projects/3867180787174139674) làm tham chiếu. Đã xác minh Canvas còn 23 màn hình V3 và 1 bảng Design System. Đã gỡ có thể hoàn tác 23 bản gốc và 3 phương án thử, giữ tệp nguồn trên Stitch.
-- **Git** — Đã commit và push trọn bộ Học vui V3 (Codex) + `AGENTS.md`/`HANDOFF.md` + `T07 / F03` + `T08 / F20` (Antigravity) lên nhánh `master` (`origin/master` cùng trỏ tới `9ecb668` khi rà soát). Checkpoint kế tiếp trên `master` gồm các bản sửa T07/T08, Cloudinary T08.1 và cấu trúc buổi học F03 (V8–V9). Kiểm tra `git log -1` và `git status -sb` khi tiếp nhận.
+- **Git** — Đã push lên `master` ngày 17/12. [9ecb668](https://github.com/binhptit2810/TroLyOnThi/commit/9ecb668) gồm Học vui V3, tài liệu chung và T07/T08. [7199f7c](https://github.com/binhptit2810/TroLyOnThi/commit/7199f7c7cf49231d86217852d0b8c9bef584a715) gồm sửa lỗi T07/T08, Cloudinary V8 và buổi học V9. Khi tiếp nhận ngày 18/12, `master` và `origin/master` cùng ở `7199f7c`.
 - **Specification & Implementation Plan liên quan:**
   - Kiến trúc nền & hướng dẫn chạy: `README.md`, `compose.yaml`, `.env.example`
-  - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V9`
+  - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V10`
   - Backlog 25 tính năng (`F01–F25`) & 30 task (`T01–T30`): Google Sheet `1TT9LfiCjl84Y1X7ChczwClmUBtPZI0DlMf6r-pjXS_A`
   - Giao diện tham chiếu: Google Stitch project **"Trợ lý ôn thi AI"**
 
 ---
 
+
 ## 2. Các công việc đã hoàn thành
+
+### Codex ngày 18/12/2026
+
+- **T09/F19** — Kiểm tra mã 6 chữ/số trên cả UI và API, nhận chữ thường và bỏ khoảng trắng hai đầu. Kiểm tra số thành viên, rời lớp, chủ lớp giải tán kèm xác nhận. Hiển thị ngày tham gia thay số bộ đề giả. Liên kết `/question-bank?cohortId=…` giữ lớp, cho chọn lại trong danh sách của người dùng, báo khi lớp không còn, quay về đúng thẻ lớp. Nội dung kho đề thuộc F09 và còn dùng ComingSoonPage.
+- **T10/F17** — Tìm tên/email và lọc vai trò, trạng thái tại DB. Hỗ trợ xóa bộ lọc, xác nhận theo email và tải lại danh sách theo bộ lọc hiện tại sau khóa/mở. Không cho tự khóa. Phiên cũ bị từ chối 403 và hủy khi truy cập API dữ liệu trong lúc tài khoản bị khóa.
 
 ### Phần Antigravity vừa hoàn thành (`T07 / F03` — 17/12/2026)
 
@@ -77,14 +83,15 @@
 ## 3. Các công việc chưa hoàn thành (Ưu tiên gần nhất)
 
 - **Tuần 2 (`17/12/2026 – 18/12/2026`, trước kỳ nghỉ ôn thi PTIT `21–25/12/2026`):**
-  - ~~`T07 / F03`~~ & ~~`T08 / F20`~~ *(đã hoàn thành code, test & Docker build ngày 17/12/2026; chưa cập nhật Google Sheet, đã sửa lỗi sau rà soát)*.
-  - `T09 / F19` *(ưu tiên kế tiếp — hạn 18/12/2026)*: Hoàn thiện lớp học phần & gắn nối với kho đề lớp (bản nền API `V2` & UI `/study-together` đã có).
-  - `T10 / F17` *(hạn 18/12/2026)*: Rà soát hoàn thiện tìm kiếm, lọc và khóa/mở khóa tài khoản trên `/admin/users`.
+  - `T07 / F03` và `T08` đã hoàn thành ngày 17/12/2026. `F20` còn tiêu chí chọn nguồn sinh đề AI theo bản Excel. Xem mục 10 trước khi đồng bộ Sheet.
+  - T09/F19 và T10/F17 đã kiểm thử xong. Chờ cập nhật Sheet theo mục 11.
 - **Tuần 3–6 (`28/12/2026 – 15/01/2027`):** `T11–T30` (sinh & duyệt câu hỏi AI, kho đề lớp, đóng góp/duyệt/báo lỗi, làm bài & thi thử bấm giờ, kết quả/lịch sử, sổ câu sai, thảo luận/phòng ôn tập, tiến độ, hồ sơ/lịch thi, test E2E & deploy v1.0).
 
 ---
 
 ## 4. Các file đã thay đổi ở checkpoint gần nhất
+
+- **18/12** — Backend `JoinCohortRequest`, `AdminService`, `UserService`, `UserRepository`, mới `auth/ActiveSessionGuard.java`, mở rộng `TroLyOnThiIntegrationTests`. Frontend `App.tsx`, `useCohorts`, `StudyTogetherPage`, mới `CohortBankPage.tsx`, `AdminUsersPage`, `global.css`. Không thêm dependency hay migration.
 - **Môn → Buổi → Bài** — Flyway V9, `CourseSession`, repository và DTO, `CourseController`, `CourseService`, `ChapterService`, DTO chương và môn, test tích hợp. Frontend `CoursesPage`, `CourseDialog`, `ChapterLecturePage`, API và types môn học, CSS, Tổng quan và nhãn liên quan.
 
 - **T08.1** — `V8__lecture_image_object_storage.sql`, `LectureImage`, `LectureImageService`, `ChapterController`, `CloudinaryImageClient`, `LectureImageStorage`, `LectureImageJobs`, `ImageStorageException`, `GlobalExceptionHandler`, `CloudinaryImageStorageTests`, `application.yml`, `compose.yaml`, `.env.example`, `README.md` mục 3.1.
@@ -102,6 +109,8 @@
 ---
 
 ## 5. Các quyết định kỹ thuật quan trọng
+
+- T10 kiểm tra trạng thái hiện tại trong DB với mỗi yêu cầu MVC `/api/v1/**` ngoài `/auth/**` có UserPrincipal. Các luồng xác thực giữ kiểm tra riêng. Chưa có cơ chế thu hồi toàn bộ phiên ngay tại lúc khóa nếu người dùng không gửi yêu cầu trong khoảng bị khóa.
 - **F03 mở rộng** — Mỗi môn có nhiều `course_sessions`. Dùng `chapters` cho bài học để giữ nguyên ID, nội dung và đường dẫn ảnh. V9 gom các chương cũ vào một buổi “Bài học đã có” cho mỗi môn có dữ liệu. FK kép đảm bảo bài và buổi cùng môn. Giữ thứ tự bài theo vị trí toàn môn. API cũ thiếu sessionId dùng buổi đầu hoặc tự tạo “Nội dung chung”. Xóa buổi xóa các bài trực thuộc qua FK, có xác nhận trên giao diện.
 
 - **Đã áp dụng** — Tránh mã hóa HTML hai lần, tách từ giữa các khối, hỏi lưu/bỏ/ở lại khi điều hướng trong ứng dụng hoặc đăng xuất. Tải lại và đóng tab dùng cảnh báo trình duyệt. Nginx cho phép request 12 MiB, tệp vẫn tối đa 10 MiB.
@@ -122,6 +131,8 @@
 
 | Kiểm tra | Lệnh | Kết quả | Thời điểm |
 |---|---|---|---|
+| T09 + T10 | Maven clean test, npm typecheck và build, Docker Compose up --build --wait | PASS 20/20, mở rộng ca tích hợp hiện có. Typecheck, build đạt. Vite cảnh báo JS 752 kB. Docker chính đang chạy tại localhost:3000. | 2026-12-18 |
+| Chrome E2E | Hai sinh viên và một admin trong Docker riêng, MySQL 8.4 RAM, tắt OTP và Cloudinary ở môi trường thử | PASS tạo, tham gia, kiểm số thành viên, vào và trở về từ kho đề, rời, vào lại, giải tán, URL cũ. Tìm, lọc kết hợp, khóa, 403 phiên cũ, mở khóa và kiểm tra danh sách. Không tràn trang tại các bước kiểm tra 360 và 1366 px. Đã dọn môi trường thử. | 2026-12-18 |
 | Môn, buổi và bài | Maven H2, TypeScript, Vite, MySQL 8.4 và Docker | PASS 20/20, typecheck, build (cảnh báo JS ~750 kB), Flyway V9 thành công. | 2026-12-17 |
 | Chrome E2E | Stack thử riêng với backend thật và MySQL trong RAM, tắt OTP và Cloudinary riêng cho test | PASS tạo môn, 2 buổi, 3 bài, lưu, tìm không dấu, thu gọn, chuyển bài giữ nội dung, xóa buổi. Không tràn ngang ở 1366/390/360 px. Đã dừng và gỡ stack thử. | 2026-12-17 |
 | Cloudinary thật | Dùng CloudinaryImageClient trong image Docker với PNG thử 1×1 | Upload authenticated thành công, đọc có chữ ký đúng từng byte, đọc không chữ ký bị 401, xóa ảnh thử thành công. Chưa thử từ UI bằng phiên sinh viên. | 2026-12-17 |
@@ -150,11 +161,70 @@
 
 ## 8. Blocker hiện tại
 
-- Google Drive trả UNAUTHORIZED, trình duyệt chưa kết nối. Cần ghi T08.1 vào Sheet sau khi xác thực lại. Cả 3 container Docker (`mysql`, `backend`, `frontend`) đều đang chạy khỏe trên `http://localhost:3000`.
+- Google Drive của Codex yêu cầu xác thực lại. Đã đối chiếu kế hoạch bằng bản Excel và lần đồng bộ của Anti trong mục 10. Chưa đọc được thay đổi trực tuyến sau lần đó.
 
 ---
 
 ## 9. Bước tiếp theo cần thực hiện
 
-1. Nếu cần chuyển 21 ảnh cũ, sao lưu trước và thực hiện theo README mục 3.1. Cập nhật Google Sheet cho T08.1 và (`T07 / F03`, `T08 / F20`, rủi ro `R07` → `Đã xử lý`) khi cần đồng bộ bảng tiến độ.
-2. Tiếp tục task ngày `18/12/2026`: **`T09 / F19`** (hoàn thiện lớp học phần) và **`T10 / F17`** (rà soát hoàn thiện quản trị tài khoản `/admin/users`), cập nhật lại Mục 1–9 của `HANDOFF.md` sau mỗi checkpoint.
+1. Anti đồng bộ T09 và T10 theo mục 11, sau đó tiếp tục T11 theo lịch tuần 3. Khi triển khai F09, kiểm tra thành viên ở Service cho mọi truy vấn bộ đề.
+2. Nếu cần chuyển ảnh cũ đang lưu trong MySQL lên Cloudinary, đếm lại ảnh còn lưu trong MySQL, sao lưu trước và thực hiện theo `README.md` mục 3.1.
+
+## 10. Bàn giao cập nhật Google Sheet ngày 18/12/2026
+
+Đối chiếu [bảng tiến độ](https://docs.google.com/spreadsheets/d/1TT9LfiCjl84Y1X7ChczwClmUBtPZI0DlMf6r-pjXS_A/edit) theo **mã ở cột A**. Địa chỉ dưới đây lấy từ bản Excel “Trợ lý ôn thi”, có thể lệch nếu Sheet đã sắp xếp lại. Chỉ bổ sung phần còn thiếu, giữ ghi chú cũ, công thức, hạn và giờ ước tính. Chưa có số giờ thực tế để điền cột I của Task theo tuần.
+
+### Trạng thái đề xuất sau khi đối chiếu
+
+| Tab và mã | Ô trong bản Excel | Giá trị và ghi chú cần bổ sung |
+|---|---|---|
+| Task theo tuần · T07 | E8, K8 | **Hoàn thành** ngày 17/12. Môn → Buổi → nhiều Bài, sửa và lưu bài giảng, chuyển bài trong môn, giữ ID và nội dung cũ. 9ecb668 và 7199f7c. |
+| Tính năng · F03 | E4 | **Hoàn thành**. Đã kiểm tra tạo, sửa, lưu và mở lại nội dung. |
+| Task theo tuần · T08 | E9, K9 | **Hoàn thành** ngày 17/12 cho nhập PDF/DOCX/TXT ≤ 10 MiB, trích xuất tiếng Việt, nối hoặc thay nội dung và cảnh báo PDF scan. 9ecb668 và 7199f7c. |
+| Tính năng · F20 | E21, xem K21 | Đề xuất **Đang code** nếu vẫn yêu cầu chọn bài làm nguồn sinh đề AI. Ngày 18/12, `/create-quiz` còn dùng `ComingSoonPage`. Chờ kiểm thử chọn nguồn khi tích hợp AI, kể cả khi % task xong đã là 100%. |
+| Task theo tuần · T08.1 | K của T08 nếu chưa có dòng riêng | Cloudinary cho ảnh mới đã bật trên Docker cục bộ ngày 17/12. Đã thử dịch vụ thật qua backend. Còn thử qua UI sinh viên và chuyển ảnh cũ nếu được yêu cầu. Ghi dưới T08 để tránh tăng tổng 30 task. |
+| Rủi ro · R07 | D8, F8 | **Đã xử lý** theo phương án cảnh báo PDF nghi là bản scan và cho dán văn bản bổ sung. Chưa có OCR. |
+| Kế hoạch tuần · tuần 2 | L3, M3 | Demo tạo môn, thêm hai buổi, nhập tài liệu, lưu và chuyển bài. Còn T09/F19 và T10/F17. Kiểm tra số task và % tự tính ở Kế hoạch tuần và Tổng quan. |
+
+### Nhật ký làm việc — tuần 2, loại “Làm việc”
+
+Dùng ngày thực hiện ở A, tuần ở B, loại ở C. Với G dùng liên kết commit ở mục 1. Nếu đã có nhật ký cùng ngày và nội dung, cập nhật dòng đó.
+
+| Ngày | D · Đã làm | E · Kết quả và việc tiếp theo | F · Vướng mắc | G |
+|---|---|---|---|---|
+| 16/12/2026 | Codex tiếp nhận tài liệu và code, chỉnh Stitch qua các phương án đến Học vui V3. Triển khai giao diện xác thực, tổng quan, môn, lớp, bảo mật và quản trị. Sửa SVG, icon di động, thêm chuyển động và thông báo góc phải 3 giây. | Stitch còn 23 màn V3 và 1 bảng thiết kế. Chrome kiểm tra 22 URL ở 4 kích thước, giải mã 8/8 SVG. | API mô phỏng. Các màn chờ triển khai chưa tính hoàn thành nghiệp vụ. | 9ecb668, commit ngày 17/12 |
+| 17/12/2026 | Antigravity triển khai trình soạn thảo và nhập tài liệu V6–V7. Codex rà soát, sửa mã hóa ký tự, cảnh báo rời bài chưa lưu, đếm từ, giới hạn Nginx và dọn ảnh không còn tham chiếu. | 18/18 test đạt sau sửa. Kiểm tra tệp đúng 10 MiB và vượt 1 byte. | Nginx chuyển tiếp đến bước xác thực, nhận 403 khi thiếu phiên. | 9ecb668 và 7199f7c |
+| 17/12/2026 | Codex thay phương án R2 bằng Cloudinary riêng tư V8, dùng Java 21, thêm kiểm tra quyền, dọn ảnh và chuyển ảnh cũ theo đợt. | Thử PNG thật, đọc có chữ ký khớp từng byte, thiếu chữ ký bị 401, đã xóa ảnh thử. | Chưa chuyển ảnh cũ, chưa triển khai VPS. | 7199f7c |
+| 17/12/2026 | Codex triển khai buổi học V9, tìm không dấu, thu gọn theo buổi, cập nhật số liệu tổng quan và điều hướng di động. Commit và push lên master. | E2E riêng với 1 môn, 2 buổi, 3 bài. Docker sau V9 giữ 7 bài, 15 ảnh và CRC. Backend 20/20, typecheck và build đạt. | Vite cảnh báo gói JS khoảng 750 kB. | 7199f7c |
+| 18/12/2026 | Codex đối chiếu Git, mã nguồn, bàn giao và cấu trúc bảng Excel. | Chuyển Antigravity cập nhật Sheet và xác nhận các dòng đã ghi tại đây. | Google Drive của Codex cần xác thực lại. | HANDOFF.md mục 10 |
+
+**Đã xác nhận đồng bộ hoàn tất lên Google Sheet (Antigravity — 18/12/2026):**
+- **`Tính năng`:** `F03` (`E4`) = `Hoàn thành`; `F20` (`E21`) = `Đang code` (chờ nối tiêu chí chọn bài làm nguồn sinh đề AI ở `F04`).
+- **`Task theo tuần`:** `T07` (`E8` = `Hoàn thành`, giữ `I8` = `2,0`, cập nhật `K8` gồm `9ecb668` & `7199f7c` + V9); `T08` (`E9` = `Hoàn thành`, giữ `I9` = `2,0`, cập nhật `K9` gồm `9ecb668`, `7199f7c` & `T08.1` Cloudinary V8, không tăng tổng 30 task). Giữ nguyên `T09 / F19` và `T10 / F17` ở trạng thái `Chưa bắt đầu` do chưa có bằng chứng kiểm thử hoàn thành.
+- **`Rủi ro`:** `R07` (`D8` = `Đã xử lý`, cập nhật `F8` ghi rõ cảnh báo `possiblyScanned` + dán bổ sung, chưa có OCR).
+- **`Kế hoạch tuần` (Tuần 2, hàng 3):** Cập nhật `L3` (demo đạt tạo môn, thêm 2 buổi, nhập tài liệu, lưu và chuyển bài) và `M3` (3/5 task xong, còn `T09/F19`, `T10/F17`, `F20` chờ nối `F04`). Công thức tự tính xác nhận: `5` task, `3` xong (`60%`), `0` quá hạn, `9,5` giờ ước tính, `6,5` giờ thực tế.
+- **`Nhật ký làm việc` (`A8:G12`):** Giữ nguyên dòng `16/12` của `T06/F18` ở hàng 7; ghi đầy đủ theo thứ tự thời gian 5 dòng từ hàng 8 đến hàng 12 (`16/12` Học vui V3, `17/12` T07/T08 + rà soát sửa lỗi, `17/12` T08.1 Cloudinary V8, `17/12` Môn → Buổi → Bài V9, `18/12` đối chiếu & đồng bộ Sheet) kèm link commit `9ecb668` và `7199f7c`.
+- **`Tổng quan` (công thức tự tính đã đối chiếu):** `4/25` tính năng hoàn thành (`F01`, `F02`, `F03`, `F18`), `8/30` task hoàn thành (`27%`), `0` task quá hạn, `61,0` giờ ước tính, `19,5` giờ thực tế.
+
+## 11. Chờ Antigravity đồng bộ bổ sung ngày 18/12/2026
+
+Mục 10 là lịch sử trước khi triển khai hai task này. Tìm theo mã trên bảng trực tuyến trước khi ghi, giữ nguyên công thức và giờ thực tế nếu chưa có số liệu.
+
+- **Task theo tuần** — T09 và T10 (E10, E11 theo bản Excel) → `Hoàn thành`. K10 ghi “Mã 6 ký tự, kiểm tra thành viên, rời/giải tán và giữ lớp khi vào kho đề. Nội dung chờ F09.” K11 ghi “Tìm tên/email, lọc kết hợp, xác nhận khóa/mở, danh sách cập nhật, chặn phiên bị khóa. Chrome và Maven đạt.”
+- **Tính năng** — F19, F17 → `Hoàn thành`. Giữ F09 và F20 theo tiến độ riêng.
+- **Nhật ký làm việc** — 18/12/2026, tuần 2, Làm việc, Codex hoàn thiện T09 và T10. Maven 20/20, typecheck, Vite, Docker và Chrome E2E đạt. Lấy mã commit theo mục 1 để bổ sung link GitHub.
+- **Kế hoạch tuần và Tổng quan** — Bổ sung demo lớp và quản trị ở L3, M3 ghi F20 chờ F04. Nếu các dòng khác chưa thay đổi, kỳ vọng tuần 2 đạt 5/5, tổng 10/30 task và 6/25 tính năng. Đối chiếu kết quả tự tính rồi xác nhận lại tại đây.
+
+## 12. Hộp thoại xác nhận nổi · Codex 18/12/2026
+
+- Dùng chung `shared/components/ConfirmDialog.tsx` với `dialog.showModal()` và CSS trong `global.css` cho khóa/mở khóa tài khoản, rời/giải tán lớp, hủy liên kết Google và xóa môn/buổi/bài. Giữ hộp thoại riêng khi rời bài chưa lưu vì có ba lựa chọn.
+- Hộp thoại có nền mờ, ưu tiên focus Hủy hoặc ô mật khẩu, đóng bằng Esc, nút đóng, Hủy hoặc bấm nền. Khóa thao tác khi đang gửi và báo lỗi trong hộp thoại. Không đổi API, phân quyền hay DB.
+- TypeScript và Vite build đạt, cảnh báo JS 753 kB. Đã cập nhật Docker frontend tại localhost:3000. Anti ghi bổ sung vào nhật ký T09/T10 ngày 18/12.
+- Chrome với API và MySQL thử riêng đạt ở 360 và 1366 px. Đã đo vị trí giữa màn hình, chiều cao hàng quản trị không đổi khi mở, thử Esc, Hủy, nút đóng, khóa/mở, rời/giải tán và xóa môn. Riêng hủy liên kết Google dùng phản hồi mô phỏng để kiểm tra lỗi và mật khẩu trống khi mở lại. Chưa thử riêng xóa buổi và bài qua Chrome.
+
+## 13. T10/F17 · Lý do khóa tài khoản · 18/12/2026
+
+- Flyway V10 thêm `users.lock_reason VARCHAR(500) NULL`. `User`, `UserService`, `AdminService`, `AdminController` và DTO quản trị nhận/trả `lockReason` tùy chọn. Lý do thuộc lần khóa hiện tại, bỏ khoảng trắng ở hai đầu, xóa khi mở khóa. Không lưu lịch sử hay trả lý do qua lỗi đăng nhập.
+- Frontend `AdminUsersPage`, `adminApi`, types, `ConfirmDialog`, CSS. Admin nhập lý do trong hộp thoại Khóa, nhấn Mở khóa để xem lại, có thể bấm Hủy mà không thay đổi trạng thái.
+- Maven H2 đạt 20/20 gồm từ chối 501 ký tự. Typecheck và build đạt, Vite cảnh báo JS 754 kB. Chrome + Docker MySQL 8.4 riêng đạt tại 360/1366 px, thử Esc rồi nhập lại, lưu/đọc 500 ký tự có tiếng Việt và xuống dòng, phiên bị khóa nhận 403, mở khóa xóa lý do.
+- Anti cập nhật thêm ghi chú T10 và nhật ký 18/12 khi đồng bộ Sheet. Không tạo task mới.

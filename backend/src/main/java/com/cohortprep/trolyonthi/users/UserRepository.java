@@ -3,6 +3,8 @@ package com.cohortprep.trolyonthi.users;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
@@ -14,5 +16,16 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     long countByRoleAndStatus(UserRole role, UserStatus status);
 
-    List<User> findAllByOrderByCreatedAtDescIdDesc();
+    boolean existsByIdAndStatus(Long id, UserStatus status);
+
+    @Query("""
+            select u from User u
+            where (:role is null or u.role = :role)
+              and (:status is null or u.status = :status)
+              and (:term = '' or locate(lower(:term), lower(u.displayName)) > 0
+                   or locate(lower(:term), lower(u.email)) > 0)
+            order by u.createdAt desc, u.id desc
+            """)
+    List<User> searchUsers(@Param("term") String term, @Param("role") UserRole role,
+                           @Param("status") UserStatus status);
 }

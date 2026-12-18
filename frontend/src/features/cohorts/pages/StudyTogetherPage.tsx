@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { useToast } from '../../../shared/components/ToastProvider';
 import {
   Check,
@@ -51,7 +52,8 @@ export function StudyTogetherPage() {
   // Copy feedback + confirm delete/leave
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [confirmCohortId, setConfirmCohortId] = useState<number | null>(null);
-  const [mutatingCohortId, setMutatingCohortId] = useState<number | null>(null);
+  const targetCohort = cohorts.find((item) => item.id === confirmCohortId);
+  const dissolving = targetCohort?.memberRole === 'OWNER';
 
   const { hash, key } = useLocation();
   useEffect(() => {
@@ -103,8 +105,8 @@ export function StudyTogetherPage() {
     setJoinError(null);
 
     const code = joinCode.trim().toUpperCase();
-    if (code.length < 4) {
-      setJoinError('Vui lòng nhập mã lớp hợp lệ (ví dụ: CSDL02).');
+    if (!/^[A-Z0-9]{6}$/.test(code)) {
+      setJoinError('Mã lớp phải gồm đúng 6 chữ cái hoặc chữ số.');
       return;
     }
 
@@ -141,27 +143,15 @@ export function StudyTogetherPage() {
   }
 
   async function handleRemoveCohort(cohort: CohortSummary) {
-    setMutatingCohortId(cohort.id);
     setActionError(null);
-    try {
-      if (cohort.memberRole === 'OWNER') {
-        await deleteCohort(cohort.id);
-        notify(`Đã xóa lớp học phần "${cohort.name}".`);
-      } else {
-        await leaveCohort(cohort.id);
-        notify(`Bạn đã rời khỏi lớp học phần "${cohort.name}".`);
-      }
-      setCohorts((prev) => prev.filter((c) => c.id !== cohort.id));
-      setConfirmCohortId(null);
-    } catch (err) {
-      setActionError(
-        err instanceof ApiError
-          ? err.message
-          : 'Không thể cập nhật trạng thái lớp học phần. Vui lòng thử lại.',
-      );
-    } finally {
-      setMutatingCohortId(null);
+    if (cohort.memberRole === 'OWNER') {
+      await deleteCohort(cohort.id);
+      notify(`Đã giải tán lớp học phần "${cohort.name}".`);
+    } else {
+      await leaveCohort(cohort.id);
+      notify(`Bạn đã rời khỏi lớp học phần "${cohort.name}".`);
     }
+    setCohorts((prev) => prev.filter((c) => c.id !== cohort.id));
   }
 
   const totalMembers = cohorts.reduce((sum, c) => sum + c.memberCount, 0);
@@ -223,6 +213,17 @@ export function StudyTogetherPage() {
         </button>
       </div>
 
+      {targetCohort && (
+        <ConfirmDialog
+          title={dissolving ? 'Giải tán lớp học phần?' : 'Rời lớp học phần?'}
+          description={<><strong>{targetCohort.name}</strong>{dissolving
+            ? ' sẽ bị xóa với tất cả thành viên. Thao tác này không thể hoàn tác.'
+            : ' sẽ không còn trong danh sách của bạn. Bạn cần mã mời để tham gia lại.'}</>}
+          confirmLabel={dissolving ? 'Giải tán lớp' : 'Rời lớp'}
+          onClose={() => setConfirmCohortId(null)}
+          onConfirm={() => handleRemoveCohort(targetCohort)}
+        />
+      )}
       {actionError && <ErrorAlert message={actionError} />}
       {error ? (
         <ErrorAlert
@@ -263,7 +264,7 @@ export function StudyTogetherPage() {
                       setNewName(e.target.value);
                       if (createError) setCreateError(null);
                     }}
-                    disabled={creating}
+                    disabled={creating || loading}
                     autoFocus
                   />
                 </div>
@@ -282,7 +283,7 @@ export function StudyTogetherPage() {
                       setNewSubject(e.target.value);
                       if (createError) setCreateError(null);
                     }}
-                    disabled={creating}
+                    disabled={creating || loading}
                   />
                 </div>
 
@@ -291,14 +292,14 @@ export function StudyTogetherPage() {
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={() => setShowCreateForm(false)}
-                    disabled={creating}
+                    disabled={creating || loading}
                   >
                     Hủy
                   </button>
                   <button
                     type="submit"
                     className="btn btn-primary btn-sm"
-                    disabled={creating}
+                    disabled={creating || loading}
                   >
                     {creating ? (
                       <span className="spinner spinner-sm spinner-light" aria-hidden="true" />
@@ -325,18 +326,18 @@ export function StudyTogetherPage() {
               <div className="join-code-input-row">
                 <input
                   type="text"
-                  maxLength={16}
+                  autoComplete="off"
                   className={`form-input form-input-sm join-code-input${joinError ? ' has-error' : ''}`}
-                  placeholder="Nhập mã lớp (VD: AB12CD)"
+                  placeholder="Nhập mã lớp (VD: AB32CD)"
                   value={joinCode}
                   onChange={(e) => {
-                    setJoinCode(e.target.value.toUpperCase());
+                    setJoinCode(e.target.value.trim().toUpperCase());
                     if (joinError) setJoinError(null);
                   }}
-                  disabled={joining}
+                  disabled={joining || loading}
                   aria-label="Mã mời lớp học phần"
                 />
-                <button type="submit" className="btn btn-primary btn-sm" disabled={joining}>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={joining || loading}>
                   {joining ? (
                     <span className="spinner spinner-sm spinner-light" aria-hidden="true" />
                   ) : (
@@ -378,8 +379,6 @@ export function StudyTogetherPage() {
             <div className="cohort-grid">
               {cohorts.map((cohort) => {
                 const isOwner = cohort.memberRole === 'OWNER';
-                const isConfirming = confirmCohortId === cohort.id;
-                const isMutating = mutatingCohortId === cohort.id;
                 return (
                   <article id={`lop-${cohort.id}`} key={cohort.id} className={`card cohort-card${hash === '#lop-' + cohort.id ? ' is-target' : ''}`}>
                     <div className="cohort-card-body">
@@ -413,58 +412,28 @@ export function StudyTogetherPage() {
                           <span className="cohort-stat-label">Thành viên</span>
                         </div>
                         <div className="cohort-stat-box">
-                          <span className="cohort-stat-num">0</span>
-                          <span className="cohort-stat-label">Bộ đề lớp</span>
+                          <span className="cohort-stat-num cohort-joined">{new Date(cohort.joinedAt).toLocaleDateString('vi-VN')}</span>
+                          <span className="cohort-stat-label">Ngày tham gia</span>
                         </div>
                       </div>
                     </div>
 
-                    {isConfirming ? (
-                      <div className="confirm-inline-bar">
-                        <span>
-                          {isOwner
-                            ? 'Xác nhận xóa lớp học phần này?'
-                            : 'Xác nhận rời khỏi lớp học phần này?'}
-                        </span>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <button
-                            type="button"
-                            className="btn btn-danger-outline btn-sm"
-                            disabled={isMutating}
-                            onClick={() => void handleRemoveCohort(cohort)}
-                          >
-                            {isMutating ? (
-                              <span className="spinner spinner-sm" aria-hidden="true" />
-                            ) : null}
-                            <span>{isOwner ? 'Xóa lớp' : 'Rời lớp'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            disabled={isMutating}
-                            onClick={() => setConfirmCohortId(null)}
-                          >
-                            Hủy
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="cohort-card-footer">
-                        <Link to="/question-bank" className="btn btn-primary btn-sm" style={{ flex: 1 }}>
-                          <FolderOpen size={15} />
-                          <span>Kho đề lớp</span>
-                        </Link>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => setConfirmCohortId(cohort.id)}
-                          title={isOwner ? 'Xóa lớp học phần' : 'Rời khỏi lớp học phần'}
-                        >
-                          {isOwner ? <Trash2 size={15} /> : <LeaveIcon size={15} />}
-                          <span>{isOwner ? 'Xóa' : 'Rời lớp'}</span>
-                        </button>
-                      </div>
-                    )}
+                    <div className="cohort-card-footer">
+                      <Link to={`/question-bank?cohortId=${cohort.id}`} className="btn btn-primary btn-sm" style={{ flex: 1 }}>
+                        <FolderOpen size={15} />
+                        <span>Kho đề lớp</span>
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        aria-haspopup="dialog"
+                        onClick={() => setConfirmCohortId(cohort.id)}
+                        title={isOwner ? 'Giải tán lớp học phần' : 'Rời khỏi lớp học phần'}
+                      >
+                        {isOwner ? <Trash2 size={15} /> : <LeaveIcon size={15} />}
+                        <span>{isOwner ? 'Giải tán' : 'Rời lớp'}</span>
+                      </button>
+                    </div>
                   </article>
                 );
               })}

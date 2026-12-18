@@ -1523,19 +1523,6 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
-.confirm-inline-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background-color: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  color: var(--danger-text);
-  font-size: 13.5px;
-}
 
 /* Học vui V3 — Tổng quan */
 .study-home { display: grid; gap: 24px; }
@@ -2177,27 +2164,8 @@ input {
   flex-wrap: wrap;
 }
 
-.unlink-confirm-box {
-  padding: 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--danger-border);
-  background-color: var(--danger-bg);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
 
-.unlink-confirm-title {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--danger-text);
-}
 
-.unlink-confirm-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 
 @media (max-width: 960px) {
   .account-security-grid {
@@ -3010,4 +2978,67 @@ input {
   .library-index i, .library-lesson i { width: 30px; height: 32px; }
   .library-dialog .modal-card { padding: 18px; }
 
+}
+
+/* Lớp học phần và xác nhận thay đổi trạng thái tài khoản */
+.cohort-stat-box .cohort-joined {
+  font-size: 1rem;
+}
+
+/* Hộp thoại xác nhận nằm trong lớp hiển thị trên cùng của trình duyệt. */
+html:has(dialog[open]) { overflow: hidden; }
+.confirm-dialog {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  box-shadow: 0 20px 60px rgb(15 32 71 / 24%);
+  overscroll-behavior: contain;
+}
+.confirm-dialog::backdrop { background: rgb(15 32 68 / 45%); backdrop-filter: blur(3px); }
+.confirm-dialog .modal-card { gap: 18px; padding: clamp(16px, 5vw, 24px); box-shadow: none; }
+.confirm-dialog .modal-title { flex: 1; line-height: 1.3; }
+.confirm-dialog p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+.confirm-dialog fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.confirm-icon, .confirm-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.confirm-dialog.is-danger .confirm-icon { background: var(--danger-bg); color: var(--danger-text); }
+.confirm-close { background: transparent; border: 0; color: #526582; cursor: pointer; }
+.confirm-close:hover { background: #eef3fa; }
+.confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+.confirm-dialog.is-danger .btn-primary {
+  background: #c62631;
+  border-color: #b91c1c;
+  box-shadow: 0 3px 0 #821e2a;
+  color: white;
+}
+.confirm-dialog.is-danger .btn-primary:hover:not(:disabled) { background: #ab1c27; }
+@media (prefers-reduced-motion: no-preference) {
+  .confirm-dialog[open] { animation: confirm-enter 160ms ease-out; }
+  @keyframes confirm-enter { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+}
+
+.confirm-dialog textarea.lock-reason {
+  height: auto;
+  min-height: 92px;
+  resize: vertical;
+  font: inherit;
+}
+.lock-reason-note {
+  padding: 12px;
+  border-radius: 12px;
+  background: #f1f5fb;
+  white-space: pre-wrap;
 }

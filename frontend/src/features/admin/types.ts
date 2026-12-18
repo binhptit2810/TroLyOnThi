@@ -15,6 +15,7 @@ export interface AdminUserSummary {
   displayName: string;
   role: UserRole;
   status: UserStatus;
+  lockReason: string | null;
   emailVerified: boolean;
   courseCount: number;
   cohortCount: number;

@@ -12,7 +12,6 @@ import com.cohortprep.trolyonthi.users.UserService;
 import com.cohortprep.trolyonthi.users.UserStatus;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,17 +60,7 @@ public class AdminService {
 
     @Transactional(readOnly = true)
     public List<AdminUserSummaryResponse> listUsers(String search, UserRole role, UserStatus status) {
-        List<User> allUsers = userService.listAllUsers();
-        String query = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
-
-        List<User> filtered = allUsers.stream()
-                .filter(u -> role == null || u.getRole() == role)
-                .filter(u -> status == null || u.getStatus() == status)
-                .filter(u -> query.isEmpty()
-                        || u.getDisplayName().toLowerCase(Locale.ROOT).contains(query)
-                        || u.getEmail().toLowerCase(Locale.ROOT).contains(query))
-                .toList();
-
+        List<User> filtered = userService.searchUsers(search, role, status);
         if (filtered.isEmpty()) {
             return List.of();
         }
@@ -96,8 +85,8 @@ public class AdminService {
     }
 
     @Transactional
-    public AdminUserSummaryResponse updateUserStatus(Long actingAdminId, Long targetUserId, UserStatus newStatus) {
-        User updated = userService.updateStatus(actingAdminId, targetUserId, newStatus);
+    public AdminUserSummaryResponse updateUserStatus(Long actingAdminId, Long targetUserId, UserStatus newStatus, String lockReason) {
+        User updated = userService.updateStatus(actingAdminId, targetUserId, newStatus, lockReason);
         long courseCount = courseRepository.countGroupedByOwnerIds(List.of(updated.getId()))
                 .stream()
                 .mapToLong(row -> (Long) row[1])
