@@ -1,7 +1,7 @@
 import {
-  ArrowUpRight, BookOpen, ChevronDown, FilePenLine, FileText, Layers, Pencil, Plus, Search, Trash2,
+  ArrowUpRight, BookOpen, Check, ChevronDown, FilePenLine, FileText, Layers, Pencil, Plus, Search, Trash2,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
 import { ErrorAlert } from '../../../shared/components/Alerts';
@@ -20,9 +20,9 @@ function Tools({ item, open }: { item: Omit<Target, 'action'>; open: (target: Ta
   return (
     <div className="library-tools">
       <button className="library-tool" aria-label={'Sửa ' + label}
-        title={item.kind === 'lesson' ? 'Đổi tên hoặc chuyển buổi' : 'Đổi tên'}
+        data-tip={item.kind === 'lesson' ? 'Đổi tên hoặc chuyển buổi' : 'Đổi tên'}
         onClick={() => open({ ...item, action: 'edit' })}><Pencil size={16} /></button>
-      <button className="library-tool danger" aria-label={'Xóa ' + label} title="Xóa"
+      <button className="library-tool danger" aria-label={'Xóa ' + label} data-tip="Xóa"
         onClick={() => open({ ...item, action: 'delete' })}><Trash2 size={16} /></button>
     </div>
   );
@@ -49,6 +49,9 @@ export function CoursesPage() {
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const [subject, setSubject] = useState('');
+  const [picking, setPicking] = useState(false);
+  const picker = useRef<HTMLButtonElement>(null);
+  const indexPanel = useRef<HTMLElement>(null);
   const [query, setQuery] = useState('');
   const [target, setTarget] = useState<Target | null>(null);
   const [closed, setClosed] = useState<number[]>([]);
@@ -71,6 +74,7 @@ export function CoursesPage() {
   }, [revision]);
 
   useEffect(() => {
+    setPicking(false);
     setClosed([]);
     setQuery('');
     setTarget(null);
@@ -102,12 +106,21 @@ export function CoursesPage() {
   }, [course, focus]);
 
   useEffect(() => {
-    const item = document.querySelector<HTMLElement>('.library-index [aria-current]');
-    if (item && window.matchMedia('(max-width: 820px)').matches) {
-      const list = item.parentElement!;
-      list.scrollLeft = item.offsetLeft - list.offsetLeft - 2;
-    }
-  }, [activeCourse, subject]);
+    const panel = indexPanel.current;
+    if (picking && document.activeElement === picker.current) panel?.querySelector('input')?.focus();
+    const item = panel?.querySelector<HTMLElement>('[aria-current]');
+    if (!item) return;
+    const list = item.parentElement!;
+    const bounds = list.getBoundingClientRect();
+    const selected = item.getBoundingClientRect();
+    if (selected.bottom > bounds.bottom) list.scrollTop += selected.bottom - bounds.bottom + 6;
+    else if (selected.top < bounds.top) list.scrollTop += selected.top - bounds.top - 3;
+  }, [activeCourse, subject, picking]);
+
+  function closePicker() {
+    setPicking(false);
+    picker.current?.focus();
+  }
 
   async function save(name: string, sessionId: number, position?: number) {
     if (!target) return;
@@ -152,20 +165,25 @@ export function CoursesPage() {
 
   const newCourse = () => setTarget({ kind: 'course', action: 'create' });
   const newSession = () => setTarget({ kind: 'session', action: 'create' });
-  const filtered = courses?.filter(item => fold(item.name).includes(fold(subject))) ?? [];
-  const bySession = new Map<number, Chapter[]>();
-  for (const lesson of course?.chapters ?? []) {
-    const list = bySession.get(lesson.sessionId) ?? [];
-    list.push(lesson);
-    bySession.set(lesson.sessionId, list);
-  }
+  const filtered = useMemo(() => {
+    const term = fold(subject);
+    return courses?.filter(item => fold(item.name).includes(term)) ?? [];
+  }, [courses, subject]);
   const keyword = fold(query);
-  const groups = course?.sessions.map((group, index) => {
-    const lessons = bySession.get(group.id) ?? [];
-    const matched = fold(group.name).includes(keyword);
-    const visible = lessons.filter(lesson => matched || fold(lesson.name).includes(keyword));
-    return { group, index, lessons, visible, matched };
-  }).filter(row => row.matched || row.visible.length) ?? [];
+  const groups = useMemo(() => {
+    const bySession = new Map<number, Chapter[]>();
+    for (const lesson of course?.chapters ?? []) {
+      const list = bySession.get(lesson.sessionId) ?? [];
+      list.push(lesson);
+      bySession.set(lesson.sessionId, list);
+    }
+    return course?.sessions.map((group, index) => {
+      const lessons = bySession.get(group.id) ?? [];
+      const matched = fold('Buổi ' + (index + 1) + ' ' + group.name).includes(keyword);
+      const visible = matched ? lessons : lessons.filter(lesson => fold(lesson.name).includes(keyword));
+      return { group, index, lessons, visible, matched };
+    }).filter(row => row.matched || row.visible.length) ?? [];
+  }, [course, keyword]);
   const retry = <button className="btn btn-secondary" onClick={refresh}>Thử lại</button>;
 
   return (
@@ -183,14 +201,20 @@ export function CoursesPage() {
           <button className="btn btn-primary" onClick={newCourse}><Plus size={18} /> Tạo môn học</button>
         </div>
       ) : (
-        <div className="library-grid">
-          <aside className="library-index">
+        <div className={'library-grid' + (picking ? ' is-picking' : '')}
+          onKeyDown={e => { if (picking && e.key === 'Escape') closePicker(); }}>
+          <button className="course-picker" ref={picker} aria-expanded={picking} aria-controls="course-index"
+            onClick={() => setPicking(!picking)}>
+            <BookOpen size={18} /> {picking ? 'Quay lại' : 'Chọn môn'} · {courses.length} môn
+            <ChevronDown size={18} />
+          </button>
+          <aside className="library-index" id="course-index" ref={indexPanel}>
             <h2>Môn của bạn <span>{courses.length}</span></h2>
             <Filter label="Tìm môn học" value={subject} change={setSubject} />
             <nav aria-label="Danh sách môn học">
               {filtered.map(item => (
-                <Link key={item.id} to={'/courses/' + item.id} aria-current={item.id === id ? 'page' : undefined}>
-                  <i><BookOpen size={20} /></i>
+                <Link key={item.id} onClick={() => { if (picking) closePicker(); }} to={'/courses/' + item.id} aria-current={item.id === id ? 'page' : undefined}>
+                  <i>{item.id === id ? <Check size={20} /> : <BookOpen size={20} />}</i>
                   <span>{item.name}<small>{item.sessionCount} buổi · {item.chapterCount} bài học</small></span>
                 </Link>
               ))}
@@ -200,7 +224,7 @@ export function CoursesPage() {
           <section className="library-main" aria-label="Nội dung môn học">
             {error ? <ErrorAlert message={error} action={retry} /> : !course ? <LoadingState label="Đang tải buổi học…" /> : (
               <>
-                <header className="library-cover">
+                <header key={course.id} className="library-cover">
                   <div>
                     <div className="library-kicker"><Layers size={16} /> {course.sessions.length} buổi học <span>·</span> {course.chapters.length} bài học</div>
                     <h2>{course.name}</h2>
@@ -218,7 +242,7 @@ export function CoursesPage() {
                     action={<button className="btn btn-secondary" onClick={newSession}>Tạo buổi học</button>} />
                 ) : (
                   <div className="library-filter">
-                    <Filter label="Tìm buổi hoặc bài học" value={query} change={setQuery} />
+                    <Filter label="Tìm buổi, bài học" value={query} change={setQuery} />
                     {!keyword && <button onClick={() => setClosed(closed.length ? [] : course.sessions.map(g => g.id))}>
                       {closed.length ? 'Mở tất cả' : 'Thu gọn'}
                     </button>}
@@ -234,25 +258,28 @@ export function CoursesPage() {
                     <article key={group.id} id={'session-' + group.id}
                       className={'library-session tone-' + (index % 4) + (focus === group.id ? ' current' : '')}>
                       <div className="library-session-head">
-                        <button className="library-toggle" aria-expanded={expanded} disabled={!!keyword}
+                        <button className="library-toggle" aria-expanded={expanded} aria-controls={'lessons-' + group.id} disabled={!!keyword}
                           onClick={() => setClosed(ids => expanded ? [...ids, group.id] : ids.filter(n => n !== group.id))}>
                           <b>{number(index + 1)}</b>
-                          <span><small>Buổi {index + 1} · {lessons.length} bài học</small>{group.name}</span>
+                          <span>
+                            <small>{/^buổi\s+\d+/i.test(group.name) ? '' : 'Buổi ' + (index + 1) + ' · '}{lessons.length} bài học</small>
+                            {group.name}
+                          </span>
                           {!keyword && <ChevronDown size={17} />}
                         </button>
                         <Tools open={setTarget} item={{ kind: 'session', id: group.id, name: group.name,
                           warning: lessons.length ? `Cả ${lessons.length} bài học và tài liệu trong buổi sẽ bị xóa.` : '' }} />
                       </div>
-                      {expanded && (
+                      <div className="session-fold" id={'lessons-' + group.id} inert={!expanded}>
                         <div className="library-list">
                           {visible.map(lesson => (
                             <div key={lesson.id} className="library-lesson">
-                              <Link to={`/courses/${course.id}/chapters/${lesson.id}/lecture`}>
+                              <Link data-tip="Mở bài học" to={`/courses/${course.id}/chapters/${lesson.id}/lecture`}>
                                 <i>{lesson.hasLecture ? <FileText size={18} /> : <FilePenLine size={18} />}</i>
                                 <span>{lesson.name}
                                   <small>{lesson.hasLecture
                                     ? lesson.lectureCharCount
-                                      ? lesson.lectureCharCount.toLocaleString('vi-VN') + ' ký tự'
+                                      ? 'Khoảng ' + Math.ceil(lesson.lectureCharCount / 900) + ' phút đọc'
                                       : 'Đã có hình ảnh'
                                     : 'Chưa soạn bài'}</small>
                                 </span>
@@ -267,7 +294,7 @@ export function CoursesPage() {
                             <Plus size={17} /> {lessons.length ? 'Thêm bài học' : 'Thêm bài học đầu tiên'}
                           </button>
                         </div>
-                      )}
+                      </div>
                     </article>
                   );
                 })}

@@ -24,6 +24,7 @@ export function AuthLayout({
   footer,
   variant = 'verify',
 }: AuthLayoutProps) {
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const intro = variant === 'verify' ? null : introductions[variant];
 
   return (
@@ -32,7 +33,7 @@ export function AuthLayout({
       sparkSize={8}
       sparkRadius={16}
       sparkCount={8}
-      duration={360}
+      duration={220}
       shape="streak"
       className="auth-click-spark-root"
       style={{ height: 'auto' }}
@@ -47,7 +48,7 @@ export function AuthLayout({
               <img src="/hoc-vui/brand.svg" width="36" height="36" alt="" />
               Trợ lý ôn thi
             </div>
-            <AnimatedContent trigger="mount" distance={16} duration={0.5}>
+            <AnimatedContent trigger="mount" distance={16} duration={0.2}>
               <img className="auth-mascot" src="/hoc-vui/mascot.svg" alt="" />
               <h2>{intro[0]}</h2>
               <p>{intro[1]}</p>
@@ -63,24 +64,24 @@ export function AuthLayout({
 
             <header className="auth-form-head">
               <div className="auth-form-title" role="heading" aria-level={1}>
-                <BlurText
+                {reducedMotion ? title : <BlurText
                   key={title}
                   text={title}
                   animateBy="words"
                   direction="top"
                   trigger="load"
-                  delay={55}
-                  stepDuration={0.3}
-                  blur={6}
-                  distance={14}
+                  delay={10}
+                  stepDuration={0.1}
+                  blur={1}
+                  distance={5}
                   className="auth-form-title-blur"
-                />
+                />}
               </div>
               <AnimatedContent
                 trigger="mount"
                 distance={10}
-                duration={0.45}
-                delay={0.12}
+                duration={0.2}
+                delay={0.03}
                 ease="power2.out"
                 initialOpacity={0}
               >
@@ -91,9 +92,8 @@ export function AuthLayout({
             <AnimatedContent
               trigger="mount"
               distance={18}
-              duration={0.52}
-              delay={0.08}
-              blur={3}
+              duration={0.2}
+              delay={0.03}
               ease="power3.out"
               initialOpacity={0}
             >
@@ -104,8 +104,8 @@ export function AuthLayout({
               <AnimatedContent
                 trigger="mount"
                 distance={10}
-                duration={0.45}
-                delay={0.22}
+                duration={0.2}
+                delay={0.03}
                 ease="power2.out"
                 initialOpacity={0}
               >

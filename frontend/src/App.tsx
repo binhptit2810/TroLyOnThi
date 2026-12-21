@@ -1,3 +1,7 @@
+import { HistoryPage } from './features/quizzes/QuizLibrary';
+import { PracticePage } from './features/quizzes/PracticePage';
+import { ResultPage } from './features/quizzes/ResultPage';
+import { QuizPage } from './features/quizzes/QuizPage';
 import { Compass } from 'lucide-react';
 import { createBrowserRouter, createRoutesFromElements, Link, Navigate, Route, RouterProvider } from 'react-router-dom';
 import { AccountSecurityPage } from './features/account/pages/AccountSecurityPage';
@@ -124,20 +128,7 @@ const router = createBrowserRouter(
         />
         <Route path="/study-together" element={<StudyTogetherPage />} />
         <Route path="/account" element={<AccountSecurityPage />} />
-        <Route
-          path="/create-quiz"
-          element={
-            <ComingSoonPage
-              art="mascot"
-              related={{ to: "/mock-exam", label: "Thi thử bấm giờ · Sắp ra mắt" }}
-              title="Tạo đề bằng AI"
-              subtitle="Tạo câu hỏi trắc nghiệm từ bài giảng của bạn."
-              phaseNote="Bạn sẽ có thể chọn bài học, tạo 5 hoặc 10 câu hỏi và xem lại lời giải cùng đoạn trích từ bài giảng."
-              backTo="/courses"
-              backLabel="Về môn học"
-            />
-          }
-        />
+        <Route path="/create-quiz" element={<QuizPage />} />
         <Route
           path="/exam-schedule"
           element={
@@ -191,19 +182,9 @@ const router = createBrowserRouter(
             />
           }
         />
-        <Route
-          path="/history"
-          element={
-            <ComingSoonPage
-              art="timer"
-              title="Lịch sử"
-              subtitle="Xem lại toàn bộ các lượt làm bài, điểm số và lời giải chi tiết."
-              phaseNote="Mọi lượt làm đề trắc nghiệm và phiên ôn tập chung sẽ được lưu lại tại đây để bạn đối chiếu tiến bộ theo thời gian."
-              backTo="/courses"
-              backLabel="Quay về Môn học"
-            />
-          }
-        />
+        <Route path="/quizzes/:quizId/practice" element={<PracticePage />} />
+        <Route path="/history" element={<HistoryPage />} />
+        <Route path="/history/:attemptId" element={<ResultPage />} />
       </Route>
 
       {/* Cổng quản trị riêng biệt (/admin -> /admin/login khi chưa đăng nhập) */}

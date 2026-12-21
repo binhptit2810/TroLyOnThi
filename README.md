@@ -134,6 +134,17 @@ docker compose up -d
 
 **Dọn ảnh** — Tác vụ 03:15 giờ Việt Nam dọn ảnh bỏ dở sau ít nhất 7 ngày. Mỗi giờ kiểm tra tối đa 100 đối tượng đã đăng ký từ hơn 24 giờ trước và không còn được tham chiếu bởi bản ghi ảnh, kể cả sau khi xóa chương hoặc môn. Xóa thất bại sẽ thử lại. Việc tải lại để kiểm tra ảnh sử dụng băng thông. Theo dõi [hạn mức Cloudinary](https://cloudinary.com/documentation/billing_and_plans).
 
+### 3.2. Tạo đề AI và lưu đề cá nhân (T11, T12)
+
+1. Tạo khóa tại [Google AI Studio](https://aistudio.google.com/apikey), [Groq Console](https://console.groq.com/keys) hoặc [xAI Console](https://console.x.ai/). Kiểm tra gói và hạn mức của dự án trước khi dùng. Chỉ cần một nhà cung cấp.
+2. Đặt khóa Gemini vào `GEMINI_API_KEY`, Groq vào `GROQ_API_KEY` hoặc Grok vào `XAI_API_KEY` trong `.env` ở thư mục gốc. Để trống khóa của nhà cung cấp chưa dùng. Không thêm khóa vào frontend hoặc Git.
+3. Chạy `docker compose up -d --build`. Khi chỉ thay khóa trên bản đã build, chạy `docker compose up -d --no-deps --force-recreate backend`. Mở [Tạo đề AI](http://localhost:3000/create-quiz) bằng tài khoản sinh viên.
+4. Lưu bài giảng, chọn bài, mô hình, đoạn nguồn và 5 hoặc 10 câu. Mở phần xem trước để kiểm tra văn bản sẽ gửi. Loại bỏ dữ liệu cá nhân, bí mật và tài liệu không được phép chia sẻ. [Điều khoản Gemini](https://ai.google.dev/gemini-api/terms) cho phép dùng dữ liệu dịch vụ miễn phí để cải thiện sản phẩm trong các trường hợp áp dụng.
+5. [Grok 4.7 của xAI](https://docs.x.ai/developers/models) dùng API tính phí. Chỉ bật khi chủ dự án đồng ý trả phí cho các lượt tạo đề của sinh viên. Grok và Groq dùng khóa riêng. Backend không tự động chọn Grok thay cho mô hình khác.
+6. Kiểm tra trích dẫn, phương án đúng và lời giải. Có thể sửa từng câu, bỏ câu hoặc tạo lại. Lưu từ 1 đến 10 câu vào Đề cá nhân. Bản nháp nằm trong bộ nhớ trình duyệt cho đến khi lưu. Các đề đã lưu giữ trích dẫn khi bài gốc bị xóa.
+
+Ứng dụng chỉ gửi đoạn văn bản đã chọn tới một nhà cung cấp, không gửi tệp ảnh hay chuyển nhà cung cấp tự động. Giới hạn nội bộ mỗi đoạn 24.000 ký tự cho Gemini 3.1 Flash-Lite hoặc Grok 4.7, 5.000 cho GPT-OSS 120B qua Groq. Backend giới hạn 5 lượt/người/phút, 1 lượt đồng thời mỗi người, 4 lượt đồng thời trên mỗi tiến trình, timeout 50 giây. Có thể thử lại thủ công khi gặp lỗi. Hạn mức thực tế của nhà cung cấp có thể thấp hơn.
+
 ## 4. Lệnh phát triển và kiểm thử cục bộ (Windows PowerShell)
 
 ### Kiểm thử backend (Maven Wrapper)
@@ -197,8 +208,29 @@ Trong **Môn học**, chọn **Thêm môn học → Thêm buổi học → Thêm
 
 Flyway V9 giữ nguyên ID bài và các liên kết cũ, gom chương có sẵn vào buổi đầu của từng môn. Môn trống chưa có buổi. API tạo bài cũ không truyền `sessionId` sử dụng buổi đầu hoặc tạo “Nội dung chung”.
 
+### Đề cá nhân (`/api/v1/quizzes`, STUDENT)
+
+| API | Chức năng |
+|---|---|
+| `GET /models`, `GET /source?courseId=…&chapterId=…` | Danh sách mô hình có cấu hình và văn bản bài do người đăng nhập sở hữu. |
+| `POST /generate` | Nhận courseId, chapterId, model, count, source. Bắt buộc CSRF, nguồn phải thuộc bài. Kết quả chưa lưu. |
+| `POST /quizzes` tại gốc `/api/v1` | Lưu title, courseId, chapterId và draft.questions sau khi kiểm tra lại nguồn. |
+| `GET /api/v1/quizzes`, `GET /api/v1/quizzes/{id}` | Danh sách và chi tiết đề của cá nhân. |
+
+### Luyện lại đề cá nhân (T17, T19)
+
+Vào [Kho đề](http://localhost:3000/question-bank) → **Làm bài**. Bạn cũng có thể bắt đầu ngay sau khi lưu đề ở trang Tạo đề AI. Mỗi câu chọn một đáp án, có thể đổi, bỏ chọn và chuyển câu. Chỉ khi xác nhận nộp, máy chủ mới chấm và lưu lượt. Câu bỏ trống không có điểm. Điểm thang 10 được làm tròn tới một chữ số thập phân. Rời trang trước khi nộp sẽ mất lựa chọn.
+
+[Lịch sử](http://localhost:3000/history) mở từng lượt để xem lựa chọn, đáp án đúng, lời giải và trích dẫn. **Làm lại** giữ nguyên đề và thứ tự câu, bắt đầu với lựa chọn trống, không gọi AI.
+
+| API dưới `/api/v1/quizzes` | Chức năng |
+|---|---|
+| `GET /{quizId}/practice` | Trả mã lượt, câu hỏi và lựa chọn, không kèm đáp án hoặc lời giải. |
+| `POST /{quizId}/attempts` | Nhận `submissionId` và `answers` theo thứ tự, 0–3 là A–D, -1 là bỏ trống. Cần CSRF. Gửi lại mã đã nộp trả về lượt cũ. |
+| `GET /attempts`, `GET /attempts/{id}` | Lịch sử cá nhân và kết quả chi tiết của người sở hữu bộ đề. |
+
 ## 6. Thứ tự mở rộng tiếp theo
 
 Giao diện chuẩn lấy mẫu từ Google Stitch (project **Trợ lý ôn thi AI**). Kiến trúc service/module hiện tại tiếp tục mở rộng tuần tự theo lộ trình sản phẩm:
 
-**lớp học phần (đã xong bản lõi) → kho câu hỏi → sinh đề AI → lượt làm → sổ câu sai → ôn tập chung realtime**
+**Kho đề lớp và duyệt đóng góp → thi thử bấm giờ → sổ câu sai → ôn tập chung realtime**

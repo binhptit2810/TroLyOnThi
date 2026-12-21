@@ -83,7 +83,7 @@ export function AdminDashboardPage() {
               <span className="admin-kpi-value" data-testid="total-student-accounts">
                 {overview.totalStudentAccounts}
               </span>
-              <Link to="/admin/users" className="admin-kpi-sub" style={{ color: '#2563eb' }}>
+              <Link to="/admin/users" className="admin-kpi-sub">
                 Đang hoạt động: {overview.activeStudentAccounts} · Quản lý →
               </Link>
             </article>
@@ -107,7 +107,7 @@ export function AdminDashboardPage() {
             <article className="admin-kpi-card">
               <span className="admin-kpi-label">Báo lỗi đang chờ xử lý</span>
               <span className="admin-kpi-value danger">—</span>
-              <Link to="/admin/reports" className="admin-kpi-sub" style={{ color: '#2563eb' }}>
+              <Link to="/admin/reports" className="admin-kpi-sub">
                 Sắp ra mắt →
               </Link>
             </article>

@@ -1,4 +1,5 @@
-import { TriangleAlert, Unlock, X } from 'lucide-react';
+import { dismissDialog } from './dismissDialog';
+import { TriangleAlert, CircleCheck, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../api/httpClient';
 import { ErrorAlert } from './Alerts';
@@ -20,7 +21,7 @@ export function ConfirmDialog({
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const Icon = danger ? TriangleAlert : Unlock;
+  const Icon = danger ? TriangleAlert : CircleCheck;
 
   useEffect(() => {
     const dialog = ref.current!;
@@ -44,16 +45,18 @@ export function ConfirmDialog({
     }
   }
 
+  const dismiss = () => dismissDialog(ref.current, onClose);
+
   return (
     <dialog ref={ref} className={`confirm-dialog${danger ? ' is-danger' : ''}`}
       aria-labelledby={id} aria-describedby={id + '-description'}
-      onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
-      onClick={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+      onCancel={(event) => { event.preventDefault(); if (!busy) dismiss(); }}
+      onClick={(event) => { if (event.target === event.currentTarget && !busy) dismiss(); }}>
       <form className="modal-card" onSubmit={submit} aria-busy={busy}>
         <div className="modal-header">
           <span className="confirm-icon"><Icon size={22} aria-hidden="true" /></span>
           <h2 className="modal-title" id={id}>{title}</h2>
-          <button type="button" className="confirm-close" aria-label="Đóng" disabled={busy} onClick={onClose}>
+          <button type="button" className="confirm-close" aria-label="Đóng" disabled={busy} onClick={dismiss}>
             <X size={19} />
           </button>
         </div>
@@ -61,7 +64,7 @@ export function ConfirmDialog({
         {children && <fieldset disabled={busy}>{children}</fieldset>}
         {error && <ErrorAlert message={error} />}
         <div className="confirm-actions">
-          <button type="button" className="btn btn-secondary confirm-cancel" disabled={busy} onClick={onClose}>Hủy</button>
+          <button type="button" className="btn btn-secondary confirm-cancel" disabled={busy} onClick={dismiss}>Hủy</button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? 'Đang xử lý…' : confirmLabel}
           </button>

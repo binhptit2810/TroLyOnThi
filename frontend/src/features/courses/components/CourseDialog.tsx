@@ -1,3 +1,4 @@
+import { dismissDialog } from '../../../shared/components/dismissDialog';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { BookOpen, FileText, Layers, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -81,13 +82,15 @@ function CourseForm({ target, sessions, onClose, onSubmit }: Props) {
     }
   }
 
+  const dismiss = () => dismissDialog(dialog.current, onClose);
+
   return (
     <dialog className="library-dialog" ref={dialog} aria-labelledby="library-title"
-      onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
+      onCancel={event => { event.preventDefault(); if (!busy) dismiss(); }}>
       <form className="modal-card" onSubmit={submit}>
         <div className="modal-header">
           <h2 id="library-title" className="modal-title"><Icon size={21} /> {title}</h2>
-          <button type="button" className="library-tool" aria-label="Đóng" disabled={busy} onClick={onClose}><X size={18} /></button>
+          <button type="button" className="library-tool" aria-label="Đóng" disabled={busy} onClick={dismiss}><X size={18} /></button>
         </div>
         <label className="form-field">
           <span className="form-label">Tên {label}</span>
@@ -117,7 +120,7 @@ function CourseForm({ target, sessions, onClose, onSubmit }: Props) {
         )}
         {error && <ErrorAlert message={error} />}
         <div className="panel-head-actions">
-          <button type="button" onClick={onClose} disabled={busy} className="btn btn-secondary">Hủy</button>
+          <button type="button" onClick={dismiss} disabled={busy} className="btn btn-secondary">Hủy</button>
           <button className="btn btn-primary" disabled={busy}>
             {busy ? 'Đang xử lý…' : action === 'edit' ? 'Lưu thay đổi' : kind === 'lesson' ? 'Tạo và mở bài' : title}
           </button>

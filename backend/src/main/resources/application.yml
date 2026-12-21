@@ -38,6 +38,10 @@ server:
         secure: ${APP_COOKIE_SECURE:false}
 
 app:
+  ai:
+    gemini-key: ${GEMINI_API_KEY:}
+    groq-key: ${GROQ_API_KEY:}
+    xai-key: ${XAI_API_KEY:${GROK_API_KEY:}}
   cloudinary:
     enabled: ${APP_CLOUDINARY_ENABLED:false}
     cloud-name: ${APP_CLOUDINARY_CLOUD_NAME:}

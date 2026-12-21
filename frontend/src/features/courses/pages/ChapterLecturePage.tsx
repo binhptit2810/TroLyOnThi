@@ -584,6 +584,11 @@ export function ChapterLecturePage() {
             </span>
           )}
 
+          {lecture?.hasLecture && !isDirty && !busy && (
+            <Link className="btn btn-ai btn-sm" to={`/create-quiz?courseId=${courseId}&chapterId=${chapterId}`}>
+              Tạo đề AI
+            </Link>
+          )}
           <button
             type="button"
             className="btn btn-primary"

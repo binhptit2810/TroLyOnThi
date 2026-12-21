@@ -1083,6 +1083,76 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.charCount").value(lectureV1.length()))
                 .andExpect(jsonPath("$.lectureUpdatedAt").isNotEmpty());
 
+        String quizzes = "/api/v1/quizzes";
+        String sourceUrl = quizzes + "/source?courseId=" + courseId + "&chapterId=" + chapterId;
+        mockMvc.perform(get(sourceUrl).session(otherSession)).andExpect(status().isForbidden());
+        mockMvc.perform(get(sourceUrl).session(ownerSession)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.text").value(lectureV1.replace("\n", " ")));
+        mockMvc.perform(post(quizzes + "/generate").session(otherSession).cookie(otherCsrf.cookie())
+                        .header("X-XSRF-TOKEN", otherCsrf.token()).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("chapterId", chapterId, "courseId", courseId,
+                                "source", "Nội dung bài học", "model", "gemini-3.1-flash-lite", "count", 5))))
+                .andExpect(status().isForbidden());
+        var question = Map.of("prompt", "Chuẩn nào yêu cầu giá trị nguyên tố?", "options", List.of("1NF","2NF","3NF","4NF"),
+                "correctIndex", 0, "explanation", "Theo định nghĩa chuẩn 1NF.", "quote", lectureV1.split("\n")[0]);
+        String payload = objectMapper.writeValueAsString(Map.of("title", "Đề ôn", "chapterId", chapterId,
+                "courseId", courseId, "draft", Map.of("questions", List.of(question))));
+        mockMvc.perform(post(quizzes).session(ownerSession).cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()).contentType(MediaType.APPLICATION_JSON)
+                        .content(payload.replace("Chuẩn 1NF:", "Nội dung sai:")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_QUOTE"));
+        var savedQuiz = mockMvc.perform(post(quizzes).session(ownerSession).cookie(ownerCsrf.cookie())
+                        .header("X-XSRF-TOKEN", ownerCsrf.token()).contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isCreated()).andReturn();
+        String detailUrl = quizzes + "/" + objectMapper.readTree(savedQuiz.getResponse().getContentAsString()).get("id");
+        mockMvc.perform(get(quizzes).session(ownerSession)).andExpect(jsonPath("$[0].count").value(1));
+        mockMvc.perform(get(detailUrl).session(ownerSession)).andExpect(jsonPath("$.questions[0].options[0]").value("1NF"));
+        mockMvc.perform(get(detailUrl).session(otherSession)).andExpect(status().isNotFound());
+        mockMvc.perform(get(quizzes).session(otherSession)).andExpect(jsonPath("$.length()").value(0));
+
+        String historyUrl = quizzes + "/attempts";
+        var practice = mockMvc.perform(get(detailUrl + "/practice").session(ownerSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions[0].options.length()").value(4))
+                .andExpect(jsonPath("$.questions[0].correctIndex").doesNotExist())
+                .andExpect(jsonPath("$.questions[0].explanation").doesNotExist())
+                .andExpect(jsonPath("$.questions[0].quote").doesNotExist()).andReturn();
+        mockMvc.perform(get(detailUrl + "/practice").session(otherSession)).andExpect(status().isNotFound());
+        String submission = objectMapper.readTree(practice.getResponse().getContentAsString()).get("submissionId").asText();
+        for (var invalid : List.of(List.of(4), List.of(-2), List.of(1, 2))) {
+            mockMvc.perform(post(detailUrl + "/attempts").session(ownerSession).cookie(ownerCsrf.cookie())
+                            .header("X-XSRF-TOKEN", ownerCsrf.token()).contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("submissionId", submission, "answers", invalid))))
+                    .andExpect(status().isBadRequest());
+        }
+        String correctAnswer = objectMapper.writeValueAsString(Map.of("submissionId", submission, "answers", List.of(0)));
+        mockMvc.perform(post(detailUrl + "/attempts").session(otherSession).cookie(otherCsrf.cookie())
+                        .header("X-XSRF-TOKEN", otherCsrf.token()).contentType(MediaType.APPLICATION_JSON).content(correctAnswer))
+                .andExpect(status().isNotFound());
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(post(detailUrl + "/attempts").session(ownerSession).cookie(ownerCsrf.cookie())
+                            .header("X-XSRF-TOKEN", ownerCsrf.token()).contentType(MediaType.APPLICATION_JSON).content(correctAnswer))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.score").value(10.0));
+        }
+        for (int answer : List.of(2, -1)) {
+            mockMvc.perform(post(detailUrl + "/attempts").session(ownerSession).cookie(ownerCsrf.cookie())
+                            .header("X-XSRF-TOKEN", ownerCsrf.token()).contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("submissionId", java.util.UUID.randomUUID(),
+                                    "answers", List.of(answer)))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.score").value(0.0));
+        }
+        var history = mockMvc.perform(get(historyUrl).session(ownerSession))
+                .andExpect(jsonPath("$.length()").value(3)).andReturn();
+        var entries = objectMapper.readTree(history.getResponse().getContentAsString());
+        for (int i = 0; i < 3; i++) {
+            String resultUrl = historyUrl + "/" + entries.get(i).get("id");
+            mockMvc.perform(get(resultUrl).session(ownerSession))
+                    .andExpect(jsonPath("$.answers[0]").value(List.of(-1, 2, 0).get(i)))
+                    .andExpect(jsonPath("$.questions[0].correctIndex").value(0));
+            mockMvc.perform(get(resultUrl).session(otherSession)).andExpect(status().isNotFound());
+        }
+        mockMvc.perform(get(historyUrl).session(otherSession)).andExpect(jsonPath("$.length()").value(0));
+
         // 3. Reopen course detail & lecture -> persisted accurately
         mockMvc.perform(get("/api/v1/courses/{courseId}", courseId).session(ownerSession))
                 .andExpect(status().isOk())

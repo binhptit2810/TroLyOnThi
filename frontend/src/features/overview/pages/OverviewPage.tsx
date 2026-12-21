@@ -62,7 +62,7 @@ export function OverviewPage() {
           </button>
           <Link className="btn btn-secondary" to="/courses"><Plus size={18} />Môn học</Link>
           <Link className="btn btn-ai" to="/create-quiz">
-            <Sparkles size={18} /> Tạo đề bằng AI <small>Sắp ra mắt</small>
+            <Sparkles size={18} /> Tạo đề bằng AI
           </Link>
         </div>
       </div>

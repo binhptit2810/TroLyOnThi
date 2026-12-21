@@ -7,13 +7,13 @@
 ## 1. Thông tin phiên gần nhất
 
 - **Bàn giao 18/12/2026** — T09/F19 và T10/F17 đã hoàn thành code, test và Docker cục bộ. Tra commit bằng `git log -1 --grep="18/12/2026 - T09, T10"` trên `master`. Xem mục 11 để cập nhật Sheet sau lần đồng bộ của Anti ở mục 10.
-- **AI thực hiện gần nhất** — OpenAI Codex. Bổ sung hộp thoại xác nhận và lý do khóa tài khoản ngày 18/12 ở mục 12–13. Gộp phần lý do vào T10.
-- **Docker hiện tại** — Đã áp dụng V10 tại localhost:3000 và dọn môi trường thử riêng. Mốc V9 trước đó được giữ để đối chiếu. Đối chiếu ngay trước và sau migration có 7 bài thuộc 4 môn, 5 bài có nội dung và 15 ảnh. CRC tổng hợp của bài và ảnh không đổi. Mốc 21 ảnh trước đây thuộc phiên khác. Giữ `APP_CLOUDINARY_ENABLED=true`, `APP_CLOUDINARY_MIGRATE_EXISTING=false`.
+- **AI thực hiện gần nhất** — OpenAI Codex. T17/F06 và T19/F07 đã qua kiểm thử. Anti đối chiếu mục 15–16 để cập nhật Sheet.
+- **Docker hiện tại** — Đã áp dụng V12 tại localhost:3000 và dọn môi trường thử riêng. Mốc V9 trước đó được giữ để đối chiếu. Đối chiếu ngay trước và sau migration có 7 bài thuộc 4 môn, 5 bài có nội dung và 15 ảnh. CRC tổng hợp của bài và ảnh không đổi. Mốc 21 ảnh trước đây thuộc phiên khác. Giữ `APP_CLOUDINARY_ENABLED=true`, `APP_CLOUDINARY_MIGRATE_EXISTING=false`.
 - **Thiết kế đã duyệt** — Dùng bộ **Học vui V3** trên [Stitch Trợ lý ôn thi AI](https://stitch.withgoogle.com/projects/3867180787174139674) làm tham chiếu. Đã xác minh Canvas còn 23 màn hình V3 và 1 bảng Design System. Đã gỡ có thể hoàn tác 23 bản gốc và 3 phương án thử, giữ tệp nguồn trên Stitch.
 - **Git** — Đã push lên `master` ngày 17/12. [9ecb668](https://github.com/binhptit2810/TroLyOnThi/commit/9ecb668) gồm Học vui V3, tài liệu chung và T07/T08. [7199f7c](https://github.com/binhptit2810/TroLyOnThi/commit/7199f7c7cf49231d86217852d0b8c9bef584a715) gồm sửa lỗi T07/T08, Cloudinary V8 và buổi học V9. Khi tiếp nhận ngày 18/12, `master` và `origin/master` cùng ở `7199f7c`.
 - **Specification & Implementation Plan liên quan:**
   - Kiến trúc nền & hướng dẫn chạy: `README.md`, `compose.yaml`, `.env.example`
-  - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V10`
+  - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V12`
   - Backlog 25 tính năng (`F01–F25`) & 30 task (`T01–T30`): Google Sheet `1TT9LfiCjl84Y1X7ChczwClmUBtPZI0DlMf6r-pjXS_A`
   - Giao diện tham chiếu: Google Stitch project **"Trợ lý ôn thi AI"**
 
@@ -167,7 +167,7 @@
 
 ## 9. Bước tiếp theo cần thực hiện
 
-1. Anti đồng bộ T09 và T10 theo mục 11, sau đó tiếp tục T11 theo lịch tuần 3. Khi triển khai F09, kiểm tra thành viên ở Service cho mọi truy vấn bộ đề.
+1. Anti đồng bộ T09 và T10 theo mục 11, sau đó cập nhật T11–T12 theo mục 15. Khi triển khai F09, kiểm tra thành viên ở Service cho mọi truy vấn bộ đề.
 2. Nếu cần chuyển ảnh cũ đang lưu trong MySQL lên Cloudinary, đếm lại ảnh còn lưu trong MySQL, sao lưu trước và thực hiện theo `README.md` mục 3.1.
 
 ## 10. Bàn giao cập nhật Google Sheet ngày 18/12/2026
@@ -228,3 +228,42 @@ Mục 10 là lịch sử trước khi triển khai hai task này. Tìm theo mã 
 - Frontend `AdminUsersPage`, `adminApi`, types, `ConfirmDialog`, CSS. Admin nhập lý do trong hộp thoại Khóa, nhấn Mở khóa để xem lại, có thể bấm Hủy mà không thay đổi trạng thái.
 - Maven H2 đạt 20/20 gồm từ chối 501 ký tự. Typecheck và build đạt, Vite cảnh báo JS 754 kB. Chrome + Docker MySQL 8.4 riêng đạt tại 360/1366 px, thử Esc rồi nhập lại, lưu/đọc 500 ký tự có tiếng Việt và xuống dòng, phiên bị khóa nhận 403, mở khóa xóa lý do.
 - Anti cập nhật thêm ghi chú T10 và nhật ký 18/12 khi đồng bộ Sheet. Không tạo task mới.
+
+## 14. T11–T12 · 18/12/2026
+
+- T11/F04 và tiêu chí chọn nguồn F20. Đã thay ComingSoonPage tại `/create-quiz`, có lối vào từ Tổng quan, điều hướng và trang bài giảng đã lưu. Chọn một bài theo môn/buổi, xem trước phần văn bản, chọn model và 5/10 câu. Chia đoạn dài theo giới hạn nội bộ, không gửi tệp, không tự chuyển nhà cung cấp.
+- T12/F05. Duyệt, sửa câu, 4 phương án, đáp án, giải thích, xem trích dẫn, bỏ từng câu, lưu và xem lại đề cá nhân. Có hộp thoại khi rời bản nháp. Đề đã lưu giữ nội dung và trích dẫn khi xóa bài gốc. F09 vẫn chờ. Xem F06 ở mục 16.
+- Backend `quizzes/`, `QuizGenerationException`, `GlobalExceptionHandler`, `SecurityConfig` (STUDENT), Flyway V11 `personal_quizzes` và `quiz_questions`. Kiểm tra chủ bài trước khi gửi, chủ sở hữu bộ đề khi đọc, kiểm tra nguồn khi tạo và lưu. Dùng Java HttpClient và Jackson, không thêm dependency. Frontend `features/quizzes/`, tái sử dụng LectureExitDialog và ConfirmDialog. Xem README mục 3.2 để bật Gemini 3.1 Flash-Lite hoặc GPT-OSS 120B trên Groq. Hai biến trong .env đã để trống khi triển khai, không ghi giá trị khóa vào tài liệu.
+- Maven 21/21 gồm Java HTTP giả lập cho hai model, 5/10 câu, JSON sai, 429, trích dẫn và cách ly dữ liệu. TypeScript và build đạt, Vite cảnh báo JS 765 kB. Chrome ở 360/1366 px trên Docker riêng với MySQL 8.4 và Spring thật, mô phỏng danh sách model và phản hồi tạo câu. Đạt luồng chưa cấu hình, chọn từ bài, lỗi 429 rồi thử lại, chỉnh sửa, đổi đáp án, bỏ câu, lưu và mở lại với 5/10 câu.
+- Trạng thái trước khi có khóa, đã kiểm chứng tiếp ở mục 15. R01 kiểm tra cấu trúc và đoạn nguồn, vẫn cần duyệt kiến thức. R04 có giới hạn, timeout và thử lại thủ công. Xem kết quả thử thật ở mục 15. Chưa commit/push phần AI.
+
+## 15. T11 · Tách Groq và Grok của xAI
+
+- Thêm Grok 4.7 qua Responses API, JSON Schema và store=false. Không tự chọn Grok tính phí. Cấu hình riêng trong Compose và README mục 3.2. Kiểm tra sai loại khóa, phản hồi lỗi và 402 bằng mô phỏng. Không ghi giá trị khóa.
+- Hai khóa đã lưu là Gemini và Groq. Grok 4.7 của xAI dùng biến riêng, chưa có khóa và chỉ kiểm thử mô phỏng. Java HTTP, Maven 21/21, TS và Vite đạt, JS 765 kB. Không thay đổi DB so với V11.
+- Chrome + Spring + MySQL RAM riêng, dùng bài mẫu tự soạn về CSDL. Gemini 3.1 Flash-Lite 3,46 giây và GPT-OSS 120B trên Groq 2,43 giây, mỗi model một lượt 5 câu, cả hai đã qua kiểm tra và lưu thành công. Thời gian chỉ phản ánh lần thử này. Luồng 10 câu đã kiểm thử với phản hồi mô phỏng.
+- Anti ghi nhật ký 18/12 và đối chiếu T11/F04, T12/F05, F20 theo mục 14–15. Tạo đề thật và duyệt/lưu cá nhân đã chạy. T13/F09 chưa triển khai. Chưa đồng bộ Sheet hoặc commit/push phần AI.
+
+## 16. T17/F06 và T19/F07 · Luyện lại đề đã lưu
+
+- Flyway V12 thêm quiz_attempts và quiz_attempt_answers, không sửa dữ liệu bộ đề cũ. Backend quizzes/Attempt*, QuizAttempt và QuizRepository, mở rộng TroLyOnThiIntegrationTests. Chấm điểm trên máy chủ theo thang 10, bỏ trống 0 điểm, giới hạn chủ sở hữu và chống nộp trùng theo submissionId. Kết quả tham chiếu câu hỏi đã lưu, hiện không có sửa đề sau khi lưu.
+- Frontend features/quizzes, CohortBankPage, StudentLayout, App, ConfirmDialog và CSS. /question-bank mở đề cá nhân, kho lớp vẫn có tab riêng. Làm bài từ Kho đề hoặc Tạo đề, kết quả và lịch sử /history cho phép làm lại với đáp án trống. Không gọi AI. Chưa lưu nháp lượt đang làm, có cảnh báo rời trang.
+- Maven H2 21/21 gồm ẩn đáp án, cách ly tài khoản, bỏ trống, lựa chọn sai định dạng, nộp trùng. TypeScript và Vite đạt, cảnh báo JS 775 kB. Chrome với Spring và MySQL 8.4 riêng, kiểm tra 360/1366 px, 5 câu, lượt 1 đạt 2/10, lượt 2 đạt 10/10. Mở lại đúng kết quả lượt 1, bắt đầu từ kho đề không còn lựa chọn cũ.
+- Anti ghi nhật ký 18/12, đối chiếu hoàn thành T17/F06 và T19/F07 cho đề cá nhân. Không đánh dấu T18/F23 thi thử bấm giờ, F09 kho lớp hoặc F08 sổ câu sai. Chưa cập nhật Sheet hay commit/push.
+
+## 17. Dữ liệu mẫu để thử AI · 18/12/2026
+
+- Theo yêu cầu, chỉ thêm dữ liệu vào một tài khoản sinh viên trong MySQL Docker cục bộ. Sáu môn có hậu tố “· Mẫu AI”, mỗi môn 2 buổi × 2 bài. Không sửa bản ghi cũ, không thêm tài khoản, không gọi AI.
+- Đã đọc lại sau COMMIT, xác nhận 6 môn, 12 buổi, 24 bài có văn bản và thời điểm lưu. Đây là dữ liệu người dùng muốn giữ để thử, không phải migration hay dữ liệu cho VPS. Không tính thêm task.
+
+## 18. UI/UX · 21/12/2026
+
+- Codex · Chỉ frontend và bàn giao, chưa commit. Giữ Soft Neo-Brutalism, logo, mascot và API. Thay đổi AI/thi thử đang có trong working tree thuộc checkpoint trước.
+- AppSidebar dùng chung hai vai trò, lưu localStorage theo ID, menu dialog ≤1040px. TooltipLayer, focus, thông báo lỗi 3 giây kèm lỗi nội tuyến (trong dialog chỉ hiện nội tuyến), skeleton và chuyển động có reduced motion. Môn học ≤820px chọn môn riêng, tìm không dấu, accordion, đọc ước tính 900 ký tự/phút. Chưa có API hoàn thành bài để tính % tiến độ.
+- Chrome trên Docker cô lập dùng nội dung 6 môn Mẫu AI. Kiểm tra 13 trang × 8 chiều rộng 375–1920 px, không thấy tràn ngang trang. Banner tại 1366×700 từ 178 xuống 154 px, bài đầu trên 375 px từ y=691 lên 464. Kiểm tra màu chữ trên nền tính được, sửa liên kết KPI admin. Chưa kiểm toán WCAG đầy đủ hay thử thiết bị thật.
+- Đã thử tạo và đổi tên môn, tạo buổi và bài, mở bài, hủy và xác nhận xóa ba cấp, lọc, tooltip, sidebar sau tải lại, Space/Enter/Esc, chặn đăng xuất khi chưa lưu, toast. Đã dọn Docker thử. Frontend localhost:3000 HTTP 200 đúng bundle mới, backend/MySQL healthy.
+- Typecheck, build Vite, Maven 21/21, git diff --check đạt. Không có script lint/test frontend. Vite cảnh báo JS 781 kB, cân nhắc tách theo route sau khi thống nhất. Chưa kiểm tra mọi luồng AI, OAuth, thi và nộp bài trên trình duyệt.
+
+## 19. Checkpoint Git · 21/12/2026
+
+- Khôi phục cấu hình Docker mặc định theo yêu cầu. Bản bàn giao gồm tạo đề AI, luyện lại đề, lịch sử và cập nhật UI/UX ở các mục trên. Backend 21/21, frontend typecheck và build đạt, API health qua localhost:3000 trả 200. Tra commit bằng `git log -1 --grep="21/12/2026 - T11"`.

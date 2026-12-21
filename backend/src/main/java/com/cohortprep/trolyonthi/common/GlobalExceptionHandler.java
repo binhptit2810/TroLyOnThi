@@ -81,6 +81,12 @@ public class GlobalExceptionHandler {
         ));
     }
 
+    @ExceptionHandler(QuizGenerationException.class)
+    public ResponseEntity<ApiErrorResponse> handleQuizGeneration(QuizGenerationException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(ApiErrorResponse.of(
+                502, "QUIZ_GENERATION_FAILED", ex.getMessage(), request.getRequestURI()));
+    }
+
     @ExceptionHandler(TooManyRequestsException.class)
     public ResponseEntity<ApiErrorResponse> handleTooManyRequests(
             TooManyRequestsException ex,

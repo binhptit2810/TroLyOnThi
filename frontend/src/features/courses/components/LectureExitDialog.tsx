@@ -1,14 +1,16 @@
+import { dismissDialog } from '../../../shared/components/dismissDialog';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useBeforeUnload, useBlocker, useOutletContext } from 'react-router-dom';
 
 interface Props {
+  title?: string;
   dirty: boolean;
   canSave: boolean;
   saving: boolean;
   onSave: () => Promise<boolean>;
 }
 
-export function LectureExitDialog({ dirty, canSave, saving, onSave }: Props) {
+export function LectureExitDialog({ title, dirty, canSave, saving, onSave }: Props) {
   const { beforeLogout } = useOutletContext<{
     beforeLogout: RefObject<((proceed: () => void) => void) | null>;
   }>();
@@ -53,17 +55,19 @@ export function LectureExitDialog({ dirty, canSave, saving, onSave }: Props) {
     else cancel();
   }
 
+  const dismiss = () => dismissDialog(dialog.current, cancel);
+
   return (
     <dialog ref={dialog} className="lecture-exit" aria-labelledby="exit-title"
-      onCancel={event => { event.preventDefault(); if (!saving) cancel(); }}>
+      onCancel={event => { event.preventDefault(); if (!saving) dismiss(); }}>
       <div className="modal-card">
-        <h2 id="exit-title" className="modal-title">Bạn muốn lưu bài giảng trước khi rời trang?</h2>
+        <h2 id="exit-title" className="modal-title">{title ?? 'Bạn muốn lưu bài giảng trước khi rời trang?'}</h2>
         <p>Nếu rời trang mà không lưu, bạn sẽ mất các thay đổi vừa thực hiện.</p>
         {!canSave && !saving && <p>Hãy quay lại kiểm tra nội dung hoặc chờ xử lý xong để lưu.</p>}
         <button className="btn btn-primary" disabled={!canSave} onClick={saveAndLeave}>
           {saving ? 'Đang lưu…' : 'Lưu và rời trang'}
         </button>
-        <button className="btn btn-secondary" disabled={saving} onClick={cancel}>Tiếp tục chỉnh sửa</button>
+        <button className="btn btn-secondary" disabled={saving} onClick={dismiss}>Tiếp tục chỉnh sửa</button>
         <button className="btn btn-danger-outline" disabled={saving} onClick={leave}>Rời trang không lưu</button>
       </div>
     </dialog>
