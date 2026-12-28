@@ -267,3 +267,10 @@ Mục 10 là lịch sử trước khi triển khai hai task này. Tìm theo mã 
 ## 19. Checkpoint Git · 21/12/2026
 
 - Khôi phục cấu hình Docker mặc định theo yêu cầu. Bản bàn giao gồm tạo đề AI, luyện lại đề, lịch sử và cập nhật UI/UX ở các mục trên. Backend 21/21, frontend typecheck và build đạt, API health qua localhost:3000 trả 200. Tra commit bằng `git log -1 --grep="21/12/2026 - T11"`.
+
+## 20. 28/12/2026 · T11/F04
+
+- Sheet còn ghi chưa bắt đầu. Chức năng đã có từ f89ede0. Bổ sung kiểm tra JSON trùng khóa, trường ngoài schema, số câu và kiểu đáp án ngay tại QuizAiClient. Không đổi API hay DB.
+- QuizPage chặn gửi lại văn bản cũ khi SOURCE_CHANGED, cho tải lại và xem trước, giữ mô hình còn khả dụng và số câu. Lỗi tạm thời vẫn thử lại thủ công.
+- Maven H2 21/21, typecheck và build đạt. Chrome kiểm thử bản build với API mô phỏng cho cả 5 và 10 câu qua lỗi nguồn cũ → tải lại → 429 → thử lại → duyệt. Chưa gọi AI thật trong đợt này. Vite cảnh báo JS 782 kB. Anti đối chiếu T11, không tính lại phần đã triển khai. Chưa chỉnh Sheet, chưa commit.
+- Docker đã dựng lại backend và frontend. Backend, MySQL healthy, /api/v1/health qua localhost:3000 trả 200.

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.cohortprep.trolyonthi.common.QuizGenerationException;
 import com.cohortprep.trolyonthi.common.TooManyRequestsException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import jakarta.validation.Validation;
@@ -12,6 +13,8 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
@@ -19,8 +22,9 @@ class QuizAiClientTest {
     @Test
     void allProvidersUseSchemaAndRejectMalformedResponses() throws Exception {
         var http = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        var mapper = new ObjectMapper();
+        var mapper = new ObjectMapper().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
         var code = new AtomicInteger(200);
+        var change = new AtomicReference<UnaryOperator<String>>(UnaryOperator.identity());
         String source = "Đây là một đoạn trích dẫn trong bài học.";
         http.createContext("/", exchange -> {
             var body = mapper.readTree(exchange.getRequestBody());
@@ -38,12 +42,12 @@ class QuizAiClientTest {
                     && body.get("model").asText().equals(path.equals("/google") ? "gemini-3.1-flash-lite" : "openai/gpt-oss-120b");
             var questions = IntStream.range(0, count).mapToObj(i -> new QuizDto.Question(
                     "Câu " + i, List.of("Một", "Hai", "Ba", "Bốn"), 1, "Giải thích", source)).toList();
-            String content = code.get() == 201 ? "{}" : mapper.writeValueAsString(new QuizDto.Draft(questions));
+            String content = change.get().apply(mapper.writeValueAsString(new QuizDto.Draft(questions)));
             byte[] response = mapper.writeValueAsBytes(xai
                     ? Map.of("status", "completed", "output", List.of(Map.of("type", "reasoning"),
                             Map.of("type", "message", "content", List.of(Map.of("type", "output_text", "text", content)))))
                     : Map.of("choices", List.of(Map.of("message", Map.of("content", content)))));
-            exchange.sendResponseHeaders(!valid ? 400 : code.get() == 201 ? 200 : code.get(), response.length);
+            exchange.sendResponseHeaders(valid ? code.get() : 400, response.length);
             exchange.getResponseBody().write(response);
             exchange.close();
         });
@@ -62,13 +66,30 @@ class QuizAiClientTest {
                 assertThat(draft.questions()).hasSize(data.count());
                 QuizService.validate(draft, source);
             }
-            code.set(201);
-            assertThatThrownBy(() -> client.generate(google)).isInstanceOf(QuizGenerationException.class);
-            assertThatThrownBy(() -> client.generate(grok)).isInstanceOf(QuizGenerationException.class);
+            for (var corrupt : List.<UnaryOperator<String>>of(
+                    json -> "{}",
+                    json -> json + "{}",
+                    json -> json.replace("\"questions\":", "\"extra\":1,\"questions\":"),
+                    json -> json.replace("\"correctIndex\":1", "\"correctIndex\":2,\"correctIndex\":1"),
+                    json -> json.replace("\"correctIndex\":1", "\"correctIndex\":4"),
+                    json -> json.replace("\"correctIndex\":1", "\"correctIndex\":\"1\""),
+                    json -> json.replace("\"correctIndex\":1", "\"answer\":1,\"correctIndex\":1"),
+                    json -> json.replace(",\"Bốn\"", ""),
+                    json -> json.replace("Giải thích", ""),
+                    json -> json.replace(source, ""))) {
+                change.set(corrupt);
+                assertThatThrownBy(() -> client.generate(google)).isInstanceOf(QuizGenerationException.class);
+                assertThatThrownBy(() -> client.generate(grok)).isInstanceOf(QuizGenerationException.class);
+            }
+            change.set(UnaryOperator.identity());
+            var tenRequested = new QuizDto.Generate(1L, 1L, google.model(), 10, source);
+            assertThatThrownBy(() -> client.generate(tenRequested)).isInstanceOf(QuizGenerationException.class);
             code.set(402);
             assertThatThrownBy(() -> client.generate(grok)).hasMessageContaining("số dư");
             code.set(429);
             assertThatThrownBy(() -> client.generate(groq)).isInstanceOf(TooManyRequestsException.class);
+            code.set(200);
+            assertThat(client.generate(groq).questions()).hasSize(10);
         } finally {
             http.stop(0);
         }

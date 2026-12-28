@@ -56,6 +56,7 @@ export function QuizPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [sourceError, setSourceError] = useState('');
   const [retry, setRetry] = useState(0);
   const [failed, setFailed] = useState(false);
 
@@ -64,6 +65,7 @@ export function QuizPage() {
   const chunks = useMemo(() => parts(text, model?.maxChars ?? 24000), [text, model]);
   const source = chunks[part] ?? '';
   const reviewing = questions.length > 0;
+  const visibleError = error || (!reviewing && sourceError);
   const editing = reviewing && !opened;
 
   useEffect(() => {
@@ -76,7 +78,8 @@ export function QuizPage() {
         const [options, subjects, library] = await Promise.all([listModels(signal), listCourses(signal), listQuizzes(signal)]);
         if (signal.aborted) return;
         setModels(options);
-        setModelId(options.find(m => m.available && !m.id.startsWith('grok-'))?.id ?? '');
+        setModelId(previous => options.some(m => m.available && m.id === previous)
+          ? previous : options.find(m => m.available && !m.id.startsWith('grok-'))?.id ?? '');
         setCourses(subjects);
         setSaved(library);
         setCourseId(prev => subjects.find(item => item.id === prev)?.id ?? subjects[0]?.id ?? 0);
@@ -105,12 +108,13 @@ export function QuizPage() {
 
   useEffect(() => {
     setText('');
+    setSourceError('');
     setPart(0);
     if (!chapter || loading) return;
     const controller = new AbortController();
     getSource({ courseId, chapterId }, controller.signal).then(data => {
       if (!controller.signal.aborted) setText(data.text || ' ');
-    }).catch(err => { if (!controller.signal.aborted) setError(message(err)); });
+    }).catch(err => { if (!controller.signal.aborted) setSourceError(message(err)); });
     return () => controller.abort();
   }, [chapter, chapterId, courseId, loading]);
 
@@ -125,8 +129,15 @@ export function QuizPage() {
       setIndex(0);
       setFailed(false);
     } catch (err) {
-      setError(message(err));
-      setFailed(true);
+      // Reload changed material for review before sending another AI request.
+      const stale = err instanceof ApiError && err.code === 'SOURCE_CHANGED';
+      if (stale) {
+        setText('');
+        setSourceError(message(err));
+      } else {
+        setError(message(err));
+      }
+      setFailed(!stale);
     } finally { setBusy(false); }
   }
 
@@ -188,8 +199,8 @@ export function QuizPage() {
         {reviewing && <button className="btn btn-secondary" disabled={busy}
           onClick={() => editing ? setConfirm('discard') : reset()}>{editing ? 'Bỏ bản nháp' : 'Về danh sách'}</button>}
       </header>
-      {error && <ErrorAlert message={error} action={!reviewing && !failed
-        ? <button className="btn btn-secondary btn-sm" onClick={() => setRetry(retry + 1)}>Tải lại</button> : undefined} />}
+      {visibleError && <ErrorAlert message={visibleError} action={!reviewing && !failed
+        ? <button className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setRetry(retry + 1)}>Tải lại</button> : undefined} />}
       {!reviewing ? (
         <div className="quiz-grid">
           <section className="card quiz-panel">
@@ -215,14 +226,15 @@ export function QuizPage() {
                 {detail && !chapter && <Link to={'/courses/' + courseId}>Bổ sung nội dung bài giảng</Link>}
                 <label className="form-field"><span className="form-label">Mô hình AI</span>
                   <select className="form-input" value={modelId} onChange={e => {
-                    setPart(0); setModelId(e.target.value); setError(''); setFailed(false);
+                    setPart(0); setModelId(e.target.value);
+                    if (failed) { setError(''); setFailed(false); }
                   }}>
                     {!model && <option value="">{models.some(m => m.available) ? 'Chọn mô hình AI' : 'Chưa kết nối AI'}</option>}
                     {models.map(m => <option disabled={!m.available} key={m.id} value={m.id}>{m.label}{!m.available && ' · Chưa bật'}</option>)}
                   </select>
                 </label>
                 {!models.some(m => m.available) && <p className="quiz-notice">Quản trị viên cần kết nối Gemini, Groq hoặc Grok trước khi tạo đề. Bạn vẫn có thể mở đề đã lưu.</p>}
-                {chapter && !text && !error && <span>Đang tải văn bản…</span>}
+                {chapter && !text && !visibleError && <span>Đang tải văn bản…</span>}
                 {chapter && text && !source && <p>Hãy thêm văn bản vào bài. AI chưa đọc nội dung trong ảnh.</p>}
                 {chunks.length > 1 && <label className="form-field"><span className="form-label">Phần bài giảng dùng tạo đề</span>
                   <select className="form-input" value={part} onChange={e => setPart(+e.target.value)}>

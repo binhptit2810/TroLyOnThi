@@ -148,16 +148,23 @@ class QuizAiClient {
             var root = mapper.readTree(response.body());
             if (root == null) throw invalid();
             String content = xai ? grokText(root) : root.at("/choices/0/message/content").asText("");
-            var payload = mapper.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(content);
-            if (payload == null || !payload.path("questions").isArray()) throw invalid();
+            var payload = mapper.reader()
+                    .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                    .readTree(content);
+            if (payload == null || !payload.path("questions").isArray()
+                    || payload.path("questions").size() != input.count()) throw invalid();
             for (var item : payload.path("questions")) {
-                if (!item.path("correctIndex").isIntegralNumber() || !item.path("prompt").isTextual()
+                if (!item.path("correctIndex").isIntegralNumber() || !item.path("correctIndex").canConvertToInt()
+                        || !item.path("prompt").isTextual()
                         || !item.path("explanation").isTextual() || !item.path("quote").isTextual()
                         || !item.path("options").isArray()) throw invalid();
                 for (var option : item.path("options")) if (!option.isTextual()) throw invalid();
             }
-            var draft = mapper.treeToValue(payload, QuizDto.Draft.class);
-            if (!validator.validate(draft).isEmpty() || draft.questions().size() != input.count()) throw invalid();
+            // Spring normally ignores unknown properties. Enforce the AI schema locally.
+            QuizDto.Draft draft = mapper.readerFor(QuizDto.Draft.class)
+                    .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(payload);
+            if (!validator.validate(draft).isEmpty()) throw invalid();
             return draft;
         } catch (IOException ex) {
             throw invalid();
