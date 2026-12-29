@@ -274,3 +274,12 @@ Mục 10 là lịch sử trước khi triển khai hai task này. Tìm theo mã 
 - QuizPage chặn gửi lại văn bản cũ khi SOURCE_CHANGED, cho tải lại và xem trước, giữ mô hình còn khả dụng và số câu. Lỗi tạm thời vẫn thử lại thủ công.
 - Maven H2 21/21, typecheck và build đạt. Chrome kiểm thử bản build với API mô phỏng cho cả 5 và 10 câu qua lỗi nguồn cũ → tải lại → 429 → thử lại → duyệt. Chưa gọi AI thật trong đợt này. Vite cảnh báo JS 782 kB. Anti đối chiếu T11, không tính lại phần đã triển khai. Chưa chỉnh Sheet, chưa commit.
 - Docker đã dựng lại backend và frontend. Backend, MySQL healthy, /api/v1/health qua localhost:3000 trả 200.
+
+## 21. Môn học · 28/12/2026
+
+- T11 đã commit cục bộ 222867e, chưa push. Phần giao diện sau commit gồm CoursesPage.tsx, StudentLayout.tsx và global.css. Giữ nguyên dữ liệu, route và API. Tách nhãn Mẫu AI khi hiển thị, giới hạn 2 dòng, thẻ trung tính, mũi tên có nhãn, nút Sắp ra mắt disabled. Dưới 1024px dùng bộ chọn môn có sẵn.
+- Chrome với 6 môn mẫu từ MySQL, mô phỏng phiên và phản hồi đọc dữ liệu. 1440/1024/900/375px không tràn ngang. 375px nút sửa/xóa 44px, chữ phụ 14px. Đã kiểm tra hover, thu gọn buổi và mở/hủy hộp thoại. Typecheck và Vite đạt, cảnh báo chunk 782 kB. Docker frontend đã cập nhật. Chưa commit phần giao diện này.
+
+## 22. Bàn giao Git · 29/12/2026
+
+- Bản bàn giao trên master gồm T11/F04 (`222867e`) và giao diện Môn học (tra bằng `git log -1 --grep="29/12/2026 - T07"`). Đã chạy lại typecheck và build frontend thành công. Vite vẫn cảnh báo gói JS 782 kB.

@@ -15,6 +15,18 @@ const fold = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M
 const number = (value: number) => String(value).padStart(2, '0');
 const editLabels = { course: 'môn học', session: 'buổi học', lesson: 'bài học' };
 
+// Only split the display label. Search, links and dialogs use the original name.
+const sampleSuffix = ' · Mẫu AI';
+function CourseName({ name }: { name: string }) {
+  return <strong className="course-name" title={name}>
+    {name.endsWith(sampleSuffix) ? name.slice(0, -sampleSuffix.length) : name}
+  </strong>;
+}
+
+function SampleLabel({ name }: { name: string }) {
+  return name.endsWith(sampleSuffix) ? <em className="sample-label">Mẫu AI</em> : null;
+}
+
 function Tools({ item, open }: { item: Omit<Target, 'action'>; open: (target: Target) => void }) {
   const label = editLabels[item.kind] + ' ' + item.name;
   return (
@@ -215,7 +227,10 @@ export function CoursesPage() {
               {filtered.map(item => (
                 <Link key={item.id} onClick={() => { if (picking) closePicker(); }} to={'/courses/' + item.id} aria-current={item.id === id ? 'page' : undefined}>
                   <i>{item.id === id ? <Check size={20} /> : <BookOpen size={20} />}</i>
-                  <span>{item.name}<small>{item.sessionCount} buổi · {item.chapterCount} bài học</small></span>
+                  <span>
+                    <CourseName name={item.name} />
+                    <small>{item.sessionCount} buổi · {item.chapterCount} bài học <SampleLabel name={item.name} /></small>
+                  </span>
                 </Link>
               ))}
               {!filtered.length && <p>Không có môn phù hợp.</p>}
@@ -226,8 +241,8 @@ export function CoursesPage() {
               <>
                 <header key={course.id} className="library-cover">
                   <div>
-                    <div className="library-kicker"><Layers size={16} /> {course.sessions.length} buổi học <span>·</span> {course.chapters.length} bài học</div>
-                    <h2>{course.name}</h2>
+                    <div className="library-kicker"><Layers size={16} /> {course.sessions.length} buổi học <span>·</span> {course.chapters.length} bài học <SampleLabel name={course.name} /></div>
+                    <h2><CourseName name={course.name} /></h2>
                     <div className="library-row">
                       <button className="btn btn-primary" onClick={newSession}><Plus size={17} /> Thêm buổi học</button>
                       <Tools open={setTarget} item={{ kind: 'course', id: course.id, name: course.name,
@@ -274,7 +289,7 @@ export function CoursesPage() {
                         <div className="library-list">
                           {visible.map(lesson => (
                             <div key={lesson.id} className="library-lesson">
-                              <Link data-tip="Mở bài học" to={`/courses/${course.id}/chapters/${lesson.id}/lecture`}>
+                              <Link title="Mở bài học" to={`/courses/${course.id}/chapters/${lesson.id}/lecture`}>
                                 <i>{lesson.hasLecture ? <FileText size={18} /> : <FilePenLine size={18} />}</i>
                                 <span>{lesson.name}
                                   <small>{lesson.hasLecture
@@ -283,7 +298,9 @@ export function CoursesPage() {
                                       : 'Đã có hình ảnh'
                                     : 'Chưa soạn bài'}</small>
                                 </span>
-                                <ArrowUpRight size={16} />
+                                <ArrowUpRight role="img" aria-label="Mở bài học" size={20}>
+                                  <title>Mở bài học</title>
+                                </ArrowUpRight>
                               </Link>
                               <Tools open={setTarget} item={{ kind: 'lesson', id: lesson.id, sessionId: group.id,
                                 name: lesson.name, warning: 'Nội dung và ảnh của bài cũng sẽ bị xóa.' }} />

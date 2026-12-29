@@ -87,10 +87,13 @@ export function StudentLayout() {
           )) : <Link to="/study-together#tham-gia">Tham gia lớp bằng mã mời</Link>}
         </section>
 
-        <NavLink className="rail-note" to="/mock-exam" data-rail-tip="Thi thử bấm giờ" aria-label="Thi thử bấm giờ"><Timer size={20} />
-          <strong>Thi thử bấm giờ</strong>
-          <span>Sắp ra mắt</span>
-        </NavLink>
+        <div className="rail-note">
+          <NavLink to="/mock-exam" data-rail-tip="Thi thử bấm giờ" aria-label="Thi thử bấm giờ">
+            <Timer size={20} />
+            <strong>Thi thử bấm giờ</strong>
+          </NavLink>
+          <button type="button" disabled>Sắp ra mắt</button>
+        </div>
       </AppSidebar>
 
       <main id="main-content" tabIndex={-1} className="main-container">
