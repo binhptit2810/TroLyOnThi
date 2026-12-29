@@ -283,3 +283,19 @@ Mục 10 là lịch sử trước khi triển khai hai task này. Tìm theo mã 
 ## 22. Bàn giao Git · 29/12/2026
 
 - Bản bàn giao trên master gồm T11/F04 (`222867e`) và giao diện Môn học (tra bằng `git log -1 --grep="29/12/2026 - T07"`). Đã chạy lại typecheck và build frontend thành công. Vite vẫn cảnh báo gói JS 782 kB.
+
+## 23. 29/12/2026 · Đối chiếu Stitch Học vui V3
+
+- Chỉnh CoursesPage.tsx và global.css theo ảnh Môn học & Bài giảng. Ưu tiên Arial trước Segoe UI trên trang môn và điều hướng sinh viên. Dùng lại book.svg ở banner vàng, giấy mint và thẻ trắng. Giữ Môn → Buổi → Bài, nhãn Mẫu AI, tìm kiếm, API và route.
+- Typecheck, build và Docker frontend đạt. Chrome dùng phiên mô phỏng và dữ liệu sáu môn mẫu, không tràn ngang ở 375/768/1024/1366/1440 px. Đã mở và hủy hộp thoại đổi tên, xóa môn. Chưa commit thay đổi này.
+
+## 24. 29/12/2026 · T12/F05
+
+- Sheet “Task theo tuần” dòng 13, “Tính năng” dòng 6. Đã nghiệm thu duyệt và lưu đề cá nhân. Anti có thể cập nhật T12/F05 và nhật ký 29/12. Không tính kho đề lớp. Chưa sửa Sheet hoặc commit.
+- QuizPage, QuestionReview và global.css bổ sung nhãn đáp án đúng, tên bài nguồn, chuyển câu trước/sau, báo rõ vị trí câu trùng, xác nhận bỏ câu và liên kết Kho đề cá nhân sau khi lưu. Giữ ít nhất một câu. Không thay API, DB hoặc logic backend. Còn thay đổi Stitch ở mục 23 trong working tree.
+- Mở rộng TroLyOnThiIntegrationTests. Maven 21/21, typecheck, build và git diff --check đạt. Vite cảnh báo JS 784 kB. Chrome 375/1440 px với Spring và MySQL 8.4 riêng, mô phỏng danh sách model và phản hồi AI. Thử trùng câu/phương án, sửa câu 2 và đáp án B, hủy rồi bỏ câu 3, lưu 4/5 câu, xem kho và mở lại sau tải trang. Đáp án, lời giải, nguồn và thứ tự đúng.
+- Đã khởi động lại Docker Desktop theo đồng ý của người dùng khi Docker treo. Đã dọn DB và mạng thử. Frontend localhost:3000 cập nhật, backend và MySQL chính healthy.
+
+## 25. Bàn giao Git · 29/12/2026
+
+- Gộp giao diện Môn học theo Stitch ở mục 23 và duyệt đề AI ở mục 24 vào cùng commit. Tra bằng `git log -1 --grep="29/12/2026 - T12 (F05)"`. Google Sheet vẫn cần đồng bộ T12/F05.

@@ -4,17 +4,19 @@ import type { Question } from './quizApi';
 interface Props {
   question: Question;
   number: number;
+  sourceName?: string;
   selected?: number;
   onEdit?: (question: Question) => void;
   onRemove?: () => void;
 }
 
-export function QuestionReview({ question, number, selected, onEdit, onRemove }: Props) {
+export function QuestionReview({ question, number, sourceName, selected, onEdit, onRemove }: Props) {
   const q = question;
   return (
     <article className="card quiz-panel quiz-question">
       <div className="quiz-row">
         <span className="pill pill-blue">Câu {number}</span>
+        <span className="pill pill-success" aria-live="polite">Đáp án đúng · {'ABCD'[q.correctIndex]}</span>
         {selected !== undefined && (
           <span className={'pill ' + (selected < 0 ? 'pill-neutral' : selected === q.correctIndex ? 'pill-success' : 'pill-danger')}>
             {selected < 0 ? 'Bỏ trống' : selected === q.correctIndex ? 'Trả lời đúng' : 'Trả lời sai'}
@@ -51,7 +53,7 @@ export function QuestionReview({ question, number, selected, onEdit, onRemove }:
             onChange={e => onEdit({ ...q, explanation: e.target.value })} />
         </label>
       ) : <p><strong>Lời giải · </strong>{q.explanation}</p>}
-      <blockquote><strong>Trích từ bài giảng</strong><br />“{q.quote}”</blockquote>
+      <blockquote><strong>Trích từ bài giảng{sourceName && ' · ' + sourceName}</strong><br />“{q.quote}”</blockquote>
     </article>
   );
 }

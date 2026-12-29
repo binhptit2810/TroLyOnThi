@@ -1,5 +1,5 @@
 import { PlayLink } from './QuizLibrary';
-import { BookOpen, Save, Sparkles } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Save, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../shared/api/httpClient';
@@ -13,6 +13,29 @@ import type { CourseDetail, CourseSummary } from '../courses/types';
 import { generate, getQuiz, getSource, listModels, listQuizzes, saveQuiz } from './quizApi';
 import type { Model, Question, QuizSummary } from './quizApi';
 import { QuestionReview } from './QuestionReview';
+
+// Match QuizService.validate without modifying the text the student entered.
+const comparisonKey = (text: string) => text.trim().replace(/\s+/gu, ' ').toLowerCase();
+
+function reviewProblem(questions: Question[]) {
+  const prompts = new Map<string, number>();
+  for (const [index, question] of questions.entries()) {
+    const prompt = comparisonKey(question.prompt);
+    const options = question.options.map(comparisonKey);
+    const label = 'Câu ' + (index + 1);
+    if (!prompt || !question.explanation.trim() || options.includes('')) {
+      return { index, message: label + ' cần đủ nội dung, bốn phương án và lời giải.' };
+    }
+    if (new Set(options).size !== 4) {
+      return { index, message: label + ' có phương án trùng nhau. Hãy sửa trước khi lưu.' };
+    }
+    const previous = prompts.get(prompt);
+    if (previous !== undefined) {
+      return { index, message: label + ' trùng với câu ' + (previous + 1) + '. Hãy sửa hoặc bỏ một câu.' };
+    }
+    prompts.set(prompt, index);
+  }
+}
 
 function parts(text: string, limit: number) {
   const result: string[] = [];
@@ -144,11 +167,10 @@ export function QuizPage() {
   async function save() {
     if (busy) return false;
     if (!title.trim()) { setError('Hãy đặt tên bộ đề.'); return false; }
-    const invalid = questions.findIndex(q => !q.prompt.trim() || !q.explanation.trim()
-      || q.options.some(opt => !opt.trim()) || new Set(q.options.map(opt => opt.trim().toLowerCase())).size !== 4);
-    if (invalid >= 0) {
-      setIndex(invalid);
-      setError('Kiểm tra câu ' + (invalid + 1) + '. Nhập đủ câu hỏi, 4 phương án khác nhau và lời giải.');
+    const problem = reviewProblem(questions);
+    if (problem) {
+      setIndex(problem.index);
+      setError(problem.message);
       return false;
     }
     setBusy(true);
@@ -195,7 +217,10 @@ export function QuizPage() {
             : editing ? 'Kiểm tra đáp án và đối chiếu trích dẫn trước khi lưu. AI có thể trả lời sai.'
             : 'Chọn bài giảng, tạo câu hỏi và lưu bộ đề của riêng bạn.'}</p>
         </div>
-        {opened && <PlayLink id={opened.id} />}
+        {opened && <div className="quiz-actions">
+          <Link className="btn btn-secondary btn-sm" to="/question-bank">Kho đề cá nhân</Link>
+          <PlayLink id={opened.id} />
+        </div>}
         {reviewing && <button className="btn btn-secondary" disabled={busy}
           onClick={() => editing ? setConfirm('discard') : reset()}>{editing ? 'Bỏ bản nháp' : 'Về danh sách'}</button>}
       </header>
@@ -272,29 +297,45 @@ export function QuizPage() {
         <div className="quiz-grid">
           <section className="card quiz-panel">
             {editing && <label className="form-field"><span className="form-label">Tên bộ đề</span>
-              <input className="form-input" maxLength={180} value={title} disabled={busy} onChange={e => setTitle(e.target.value)} />
+              <input className="form-input" maxLength={180} value={title} disabled={busy}
+                onChange={e => { setTitle(e.target.value); setError(''); }} />
             </label>}
             <h2>Câu hỏi · {questions.length}</h2>
             <div className="quiz-actions">{questions.map((_, i) =>
-              <button key={i} aria-pressed={i === index} className={i === index ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
+              <button key={i} aria-label={'Câu ' + (i + 1)} aria-pressed={i === index} disabled={busy}
+                className={i === index ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'}
                 onClick={() => setIndex(i)}>{i + 1}</button>)}</div>
             {editing && <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>
               <Save size={16} /> {busy ? 'Đang lưu…' : 'Lưu đề cá nhân'}
             </button>}
           </section>
           <fieldset className="quiz-fields" disabled={busy}>
-            <QuestionReview question={questions[index]} number={index + 1}
-              onEdit={editing ? q => setQuestions(prev => prev.map((item, i) => index === i ? q : item)) : undefined}
+            <QuestionReview question={questions[index]} number={index + 1} sourceName={opened?.sourceName ?? chapter?.name}
+              onEdit={editing ? q => {
+                setError('');
+                setQuestions(prev => prev.map((item, i) => index === i ? q : item));
+              } : undefined}
               onRemove={editing && questions.length > 1 ? () => setConfirm('remove') : undefined} />
+            {questions.length > 1 && <div className="quiz-row">
+              <button className="btn btn-secondary btn-sm" disabled={index === 0} onClick={() => setIndex(index - 1)}>
+                <ChevronLeft size={16} /> Câu trước
+              </button>
+              <span role="status">{index + 1} / {questions.length}</span>
+              <button className="btn btn-secondary btn-sm" disabled={index === questions.length - 1}
+                onClick={() => setIndex(index + 1)}>Câu sau <ChevronRight size={16} /></button>
+            </div>}
           </fieldset>
         </div>
       )}
       {confirm && <ConfirmDialog title={confirm === 'discard' ? 'Bỏ bản nháp?' : 'Bỏ câu ' + (index + 1) + '?'}
-        description="Thao tác này không thể hoàn tác." confirmLabel={confirm === 'discard' ? 'Bỏ bản nháp' : 'Bỏ câu'}
+        description={confirm === 'discard' ? 'Thao tác này không thể hoàn tác.'
+          : <>“{questions[index].prompt}”<br />Sau khi bỏ, bộ đề còn {questions.length - 1} câu.</>}
+        confirmLabel={confirm === 'discard' ? 'Bỏ bản nháp' : 'Bỏ câu'}
         onClose={() => setConfirm(undefined)}
         onConfirm={async () => {
           if (confirm === 'discard') reset();
           else {
+            setError('');
             setQuestions(questions.filter((_, i) => index !== i));
             setIndex(Math.min(index, questions.length - 2));
           }

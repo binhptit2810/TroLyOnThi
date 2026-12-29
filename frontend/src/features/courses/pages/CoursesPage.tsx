@@ -1,5 +1,5 @@
 import {
-  ArrowUpRight, BookOpen, Check, ChevronDown, FilePenLine, FileText, Layers, Pencil, Plus, Search, Trash2,
+  ArrowUpRight, BookOpen, ChevronDown, FilePenLine, FileText, Layers, Pencil, Plus, Search, Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -33,9 +33,13 @@ function Tools({ item, open }: { item: Omit<Target, 'action'>; open: (target: Ta
     <div className="library-tools">
       <button className="library-tool" aria-label={'Sửa ' + label}
         data-tip={item.kind === 'lesson' ? 'Đổi tên hoặc chuyển buổi' : 'Đổi tên'}
-        onClick={() => open({ ...item, action: 'edit' })}><Pencil size={16} /></button>
+        onClick={() => open({ ...item, action: 'edit' })}>
+        <Pencil size={16} />{item.kind === 'course' && 'Đổi tên môn'}
+      </button>
       <button className="library-tool danger" aria-label={'Xóa ' + label} data-tip="Xóa"
-        onClick={() => open({ ...item, action: 'delete' })}><Trash2 size={16} /></button>
+        onClick={() => open({ ...item, action: 'delete' })}>
+        <Trash2 size={16} />{item.kind === 'course' && 'Xóa môn'}
+      </button>
     </div>
   );
 }
@@ -200,10 +204,13 @@ export function CoursesPage() {
 
   return (
     <div className="library section-stack">
-      <div className="study-heading">
-        <h1 className="page-title">Môn học</h1>
+      <header className="study-heading page-header banner-book">
+        <div>
+          <h1 className="page-title">Môn học và bài giảng</h1>
+          <p className="page-subtitle">Chọn một bài học để đọc, lưu bài giảng hoặc tạo đề bằng AI.</p>
+        </div>
         <button className="btn btn-primary" onClick={newCourse}><Plus size={18} /> Thêm môn học</button>
-      </div>
+      </header>
       {listError && <ErrorAlert message={listError} action={retry} />}
       {!courses ? !listError && <LoadingState label="Đang tải môn học…" /> : courses.length === 0 ? (
         <div className="library-start">
@@ -221,12 +228,11 @@ export function CoursesPage() {
             <ChevronDown size={18} />
           </button>
           <aside className="library-index" id="course-index" ref={indexPanel}>
-            <h2>Môn của bạn <span>{courses.length}</span></h2>
+            <h2>Danh sách môn <span>{courses.length} môn</span></h2>
             <Filter label="Tìm môn học" value={subject} change={setSubject} />
             <nav aria-label="Danh sách môn học">
               {filtered.map(item => (
                 <Link key={item.id} onClick={() => { if (picking) closePicker(); }} to={'/courses/' + item.id} aria-current={item.id === id ? 'page' : undefined}>
-                  <i>{item.id === id ? <Check size={20} /> : <BookOpen size={20} />}</i>
                   <span>
                     <CourseName name={item.name} />
                     <small>{item.sessionCount} buổi · {item.chapterCount} bài học <SampleLabel name={item.name} /></small>
@@ -241,15 +247,15 @@ export function CoursesPage() {
               <>
                 <header key={course.id} className="library-cover">
                   <div>
-                    <div className="library-kicker"><Layers size={16} /> {course.sessions.length} buổi học <span>·</span> {course.chapters.length} bài học <SampleLabel name={course.name} /></div>
+                    <div className="library-kicker">Môn đang chọn <SampleLabel name={course.name} /></div>
                     <h2><CourseName name={course.name} /></h2>
-                    <div className="library-row">
-                      <button className="btn btn-primary" onClick={newSession}><Plus size={17} /> Thêm buổi học</button>
-                      <Tools open={setTarget} item={{ kind: 'course', id: course.id, name: course.name,
-                        warning: `Toàn bộ ${course.sessions.length} buổi, ${course.chapters.length} bài học và tài liệu trong môn sẽ bị xóa.` }} />
-                    </div>
+                    <small>{course.sessions.length} buổi học · {course.chapters.length} bài học</small>
                   </div>
-                  <img src="/hoc-vui/mascot.svg" alt="" />
+                  <div className="library-row">
+                    <Tools open={setTarget} item={{ kind: 'course', id: course.id, name: course.name,
+                      warning: `Toàn bộ ${course.sessions.length} buổi, ${course.chapters.length} bài học và tài liệu trong môn sẽ bị xóa.` }} />
+                    <button className="btn btn-primary" onClick={newSession}><Plus size={17} /> Thêm buổi học</button>
+                  </div>
                 </header>
                 {!course.sessions.length ? (
                   <EmptyState icon={<Layers size={25} />} title="Bắt đầu với buổi học đầu tiên"

@@ -1101,12 +1101,26 @@ class TroLyOnThiIntegrationTests {
                         .header("X-XSRF-TOKEN", ownerCsrf.token()).contentType(MediaType.APPLICATION_JSON)
                         .content(payload.replace("Chuẩn 1NF:", "Nội dung sai:")))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_QUOTE"));
+        String duplicate = objectMapper.writeValueAsString(Map.of("title", "Đề trùng", "chapterId", chapterId,
+                "courseId", courseId, "draft", Map.of("questions", List.of(question, question))));
+        for (String invalid : List.of(duplicate, payload.replace("\"2NF\"", "\" 1nf \""))) {
+            mockMvc.perform(post(quizzes).session(ownerSession).cookie(ownerCsrf.cookie())
+                            .header("X-XSRF-TOKEN", ownerCsrf.token()).contentType(MediaType.APPLICATION_JSON)
+                            .content(invalid))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("DUPLICATE_QUESTION"));
+        }
+        mockMvc.perform(get(quizzes).session(ownerSession)).andExpect(jsonPath("$.length()").value(0));
         var savedQuiz = mockMvc.perform(post(quizzes).session(ownerSession).cookie(ownerCsrf.cookie())
                         .header("X-XSRF-TOKEN", ownerCsrf.token()).contentType(MediaType.APPLICATION_JSON).content(payload))
                 .andExpect(status().isCreated()).andReturn();
         String detailUrl = quizzes + "/" + objectMapper.readTree(savedQuiz.getResponse().getContentAsString()).get("id");
         mockMvc.perform(get(quizzes).session(ownerSession)).andExpect(jsonPath("$[0].count").value(1));
-        mockMvc.perform(get(detailUrl).session(ownerSession)).andExpect(jsonPath("$.questions[0].options[0]").value("1NF"));
+        mockMvc.perform(get(detailUrl).session(ownerSession))
+                .andExpect(jsonPath("$.questions[0].prompt").value(question.get("prompt")))
+                .andExpect(jsonPath("$.questions[0].options[0]").value("1NF"))
+                .andExpect(jsonPath("$.questions[0].correctIndex").value(0))
+                .andExpect(jsonPath("$.questions[0].explanation").value(question.get("explanation")))
+                .andExpect(jsonPath("$.questions[0].quote").value(question.get("quote")));
         mockMvc.perform(get(detailUrl).session(otherSession)).andExpect(status().isNotFound());
         mockMvc.perform(get(quizzes).session(otherSession)).andExpect(jsonPath("$.length()").value(0));
 
