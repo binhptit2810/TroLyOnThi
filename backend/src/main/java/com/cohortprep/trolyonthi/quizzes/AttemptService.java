@@ -1,6 +1,7 @@
 package com.cohortprep.trolyonthi.quizzes;
 
 import com.cohortprep.trolyonthi.common.BadRequestException;
+import com.cohortprep.trolyonthi.progress.StudyStreakService;
 import com.cohortprep.trolyonthi.common.ResourceNotFoundException;
 import java.util.List;
 import java.util.UUID;
@@ -12,7 +13,10 @@ public class AttemptService {
     private final QuizRepository quizzes;
     private final AttemptRepository attempts;
 
-    AttemptService(QuizRepository quizzes, AttemptRepository attempts) {
+    private final StudyStreakService streaks;
+
+    AttemptService(QuizRepository quizzes, AttemptRepository attempts, StudyStreakService streaks) {
+        this.streaks = streaks;
         this.quizzes = quizzes;
         this.attempts = attempts;
     }
@@ -40,7 +44,11 @@ public class AttemptService {
         for (int i = 0; i < questions.size(); i++) {
             if (questions.get(i).correctIndex().equals(data.answers().get(i))) correct++;
         }
-        return attempts.saveAndFlush(new QuizAttempt(quiz, data, correct)).summary();
+        var summary = attempts.saveAndFlush(new QuizAttempt(quiz, data, correct)).summary();
+        if (data.answers().stream().anyMatch(answer -> answer >= 0)) {
+            streaks.record(userId, summary.submittedAt());
+        }
+        return summary;
     }
 
     @Transactional(readOnly = true)

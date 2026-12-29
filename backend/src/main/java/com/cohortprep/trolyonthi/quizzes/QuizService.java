@@ -5,6 +5,7 @@ import com.cohortprep.trolyonthi.common.ResourceNotFoundException;
 import com.cohortprep.trolyonthi.common.TooManyRequestsException;
 import com.cohortprep.trolyonthi.courses.ChapterService;
 import com.cohortprep.trolyonthi.courses.LectureHtmlSanitizer;
+import com.cohortprep.trolyonthi.pets.PetDto;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -50,11 +51,24 @@ public class QuizService {
         if (data.source().length() > model.maxChars() || !text.contains(data.source())) {
             throw new BadRequestException("SOURCE_CHANGED", "Nguồn không còn phù hợp. Vui lòng tải lại bài học.");
         }
-        acquire(user);
-        try {
+        return withAiSlot(user, () -> {
             var draft = ai.generate(data);
             validate(draft, data.source());
             return draft;
+        });
+    }
+
+    public String chat(Long user, PetDto.Chat data, String context) {
+        var model = ai.requireModel(data.model());
+        int limit = Math.min(5000, model.maxChars());
+        String excerpt = context.length() > limit ? context.substring(0, limit) : context;
+        return withAiSlot(user, () -> ai.chat(data, excerpt));
+    }
+
+    private <T> T withAiSlot(Long user, java.util.function.Supplier<T> request) {
+        acquire(user);
+        try {
+            return request.get();
         } finally {
             synchronized (this) {
                 pending.remove(user);

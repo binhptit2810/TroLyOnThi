@@ -134,7 +134,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/oauth/google/link/confirm",
                                 "/api/v1/auth/logout"
                         ).permitAll()
-                        .requestMatchers("/api/v1/quizzes", "/api/v1/quizzes/**").hasRole("STUDENT")
+                        .requestMatchers("/api/v1/quizzes", "/api/v1/quizzes/**",
+                                "/api/v1/pet", "/api/v1/pet/**", "/api/v1/study-streak").hasRole("STUDENT")
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/**").authenticated()
                         .anyRequest().denyAll()

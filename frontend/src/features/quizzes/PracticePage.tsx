@@ -98,6 +98,7 @@ function PracticeForm({ data }: { data: Practice }) {
         onClose={() => setConfirm(false)}
         onConfirm={async () => {
           const attempt = await submitPractice(data, answers);
+          if (answered) window.dispatchEvent(new Event('study-completed'));
           submitted.current = true;
           navigate('/history/' + attempt.id, { replace: true });
         }} />}

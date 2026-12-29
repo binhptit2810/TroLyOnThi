@@ -1,3 +1,4 @@
+import { PetAccountCard } from '../../pets/PetProvider';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { useToast } from '../../../shared/components/ToastProvider';
 import {
@@ -241,6 +242,7 @@ export function AccountSecurityPage() {
       {bannerInfo ? <InfoAlert message={bannerInfo} /> : null}
       {bannerError ? <ErrorAlert message={bannerError} /> : null}
 
+      <PetAccountCard />
       <div className="account-security-grid">
         {/* Card 1: Phương thức đăng nhập */}
         <section className="card account-card" aria-label="Phương thức đăng nhập">

@@ -299,3 +299,42 @@ Mục 10 là lịch sử trước khi triển khai hai task này. Tìm theo mã 
 ## 25. Bàn giao Git · 29/12/2026
 
 - Gộp giao diện Môn học theo Stitch ở mục 23 và duyệt đề AI ở mục 24 vào cùng commit. Tra bằng `git log -1 --grep="29/12/2026 - T12 (F05)"`. Google Sheet vẫn cần đồng bộ T12/F05.
+
+## 26. Thiết kế Học vui · 29/12/2026
+
+- `docs/design/hoc-vui-pet.html` là mẫu độc lập cho Tổng quan, Lộ trình học và Hỏi Bắp. Dùng lại mascot V3, tên Bắp tạm đặt. Dữ liệu minh họa trong phiên, chưa nối AI, gửi nhắc hay sửa ứng dụng.
+- Chrome headless 375/1024/1440 px không tràn ngang, ảnh PNG cùng thư mục. Đã thử cập nhật tiến độ, giờ nhắc, mở hộp thoại và hỏi nhanh.
+- Đã nhập 3 bản HTML tĩnh qua Upload Files của Stitch, căn desktop cùng hàng và kiểm tra lại ở tab mới có 26 nhãn Học vui V3, gồm Tổng quan cùng Bắp, Lộ trình học tập và Hỏi Bắp. MCP chỉ liệt kê 23 màn hình cũ. Kích thước căn bằng tay, chưa xác nhận chính xác 1440 px. Chờ duyệt thiết kế và quy tắc tính chuỗi ngày, nhắc lịch trước khi tích hợp.
+
+## 27. Stitch · Pet nổi · 29/12/2026
+
+- Dùng bộ **Học vui V3 · Pet 1–8** thay cho ý tưởng tab Hỏi Bắp ở mục 26. Tạo Pet khi đăng nhập lần đầu, chọn ngoại hình và tên, Pet nổi bám 4 cạnh, chat cạnh Pet, đổi hoặc ẩn trong Hồ sơ. Bắp là tên minh họa.
+- Đã nhập 8 màn hình HTML tĩnh vào Stitch và xác minh 34 nhãn trong tab mới. Giữ bản cũ để so sánh. Chuyển động chỉ là bảng trạng thái, chưa triển khai kéo thả, AI hay lưu cấu hình trong ứng dụng.
+
+## 28. Google Sheet · Pet và lịch học · 29/12/2026
+
+- Đã ghi và đọc lại Tính năng A27:K31 (F26–F30), Task theo tuần A32:K45 (T31–T44), Kế hoạch tuần M4 và Nhật ký làm việc A13:G13. Dropdown G2:G45 nhận F01–F30.
+- T31 hoàn thành thiết kế. T32–T44 chưa bắt đầu, chưa phân tuần/hạn/giờ, giữ lịch v1.0. Sheet hiện 12/44 task (27%). T12/F05 ở mục 24 vẫn cần đồng bộ riêng, chưa tính vào kết quả này.
+
+## 29. Phân lịch Pet · 29/12/2026
+
+- Đã xác minh trên Sheet, thay lịch chờ ở mục 28. Ngày 29/12 xếp T32–T37 và T42. Tháng 01/2027 xếp T39 ngày 04, T40 ngày 05, T38 ngày 11, T43 ngày 12, T41 ngày 13, T44 ngày 14. Giữ phát hành 15/01.
+- Đã đồng bộ tuần dự kiến F26–F30, Kế hoạch tuần M4:M7 và Nhật ký dòng 14. Cả 13 task vẫn chưa bắt đầu, chưa ước tính giờ. Tuần 4–5 đã vượt 10 giờ/tuần trước khi thêm việc.
+
+## 30. Backend Pet · 29/12/2026
+
+- T32–T37, T42. V13–V14, API sinh viên `/api/v1/pet`, `/pet/skip`, `/pet/chat`, `/study-streak`. Truy vấn theo tài khoản phiên. Chat dùng chung giới hạn với tạo đề, tối đa 3 lượt trước và 5.000 ký tự đầu bài đã lưu nếu người học chọn gửi. Không lưu hội thoại vào DB.
+- T37 đang dùng giờ Việt Nam. Tính 1 ngày khi nộp đề có chọn ít nhất 1 đáp án hoặc lưu nội dung bài học đã thay đổi và không rỗng. Giữ chuỗi đến hết ngày kế tiếp. V14 lấy lại ngày nộp đề cũ đủ điều kiện, không suy đoán lịch sử sửa bài. Chờ xác nhận quy tắc.
+- Maven Java 21 đạt 25/25, gồm phân quyền, phiên Google mô phỏng, trùng ngày, qua nửa đêm, đứt chuỗi và HTTP giả lập Gemini, Groq, Grok. MySQL 8.4 riêng chạy V13–V14, kiểm tra lưu Pet và lưu bài nhiều lần. Chưa dùng Google hoặc AI thật.
+
+## 31. Giao diện Pet · 29/12/2026
+
+- `frontend/src/features/pets` gắn vào StudentLayout, không thêm mục sidebar. Lần đầu tải tài khoản sinh viên chưa có cấu hình sẽ mời tạo hoặc để sau. Tùy chỉnh, ẩn và bật lại trong Tài khoản. Kéo đến 4 cạnh, phím mũi tên di chuyển, Shift + mũi tên đổi cạnh. Nhấn Pet mở chat, Esc thu nhỏ, đổi trang hoặc mô hình xóa chat.
+- Hiện chuỗi trong chat. Pet phản hồi khi lưu bài, nộp đề, ngủ sau 60 giây và nhắc nghỉ sau 25 phút mở trang. Nhắc theo lịch là T41. Giữ lịch tháng 01 ở mục 29 cho T38–T41, T43–T44.
+- Typecheck và build đạt, Vite cảnh báo JS 806,89 kB. Chrome trên Docker riêng đã thử tạo, bỏ qua, ẩn/bật, lưu qua tải lại, kéo 4 cạnh bằng chuột và cảm ứng giả lập, Shift + mũi tên, Esc, 429 và thử gửi lại kèm bài. Kiểm tra ngủ, nhắc nghỉ bằng đồng hồ ảo và giảm chuyển động. Trang Tài khoản không tràn ngang ở 375/390/768/1024/1280/1366/1440/1920 px.
+
+## 32. Docker và tiến độ · 29/12/2026
+
+- Docker chính `localhost:3000` đã build lại, Flyway từ V12 lên V14, ứng dụng và DB báo UP. Xác nhận bundle có Pet, gọi Pet và chuỗi khi chưa đăng nhập trả 401. Đã dọn môi trường riêng cp-pet29. Không thử đăng nhập trên DB chính.
+- Google Sheet đã đọc lại T12, T31–T36 hoàn thành, T37 và T42 chờ review theo mục 30. F05, F26 hoàn thành, F27 đang test, F28 và F30 đang code. Kế hoạch tuần M4, Nhật ký dòng 15. Tổng 18/44 task (41%), tuần 3 đạt 8/10.
+- Bàn giao Git trên `master`. Tra bằng `git log -1 --grep="29/12/2026 - T32–T37, T42"`. Mẫu HTML và ảnh ở `docs/design/` thuộc phương án cũ tại mục 26, chỉ giữ cục bộ.

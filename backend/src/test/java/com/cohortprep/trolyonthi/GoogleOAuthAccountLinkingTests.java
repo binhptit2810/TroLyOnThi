@@ -428,6 +428,8 @@ class GoogleOAuthAccountLinkingTests {
         long googleUserId = objectMapper.readTree(firstRes.getResponse().getContentAsString())
                 .get("user").get("id").asLong();
         MockHttpSession googleSession = (MockHttpSession) firstRes.getRequest().getSession(false);
+        mockMvc.perform(get("/api/v1/pet").session(googleSession))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.onboarding").value(true));
         csrf = refreshCsrf(firstRes, csrf);
 
         // Verify password_hash is genuinely NULL in DB (no random/default password)
@@ -769,6 +771,8 @@ class GoogleOAuthAccountLinkingTests {
                 .andExpect(status().isOk())
                 .andReturn();
         MockHttpSession adminSession = (MockHttpSession) adminLogin.getRequest().getSession(false);
+        mockMvc.perform(get("/api/v1/pet").session(adminSession)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/study-streak").session(adminSession)).andExpect(status().isForbidden());
         csrfAdmin = refreshCsrf(adminLogin, csrfAdmin);
 
         mockMvc.perform(patch("/api/v1/admin/users/{id}/status", userAId)

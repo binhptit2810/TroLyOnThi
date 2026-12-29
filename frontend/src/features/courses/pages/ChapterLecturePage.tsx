@@ -206,6 +206,7 @@ export function ChapterLecturePage() {
         ? `<p>${cleaned}</p>`
         : cleaned;
       const updated = await updateChapterLecture(courseId, chapterId, html);
+      if (updated.hasLecture && isDirty) window.dispatchEvent(new Event('study-completed'));
       const normalized = normalizeInitialLectureHtml(updated.lectureContent);
       setLecture(updated);
       setSavedHtml(normalized);
@@ -229,7 +230,7 @@ export function ChapterLecturePage() {
     } finally {
       setSaving(false);
     }
-  }, [courseId, chapterId, busy, loading, currentHtml, notify]);
+  }, [courseId, chapterId, busy, loading, currentHtml, isDirty, notify]);
 
   // Hỗ trợ phím tắt Ctrl+S / Cmd+S để lưu nhanh
   useEffect(() => {

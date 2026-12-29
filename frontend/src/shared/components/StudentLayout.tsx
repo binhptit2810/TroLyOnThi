@@ -1,4 +1,5 @@
 import { AppSidebar } from './AppSidebar';
+import { PetProvider } from '../../features/pets/PetProvider';
 import { useToast } from './ToastProvider';
 import {
   AlertCircle,
@@ -96,9 +97,11 @@ export function StudentLayout() {
         </div>
       </AppSidebar>
 
-      <main id="main-content" tabIndex={-1} className="main-container">
-        <Outlet context={{ ...classes, beforeLogout }} />
-      </main>
+      <PetProvider>
+        <main id="main-content" tabIndex={-1} className="main-container">
+          <Outlet context={{ ...classes, beforeLogout }} />
+        </main>
+      </PetProvider>
     </div>
   );
 }

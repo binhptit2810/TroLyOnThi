@@ -1037,6 +1037,7 @@ class TroLyOnThiIntegrationTests {
         MockHttpSession otherSession = (MockHttpSession) otherVerify.getRequest().getSession(false);
         otherCsrf = extractUpdatedCsrf(otherVerify, otherCsrf);
 
+        verifyPetIsolation(ownerSession, ownerCsrf, otherSession, otherCsrf);
         // Create course & chapter -> initially no lecture content
         MvcResult courseRes = mockMvc.perform(post("/api/v1/courses")
                         .session(ownerSession)
@@ -1083,6 +1084,14 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.charCount").value(lectureV1.length()))
                 .andExpect(jsonPath("$.lectureUpdatedAt").isNotEmpty());
 
+        mockMvc.perform(get("/api/v1/study-streak").session(ownerSession))
+                .andExpect(jsonPath("$.current").value(1)).andExpect(jsonPath("$.studiedToday").value(true));
+        mockMvc.perform(get("/api/v1/study-streak").session(otherSession)).andExpect(jsonPath("$.current").value(0));
+        mockMvc.perform(post("/api/v1/pet/chat").session(otherSession).cookie(otherCsrf.cookie())
+                        .header("X-XSRF-TOKEN", otherCsrf.token()).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("courseId", courseId, "chapterId", chapterId,
+                                "model", "test", "question", "Hỏi bài", "history", List.of()))))
+                .andExpect(status().isForbidden());
         String quizzes = "/api/v1/quizzes";
         String sourceUrl = quizzes + "/source?courseId=" + courseId + "&chapterId=" + chapterId;
         mockMvc.perform(get(sourceUrl).session(otherSession)).andExpect(status().isForbidden());
@@ -1155,6 +1164,8 @@ class TroLyOnThiIntegrationTests {
                                     "answers", List.of(answer)))))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.score").value(0.0));
         }
+        mockMvc.perform(get("/api/v1/study-streak").session(ownerSession))
+                .andExpect(jsonPath("$.current").value(1)).andExpect(jsonPath("$.lastSevenDays.length()").value(1));
         var history = mockMvc.perform(get(historyUrl).session(ownerSession))
                 .andExpect(jsonPath("$.length()").value(3)).andReturn();
         var entries = objectMapper.readTree(history.getResponse().getContentAsString());
@@ -1437,5 +1448,30 @@ class TroLyOnThiIntegrationTests {
                         .header("X-XSRF-TOKEN", otherCsrf.token()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("COURSE_ACCESS_DENIED"));
+    }
+    private void verifyPetIsolation(MockHttpSession owner, CsrfContext csrf,
+                                    MockHttpSession other, CsrfContext token) throws Exception {
+        String pet = "/api/v1/pet";
+        String settings = """
+                {"name":"Bắp","species":"cat","coat":"orange","accessory":"bow",
+                 "edge":"top","percent":25,"visible":true}
+                """;
+        mockMvc.perform(get(pet)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(pet).session(owner)).andExpect(jsonPath("$.onboarding").value(true));
+        mockMvc.perform(put(pet).session(owner).contentType(MediaType.APPLICATION_JSON).content(settings))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(pet + "/skip").session(owner).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.onboarding").value(false));
+        mockMvc.perform(get(pet).session(other)).andExpect(jsonPath("$.onboarding").value(true));
+        for (var invalid : List.of(settings.replace("25", "101"), settings.replace("cat", "invalid"),
+                settings.replace("Bắp", " "))) {
+            mockMvc.perform(put(pet).session(other).cookie(token.cookie()).header("X-XSRF-TOKEN", token.token())
+                    .contentType(MediaType.APPLICATION_JSON).content(invalid)).andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(put(pet).session(other).cookie(token.cookie()).header("X-XSRF-TOKEN", token.token())
+                .contentType(MediaType.APPLICATION_JSON).content(settings)).andExpect(status().isOk());
+        mockMvc.perform(get(pet).session(other)).andExpect(jsonPath("$.pet.name").value("Bắp"))
+                .andExpect(jsonPath("$.pet.edge").value("top")).andExpect(jsonPath("$.pet.percent").value(25));
+        mockMvc.perform(get(pet).session(owner)).andExpect(jsonPath("$.pet").doesNotExist());
     }
 }

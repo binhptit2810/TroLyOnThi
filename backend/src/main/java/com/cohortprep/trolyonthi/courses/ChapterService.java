@@ -1,6 +1,7 @@
 package com.cohortprep.trolyonthi.courses;
 
 import com.cohortprep.trolyonthi.common.ConflictException;
+import com.cohortprep.trolyonthi.progress.StudyStreakService;
 import com.cohortprep.trolyonthi.common.ResourceNotFoundException;
 import com.cohortprep.trolyonthi.courses.dto.ChapterLectureResponse;
 import com.cohortprep.trolyonthi.courses.dto.ChapterResponse;
@@ -18,7 +19,10 @@ public class ChapterService {
     private final CourseService courseService;
     private final ChapterRepository chapterRepository;
 
-    public ChapterService(CourseService courseService, ChapterRepository chapterRepository) {
+    private final StudyStreakService streaks;
+
+    public ChapterService(CourseService courseService, ChapterRepository chapterRepository, StudyStreakService streaks) {
+        this.streaks = streaks;
         this.courseService = courseService;
         this.chapterRepository = chapterRepository;
     }
@@ -76,8 +80,12 @@ public class ChapterService {
             UpdateChapterLectureRequest request
     ) {
         Chapter chapter = getOwnedChapter(ownerId, courseId, chapterId);
+        String previous = chapter.getLectureContent();
         chapter.updateLectureContent(request.lectureContent());
         Chapter saved = chapterRepository.saveAndFlush(chapter);
+        if (saved.hasLectureContent() && !saved.getLectureContent().equals(previous)) {
+            streaks.record(ownerId, saved.getLectureUpdatedAt());
+        }
         return ChapterLectureResponse.from(saved);
     }
 
