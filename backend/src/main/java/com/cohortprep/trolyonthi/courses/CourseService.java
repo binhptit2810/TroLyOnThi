@@ -26,12 +26,16 @@ public class CourseService {
     private final UserService userService;
     private final CourseSessionRepository sessions;
 
+    private final TrashService trash;
+
     public CourseService(
+            TrashService trash,
             CourseRepository courseRepository,
             ChapterRepository chapterRepository,
             CourseSessionRepository sessions,
             UserService userService
     ) {
+        this.trash = trash;
         this.courseRepository = courseRepository;
         this.chapterRepository = chapterRepository;
         this.userService = userService;
@@ -104,7 +108,8 @@ public class CourseService {
     @Transactional
     public void deleteSession(Long ownerId, Long courseId, Long sessionId) {
         getOwnedCourse(courseId, ownerId);
-        sessions.delete(requireSession(courseId, sessionId));
+        requireSession(courseId, sessionId);
+        trash.remove(TrashService.Kind.SESSION, sessionId);
     }
 
     CourseSession requireSession(Long courseId, Long sessionId) {
@@ -131,14 +136,14 @@ public class CourseService {
     @Transactional
     public void deleteCourse(Long ownerId, Long courseId) {
         Course course = getOwnedCourse(courseId, ownerId);
-        chapterRepository.deleteAllByCourseId(course.getId());
-        courseRepository.delete(course);
-        courseRepository.flush();
+        trash.remove(TrashService.Kind.COURSE, course.getId());
     }
 
     @Transactional(readOnly = true)
     public Course getOwnedCourse(Long courseId, Long ownerId) {
-        Course course = courseRepository.findById(courseId)
+        // Serialize structural changes with trash and restore, including concurrent child creation.
+        boolean readOnly = org.springframework.transaction.support.TransactionSynchronizationManager.isCurrentTransactionReadOnly();
+        Course course = (readOnly ? courseRepository.findById(courseId) : courseRepository.lockForWrite(courseId))
                 .orElseThrow(() -> new ResourceNotFoundException("COURSE_NOT_FOUND", "Không tìm thấy môn học."));
 
         if (!course.getOwner().getId().equals(ownerId)) {

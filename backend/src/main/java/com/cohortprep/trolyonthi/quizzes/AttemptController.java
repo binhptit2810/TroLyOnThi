@@ -20,6 +20,13 @@ public class AttemptController {
         return service.practice(user.getId(), quizId);
     }
 
+    @PutMapping("/{quizId}/practice")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void saveDraft(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long quizId,
+                          @Valid @RequestBody AttemptDto.Draft data) {
+        service.saveDraft(user.getId(), quizId, data);
+    }
+
     @PostMapping("/{quizId}/attempts")
     public AttemptDto.Summary submit(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long quizId,
                                      @Valid @RequestBody AttemptDto.Submit data) {

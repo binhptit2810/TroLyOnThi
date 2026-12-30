@@ -4,6 +4,7 @@ import com.cohortprep.trolyonthi.common.BadRequestException;
 import com.cohortprep.trolyonthi.progress.StudyStreakService;
 import com.cohortprep.trolyonthi.common.ResourceNotFoundException;
 import com.cohortprep.trolyonthi.quizzes.AttemptDto.QuestionState;
+import com.cohortprep.trolyonthi.common.ConflictException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -36,7 +37,30 @@ public class AttemptService {
         if (states.contains(QuestionState.WITHDRAWN)) throw withdrawn();
         var questions = quiz.detail().questions().stream()
                 .map(q -> new AttemptDto.Prompt(q.prompt(), q.options())).toList();
-        return new AttemptDto.Practice(quiz.summary(), UUID.randomUUID(), questions, states);
+        var draft = quiz.draft();
+        return new AttemptDto.Practice(quiz.summary(), draft == null ? UUID.randomUUID() : draft.submissionId(),
+                questions, states, draft);
+    }
+
+    @Transactional
+    public void saveDraft(Long userId, Long quizId, AttemptDto.Draft data) {
+        var quiz = quizzes.findLockedByIdAndOwnerId(quizId, userId).orElseThrow(this::notFound);
+        requirePublished(quiz);
+        checkDraft(quiz, data.submissionId());
+        if (attempts.findByQuizAndSubmissionId(quiz, data.submissionId().toString()).isPresent()) {
+            throw new ConflictException("ALREADY_SUBMITTED", "Bài đã nộp. Hãy tải lại trang.");
+        }
+        if (data.answers().size() != quiz.summary().count() || data.currentIndex() >= data.answers().size()) {
+            throw new BadRequestException("INVALID_DRAFT", "Bản nháp không khớp với bộ đề.");
+        }
+        quiz.saveDraft(data);
+    }
+
+    private void checkDraft(PersonalQuiz quiz, UUID id) {
+        var draft = quiz.draft();
+        if (draft != null && !draft.submissionId().equals(id)) {
+            throw new ConflictException("OTHER_DRAFT", "Đề đã có bản nháp khác. Hãy tải lại trang.");
+        }
     }
 
     @Transactional
@@ -57,6 +81,8 @@ public class AttemptService {
         for (int i = 0; i < questions.size(); i++) {
             if (questions.get(i).correctIndex().equals(data.answers().get(i))) correct++;
         }
+        checkDraft(quiz, data.submissionId());
+        quiz.clearDraft();
         var summary = attempts.saveAndFlush(new QuizAttempt(quiz, data, correct)).summary(true);
         if (data.answers().stream().anyMatch(answer -> answer >= 0)) {
             streaks.record(userId, summary.submittedAt());

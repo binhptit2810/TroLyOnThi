@@ -27,11 +27,10 @@ public interface ChapterRepository extends JpaRepository<Chapter, Long> {
 
     long countByCourseId(Long courseId);
 
-    @Query("select coalesce(max(c.position), 0) from Chapter c where c.course.id = :courseId")
+    // Trashed lessons still reserve their position for restoration.
+    @Query(value = "select coalesce(max(position), 0) from chapters where course_id = :courseId", nativeQuery = true)
     int findMaxPositionByCourseId(@Param("courseId") Long courseId);
 
     @Query("select c.course.id, count(c.id) from Chapter c where c.course.id in :courseIds group by c.course.id")
     List<Object[]> countGroupedByCourseIds(@Param("courseIds") Collection<Long> courseIds);
-
-    void deleteAllByCourseId(Long courseId);
 }

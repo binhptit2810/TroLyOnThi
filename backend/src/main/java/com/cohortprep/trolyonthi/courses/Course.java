@@ -15,6 +15,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 @Entity
+@org.hibernate.annotations.SQLRestriction("deleted_at is null")
 @Table(name = "courses")
 public class Course {
 

@@ -1,5 +1,10 @@
 # HANDOFF.md — Tài liệu bàn giao công việc giữa Antigravity & OpenAI Codex
 
+## 30/12/2026 · T08/F20, F06, F03 · Tự lưu và thùng rác (API)
+- Flyway V19. PUT practice lưu câu hiện tại và lựa chọn theo đề cá nhân, nộp xóa nháp cùng giao dịch. PUT lecture bắt buộc version, autoSave không ghi chuỗi. Bản cũ trả 409.
+- GET /api/v1/courses/trash, POST /api/v1/courses/trash/{kind}/{id}/restore. Ẩn cả cây khỏi JPA và AI, giữ mục đã xóa riêng. Dọn hàng giờ sau 30 ngày.
+- Java 21/H2 đạt 41/41, gồm kiểm tra ghi muộn, tab cũ, chuỗi, quyền, khôi phục và hết hạn. Tiếp theo kiểm tra giao diện và MySQL.
+
 > **Quy tắc cập nhật:** Cập nhật tệp này sau **mỗi task nhỏ hoặc checkpoint quan trọng** (không đợi hoàn thành cả tính năng). Tuyệt đối **không** ghi mật khẩu, API key, Client Secret hay dữ liệu nhạy cảm vào đây.
 
 ---

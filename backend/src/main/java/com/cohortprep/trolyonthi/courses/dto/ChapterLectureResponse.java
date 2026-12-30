@@ -17,7 +17,9 @@ public record ChapterLectureResponse(
         int charCount,
         int wordCount,
         Instant lectureUpdatedAt,
-        Instant updatedAt
+        Instant updatedAt,
+        long version,
+        boolean autoSaved
 ) {
     public static ChapterLectureResponse from(Chapter chapter) {
         String content = chapter.getLectureContent() == null ? "" : chapter.getLectureContent();
@@ -38,7 +40,9 @@ public record ChapterLectureResponse(
                 charCount,
                 wordCount,
                 chapter.getLectureUpdatedAt(),
-                chapter.getUpdatedAt()
+                chapter.getUpdatedAt(),
+                chapter.getVersion(),
+                chapter.isAutoSaved()
         );
     }
 }

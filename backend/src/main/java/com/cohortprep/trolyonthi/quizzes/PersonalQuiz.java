@@ -18,6 +18,11 @@ class PersonalQuiz {
     @Column(name = "original_id")
     private Long originalId;
     private boolean retired;
+    @Column(length = 36)
+    private String draftId;
+    @Column(length = 64)
+    private String draftAnswers;
+    private Integer draftIndex;
     @Column(name = "bank_cohort_id")
     private Long bankCohortId;
     @Column(name = "bank_set_key", length = 320)
@@ -59,7 +64,25 @@ class PersonalQuiz {
 
     Long originalId() { return originalId == null ? id : originalId; }
     boolean retired() { return retired; }
-    void retire() { retired = true; }
+    void retire() { retired = true; clearDraft(); }
+
+    AttemptDto.Draft draft() {
+        if (draftId == null) return null;
+        return new AttemptDto.Draft(java.util.UUID.fromString(draftId), draftIndex,
+                java.util.Arrays.stream(draftAnswers.split(",")).map(Integer::valueOf).toList());
+    }
+
+    void saveDraft(AttemptDto.Draft draft) {
+        draftId = draft.submissionId().toString();
+        draftIndex = draft.currentIndex();
+        draftAnswers = String.join(",", draft.answers().stream().map(String::valueOf).toList());
+    }
+
+    void clearDraft() {
+        draftId = null;
+        draftIndex = null;
+        draftAnswers = null;
+    }
 
     static PersonalQuiz forCohort(Long owner, Long cohortId, String cohortName, BankDto.SetInfo set,
                                   List<QuizDto.Question> items) {

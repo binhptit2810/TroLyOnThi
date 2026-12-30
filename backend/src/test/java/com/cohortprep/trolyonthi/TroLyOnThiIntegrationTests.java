@@ -58,6 +58,10 @@ import org.springframework.test.web.servlet.MvcResult;
 class TroLyOnThiIntegrationTests {
     @Autowired
     private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.cohortprep.trolyonthi.courses.TrashService trashService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.cohortprep.trolyonthi.courses.ChapterService chapterService;
 
 
     @Autowired
@@ -1091,6 +1095,8 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.charCount").value(0))
                 .andExpect(jsonPath("$.wordCount").value(0));
 
+        verifyDraftsAndTrash(ownerSession, ownerCsrf, otherSession, otherCsrf, courseId, chapterId);
+
         // 2. Save Vietnamese lecture content
         String lectureV1 = "Chuẩn 1NF: Mọi thuộc tính đều chứa giá trị nguyên tố.\nChuẩn 2NF: Đạt 1NF và không có phụ thuộc hàm bộ phận.";
         mockMvc.perform(put("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
@@ -1098,7 +1104,7 @@ class TroLyOnThiIntegrationTests {
                         .cookie(ownerCsrf.cookie())
                         .header("X-XSRF-TOKEN", ownerCsrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", lectureV1))))
+                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", lectureV1, "version", 0))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasLecture").value(true))
                 .andExpect(jsonPath("$.lectureContent").value(lectureV1))
@@ -1255,7 +1261,7 @@ class TroLyOnThiIntegrationTests {
                         .cookie(ownerCsrf.cookie())
                         .header("X-XSRF-TOKEN", ownerCsrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", lectureV2))))
+                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", lectureV2, "version", 1))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lectureContent").value(lectureV2))
                 .andExpect(jsonPath("$.charCount").value(lectureV2.length()));
@@ -1271,7 +1277,7 @@ class TroLyOnThiIntegrationTests {
                         .cookie(otherCsrf.cookie())
                         .header("X-XSRF-TOKEN", otherCsrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lectureContent\":\"Ghi đè trái phép\"}"))
+                        .content("{\"version\":0,\"lectureContent\":\"Ghi đè trái phép\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("COURSE_ACCESS_DENIED"));
 
@@ -1282,7 +1288,7 @@ class TroLyOnThiIntegrationTests {
                         .cookie(ownerCsrf.cookie())
                         .header("X-XSRF-TOKEN", ownerCsrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", oversized))))
+                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", oversized, "version", 2))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
@@ -1293,7 +1299,7 @@ class TroLyOnThiIntegrationTests {
                         .cookie(ownerCsrf.cookie())
                         .header("X-XSRF-TOKEN", ownerCsrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", dirtyHtml))))
+                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", dirtyHtml, "version", 2))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasLecture").value(true))
                 .andReturn();
@@ -1358,7 +1364,7 @@ class TroLyOnThiIntegrationTests {
         mockMvc.perform(put("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
                         .session(ownerSession).cookie(ownerCsrf.cookie())
                         .header("X-XSRF-TOKEN", ownerCsrf.token()).contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", richText))))
+                        .content(objectMapper.writeValueAsString(Map.of("lectureContent", richText, "version", 3))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.lectureContent").value(richText));
         lectureImages.deleteUnusedBefore(Instant.now().minusSeconds(7 * 86400));
         assertThat(lectureImages.existsById(abandonedId)).isTrue();
@@ -1372,7 +1378,7 @@ class TroLyOnThiIntegrationTests {
                         .cookie(ownerCsrf.cookie())
                         .header("X-XSRF-TOKEN", ownerCsrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"lectureContent\":\"   \"}"))
+                        .content("{\"version\":4,\"lectureContent\":\"   \"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.hasLecture").value(false))
                 .andExpect(jsonPath("$.lectureContent").value(""))
@@ -1555,7 +1561,7 @@ class TroLyOnThiIntegrationTests {
         String quote = "Truy vấn dữ liệu từ nhiều bảng bằng SQL.";
         mockMvc.perform(put(chapters + "/" + lessonId + "/lecture").session(member)
                 .cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token()).contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of("lectureContent", quote)))).andExpect(status().isOk());
+                .content(objectMapper.writeValueAsString(Map.of("lectureContent", quote, "version", 0)))).andExpect(status().isOk());
         var ai = objectMapper.readTree(body);
         ((com.fasterxml.jackson.databind.node.ObjectNode) ai).putObject("lecture")
                 .put("courseId", courseId).put("chapterId", lessonId);
@@ -1783,6 +1789,71 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(status().isNotFound());
         sendJson(adminBank + "/reports/" + item.get("id"), admin, adminCsrf, answer).andExpect(status().isNoContent());
         mockMvc.perform(get(adminBank + "/reports/history").session(admin)).andExpect(jsonPath("$.total").value(1));
+    }
+
+    private void verifyDraftsAndTrash(MockHttpSession owner, CsrfContext csrf, MockHttpSession other,
+            CsrfContext peer, long courseId, long chapterId) throws Exception {
+        var courses = "/api/v1/courses/";
+        var course = courses + courseId;
+        var trash = courses + "trash";
+        long ownerId = jdbc.queryForObject("select owner_id from courses where id=?", Long.class, courseId);
+        long sessionId = jdbc.queryForObject("select session_id from chapters where id=?", Long.class, chapterId);
+        var lessons = course + "/chapters";
+        long lesson = responseId(sendJson(lessons, owner, csrf, Map.of("name", "Bài tạm")).andReturn());
+        var path = lessons + "/" + lesson;
+        var lecture = path + "/lecture";
+        var draft = Map.of("version", 0, "lectureContent", "Bản mới", "autoSave", true);
+        mockMvc.perform(put(lecture).session(owner).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(draft)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        mockMvc.perform(put(lecture).session(owner).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(
+                        Map.of("version", 0, "lectureContent", "Tab cũ")))).andExpect(status().isConflict());
+        mockMvc.perform(get(lecture).session(owner)).andExpect(jsonPath("$.lectureContent").value("Bản mới"));
+        var question = Map.of("prompt", "Chọn A?", "options", List.of("A", "B", "C", "D"), "correctIndex", 0);
+        var second = Map.of("prompt", "Chọn B?", "options", List.of("A", "B", "C", "D"), "correctIndex", 1);
+        String base = "/api/v1/quizzes/";
+        long quizId = responseId(sendJson(base + "manual", owner, csrf, Map.of("title", "Đề lưu",
+                "draft", Map.of("questions", List.of(question, second)))).andExpect(status().isCreated()).andReturn());
+        String practice = base + quizId + "/practice";
+        var id = java.util.UUID.randomUUID();
+        byte[] body = objectMapper.writeValueAsBytes(Map.of("submissionId", id, "currentIndex", 1, "answers", List.of(0,-1)));
+        mockMvc.perform(put(practice).session(other).cookie(peer.cookie()).header("X-XSRF-TOKEN", peer.token())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isNotFound());
+        mockMvc.perform(put(practice).session(owner).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isNoContent());
+        mockMvc.perform(get(practice).session(owner)).andExpect(jsonPath("$.submissionId").value(id.toString()))
+                .andExpect(jsonPath("$.draft.currentIndex").value(1)).andExpect(jsonPath("$.draft.answers[0]").value(0));
+        mockMvc.perform(get("/api/v1/study-streak").session(owner)).andExpect(jsonPath("$.current").value(0));
+        sendJson(base + quizId + "/attempts", owner, csrf, Map.of("submissionId", id, "answers", List.of(-1,-1)))
+                .andExpect(status().isOk());
+        mockMvc.perform(put(practice).session(owner).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
+        mockMvc.perform(get(practice).session(owner)).andExpect(jsonPath("$.draft").doesNotExist());
+
+        mockMvc.perform(delete(path).session(owner).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token()))
+                .andExpect(status().isNoContent());
+        jdbc.update("delete from personal_quizzes where id=?", quizId);
+        chapterService.readStudyLessons(ownerId, courseId, row -> assertThat(row.chapterName()).isNotEqualTo("Bài tạm"));
+        mockMvc.perform(delete(course).session(owner).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(trash).session(owner)).andExpect(jsonPath("$.length()").value(2));
+        mockMvc.perform(get(trash).session(other)).andExpect(jsonPath("$.length()").value(0));
+        String restore = trash + "/COURSE/" + courseId + "/restore";
+        sendJson(restore, other, peer, Map.of()).andExpect(status().isNotFound());
+        sendJson(trash + "/CHAPTER/" + lesson + "/restore", owner, csrf, Map.of()).andExpect(status().isConflict());
+        sendJson(restore, owner, csrf, Map.of()).andExpect(status().isNoContent());
+        mockMvc.perform(get(course).session(owner)).andExpect(jsonPath("$.sessions[0].id").value(sessionId))
+                .andExpect(jsonPath("$.chapters.length()").value(1)).andExpect(jsonPath("$.chapters[0].id").value(chapterId));
+        sendJson(trash + "/CHAPTER/" + lesson + "/restore", owner, csrf, Map.of()).andExpect(status().isNoContent());
+        mockMvc.perform(get(lecture).session(owner)).andExpect(jsonPath("$.lectureContent").value("Bản mới"));
+        mockMvc.perform(delete(path).session(owner).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token()));
+        trashService.purge();
+        assertThat(jdbc.queryForObject("select count(*) from chapters where id=?", Integer.class, lesson)).isEqualTo(1);
+        jdbc.update("update chapters set deleted_at=? where id=?", java.sql.Timestamp.from(Instant.now().minusSeconds(31*86400)), lesson);
+        sendJson(trash + "/CHAPTER/" + lesson + "/restore", owner, csrf, Map.of()).andExpect(status().isNotFound());
+        trashService.purge();
+        assertThat(jdbc.queryForObject("select count(*) from chapters where id=?", Integer.class, lesson)).isZero();
     }
 
     private void verifyPersonalVersions(MockHttpSession owner, CsrfContext token, MockHttpSession other,

@@ -14,8 +14,16 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 @Entity
+@org.hibernate.annotations.SQLRestriction("deleted_at is null")
 @Table(name = "chapters")
 public class Chapter {
+    @jakarta.persistence.Version
+    private long version;
+    private boolean autoSaved;
+
+    public long getVersion() { return version; }
+    public boolean isAutoSaved() { return autoSaved; }
+    public void setAutoSaved(boolean value) { autoSaved = value; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

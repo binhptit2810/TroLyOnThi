@@ -24,7 +24,10 @@ public class ChapterService {
 
     private final StudyStreakService streaks;
 
-    public ChapterService(CourseService courseService, ChapterRepository chapterRepository, StudyStreakService streaks) {
+    private final TrashService trash;
+
+    public ChapterService(TrashService trash, CourseService courseService, ChapterRepository chapterRepository, StudyStreakService streaks) {
+        this.trash = trash;
         this.streaks = streaks;
         this.courseService = courseService;
         this.chapterRepository = chapterRepository;
@@ -96,10 +99,16 @@ public class ChapterService {
             UpdateChapterLectureRequest request
     ) {
         Chapter chapter = getOwnedChapter(ownerId, courseId, chapterId);
+        if (chapter.getVersion() != request.version()) {
+            throw new ConflictException("LECTURE_CONFLICT",
+                    "Bài giảng đã thay đổi ở tab khác. Hãy sao chép nội dung đang soạn rồi tải lại trang.");
+        }
         String previous = chapter.getLectureContent();
         chapter.updateLectureContent(request.lectureContent());
+        boolean changed = chapter.isAutoSaved() || !java.util.Objects.equals(previous, chapter.getLectureContent());
+        chapter.setAutoSaved(request.autoSave() && changed);
         Chapter saved = chapterRepository.saveAndFlush(chapter);
-        if (saved.hasLectureContent() && !saved.getLectureContent().equals(previous)) {
+        if (!request.autoSave() && changed && saved.hasLectureContent()) {
             streaks.record(ownerId, saved.getLectureUpdatedAt());
         }
         return ChapterLectureResponse.from(saved);
@@ -119,8 +128,7 @@ public class ChapterService {
     @Transactional
     public void deleteChapter(Long ownerId, Long courseId, Long chapterId) {
         Chapter chapter = getOwnedChapter(ownerId, courseId, chapterId);
-        chapterRepository.delete(chapter);
-        chapterRepository.flush();
+        trash.remove(TrashService.Kind.CHAPTER, chapter.getId());
     }
 
     private Chapter getOwnedChapter(Long ownerId, Long courseId, Long chapterId) {

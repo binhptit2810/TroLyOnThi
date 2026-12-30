@@ -14,7 +14,9 @@ public final class AttemptDto {
     public record Prompt(String prompt, List<String> options) {}
     public enum QuestionState { AVAILABLE, REPORTED, WITHDRAWN }
     public record Practice(QuizDto.Summary quiz, UUID submissionId, List<Prompt> questions,
-                           List<QuestionState> questionStates) {}
+                           List<QuestionState> questionStates, Draft draft) {}
+    public record Draft(@NotNull UUID submissionId, @NotNull @Min(0) Integer currentIndex,
+                        @NotNull @Size(min = 1, max = 10) List<@NotNull @Min(-1) @Max(3) Integer> answers) {}
     public record Submit(@NotNull UUID submissionId,
                          @NotNull @Size(min = 1, max = 10) List<@NotNull @Min(-1) @Max(3) Integer> answers) {}
     public record Summary(Long id, QuizDto.Summary quiz, Instant submittedAt, int correctCount, double score,
