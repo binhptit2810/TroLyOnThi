@@ -1,5 +1,9 @@
 # HANDOFF.md — Tài liệu bàn giao công việc giữa Antigravity & OpenAI Codex
 
+## 30/12/2026 · F01, F02, F17, F18 · Bảo vệ phiên và OTP
+- V20 thu hồi phiên sau giao dịch đổi mật khẩu, đặt lại hoặc khóa. Đổi mật khẩu giữ phiên hiện tại. Guard kiểm tra phiên cả trên /auth/me.
+- OTP gộp hạn mức gửi và nhập theo IP, email. Nginx ghi đè IP, backend trực tiếp bỏ qua forwarded. Profile prod/production từ chối khởi động khi tắt xác minh hoặc thiếu Brevo. Java 21/H2 đạt 43/43.
+
 ## 30/12/2026 · T08/F20, F06, F03 · Tự lưu và thùng rác (API)
 - Flyway V19. PUT practice lưu câu hiện tại và lựa chọn theo đề cá nhân, nộp xóa nháp cùng giao dịch. PUT lecture bắt buộc version, autoSave không ghi chuỗi. Bản cũ trả 409.
 - GET /api/v1/courses/trash, POST /api/v1/courses/trash/{kind}/{id}/restore. Ẩn cả cây khỏi JPA và AI, giữ mục đã xóa riêng. Dọn hàng giờ sau 30 ngày.

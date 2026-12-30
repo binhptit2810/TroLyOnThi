@@ -189,6 +189,7 @@ public class AuthService {
         if (existing.getStatus() != UserStatus.ACTIVE) {
             throw new DisabledException("Account is disabled");
         }
+        if (existing.getRole() != UserRole.STUDENT) throw invalidReset();
         User verifiedUser = userService.markEmailVerified(userId);
         sessionService.establishSessionForUser(verifiedUser, httpRequest, httpResponse);
         return userService.toUserProfile(verifiedUser);
@@ -226,7 +227,12 @@ public class AuthService {
         if (optionalUser.isPresent()
                 && optionalUser.get().getRole() == UserRole.STUDENT
                 && optionalUser.get().getStatus() == UserStatus.ACTIVE) {
-            return emailOtpService.issueOtp(optionalUser.get(), OtpPurpose.RESET_PASSWORD, true);
+            try {
+                emailOtpService.issueOtp(optionalUser.get(), OtpPurpose.RESET_PASSWORD, true);
+            } catch (com.cohortprep.trolyonthi.common.TooManyRequestsException |
+                     com.cohortprep.trolyonthi.common.EmailDeliveryException ignored) {
+                // Do not reveal account-dependent cooldown or delivery status.
+            }
         }
         return new OtpDispatchResponse(
                 "Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi tới hộp thư của bạn.",
@@ -235,16 +241,19 @@ public class AuthService {
         );
     }
 
+    private com.cohortprep.trolyonthi.common.BadRequestException invalidReset() {
+        return new com.cohortprep.trolyonthi.common.BadRequestException("OTP_INVALID", "Mã không hợp lệ hoặc đã hết hạn.");
+    }
+
     public MessageResponse resetPassword(ResetPasswordRequest request) {
-        Long userId = emailOtpService.verifyAndConsumeOtp(
-                request.email(),
-                OtpPurpose.RESET_PASSWORD,
-                request.otp()
-        );
-        User existing = userService.getById(userId);
-        if (existing.getStatus() != UserStatus.ACTIVE) {
-            throw new DisabledException("Account is disabled");
+        Long userId;
+        try {
+            userId = emailOtpService.verifyAndConsumeOtp(request.email(), OtpPurpose.RESET_PASSWORD, request.otp());
+        } catch (com.cohortprep.trolyonthi.common.BadRequestException invalid) {
+            throw invalidReset();
         }
+        User existing = userService.getById(userId);
+        if (existing.getStatus() != UserStatus.ACTIVE || existing.getRole() != UserRole.STUDENT) throw invalidReset();
         String encodedPassword = passwordEncoder.encode(request.newPassword());
         userService.resetPasswordAndVerify(userId, encodedPassword);
         return new MessageResponse("Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.");

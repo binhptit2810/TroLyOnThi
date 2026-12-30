@@ -103,6 +103,9 @@ class TroLyOnThiIntegrationTests {
     private MockMvc mockMvc;
 
     @Autowired
+    private com.cohortprep.trolyonthi.auth.AuthRateLimiter limits;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     @Autowired
@@ -345,13 +348,20 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_VERIFIED"));
 
-        // Logout before password reset flow
-        mockMvc.perform(post("/api/v1/auth/logout")
-                        .session(verifiedSession)
-                        .cookie(csrf.cookie())
-                        .header("X-XSRF-TOKEN", csrf.token()))
-                .andExpect(status().isNoContent());
+        var another = mockMvc.perform(post("/api/v1/auth/login").cookie(csrf.cookie())
+                .header("X-XSRF-TOKEN", csrf.token()).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsBytes(Map.of("email", email, "password", "OldPassword123!"))))
+                .andExpect(status().isOk()).andReturn();
+        MockHttpSession secondary = (MockHttpSession) another.getRequest().getSession(false);
+        mockMvc.perform(post("/api/v1/account/password").session(verifiedSession).cookie(csrf.cookie())
+                .header("X-XSRF-TOKEN", csrf.token()).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsBytes(Map.of("currentPassword", "OldPassword123!",
+                        "newPassword", java.util.UUID.randomUUID().toString())))).andExpect(status().isOk());
+        assertThat(secondary.isInvalid()).isTrue();
+        mockMvc.perform(get("/api/v1/auth/me").session(verifiedSession)).andExpect(status().isOk());
 
+        // Reset the one-minute counters from registration before testing the recovery flow.
+        limits.reset();
         // 6. Forgot password -> Reset password with OTP
         CsrfContext resetCsrf = fetchCsrf();
         mockMvc.perform(post("/api/v1/auth/forgot-password")
@@ -361,6 +371,16 @@ class TroLyOnThiIntegrationTests {
                         .content("{\"email\":\"" + email + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cooldownSeconds").value(60));
+
+        String response = null;
+        for (var address : List.of(email, "absent@example.test")) {
+            String payload = mockMvc.perform(post("/api/v1/auth/forgot-password")
+                    .cookie(resetCsrf.cookie()).header("X-XSRF-TOKEN", resetCsrf.token())
+                    .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(Map.of("email", address))))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            if (response != null) assertThat(payload).isEqualTo(response);
+            response = payload;
+        }
 
         String resetOtp = capturingEmailSender.getLastOtp(email, OtpPurpose.RESET_PASSWORD);
         assertThat(resetOtp).matches("^\\d{6}$");
@@ -379,6 +399,7 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").isNotEmpty());
 
+        assertThat(verifiedSession.isInvalid()).isTrue();
         // Old password must fail (401); new password must succeed (200)
         mockMvc.perform(post("/api/v1/auth/login")
                         .cookie(resetCsrf.cookie())
@@ -976,14 +997,6 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.status").value("DISABLED"))
                 .andExpect(jsonPath("$.lockReason").value(reason));
 
-        mockMvc.perform(get("/api/v1/auth/me").session(sessionA))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"))
-                .andExpect(jsonPath("$.lockReason").doesNotExist());
-
-        mockMvc.perform(get("/api/v1/cohorts").session(sessionA))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"))
-                .andExpect(jsonPath("$.lockReason").doesNotExist());
         assertThat(sessionA.isInvalid()).isTrue();
         mockMvc.perform(get("/api/v1/admin/users").session(adminSession)
                         .param("search", "LAN.COHORT").param("role", "STUDENT").param("status", "DISABLED"))

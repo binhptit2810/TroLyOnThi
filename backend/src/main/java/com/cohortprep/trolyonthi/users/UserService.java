@@ -17,7 +17,10 @@ public class UserService {
     private final UserRepository userRepository;
     private final AuthProviderRepository authProviderRepository;
 
-    public UserService(UserRepository userRepository, AuthProviderRepository authProviderRepository) {
+    private final org.springframework.context.ApplicationEventPublisher events;
+
+    public UserService(org.springframework.context.ApplicationEventPublisher events, UserRepository userRepository, AuthProviderRepository authProviderRepository) {
+        this.events = events;
         this.userRepository = userRepository;
         this.authProviderRepository = authProviderRepository;
     }
@@ -256,10 +259,24 @@ public class UserService {
         authProviderRepository.flush();
     }
 
+    private User lockCredentials(Long id) {
+        return userRepository.lockCredentials(id).orElseThrow(() ->
+                new ResourceNotFoundException("USER_NOT_FOUND", "Không tìm thấy tài khoản."));
+    }
+
+    private void revoke(User user, jakarta.servlet.http.HttpSession keep) {
+        events.publishEvent(new com.cohortprep.trolyonthi.auth.LiveSessions.Revocation(
+                user.getId(), user.getSessionVersion(), keep));
+    }
+
     @Transactional
-    public User setLocalPassword(Long userId, String encodedPassword) {
-        User user = getById(userId);
+    public User setLocalPassword(Long userId, String encodedPassword, long version, jakarta.servlet.http.HttpSession keep) {
+        User user = lockCredentials(userId);
+        if (user.getSessionVersion() != version || user.getStatus() != UserStatus.ACTIVE) {
+            throw new ForbiddenException("SESSION_EXPIRED", "Phiên đã hết hạn. Hãy đăng nhập lại.");
+        }
         user.updatePasswordHash(encodedPassword);
+        revoke(user, keep);
         User saved = userRepository.saveAndFlush(user);
         ensureLocalProviderRow(saved);
         return saved;
@@ -303,8 +320,9 @@ public class UserService {
 
     @Transactional
     public User resetPasswordAndVerify(Long userId, String encodedPassword) {
-        User user = getById(userId);
+        User user = lockCredentials(userId);
         user.updatePasswordHash(encodedPassword);
+        revoke(user, null);
         user.markEmailVerified();
         User saved = userRepository.saveAndFlush(user);
         ensureLocalProviderRow(saved);
@@ -333,7 +351,7 @@ public class UserService {
 
     @Transactional
     public User updateStatus(Long actingAdminId, Long targetUserId, UserStatus newStatus, String lockReason) {
-        User target = getById(targetUserId);
+        User target = lockCredentials(targetUserId);
         if (target.getId().equals(actingAdminId) && newStatus != UserStatus.ACTIVE) {
             throw new ForbiddenException(
                     "CANNOT_DISABLE_SELF",
@@ -341,6 +359,7 @@ public class UserService {
             );
         }
         target.updateStatus(newStatus, lockReason);
+        if (newStatus == UserStatus.DISABLED) revoke(target, null);
         return userRepository.saveAndFlush(target);
     }
 

@@ -16,7 +16,6 @@ import com.cohortprep.trolyonthi.common.UnauthorizedException;
 import com.cohortprep.trolyonthi.users.AuthProvider;
 import com.cohortprep.trolyonthi.users.AuthProviderType;
 import com.cohortprep.trolyonthi.users.User;
-import com.cohortprep.trolyonthi.users.UserProfileResponse;
 import com.cohortprep.trolyonthi.users.UserRole;
 import com.cohortprep.trolyonthi.users.UserService;
 import com.cohortprep.trolyonthi.users.UserStatus;
@@ -65,7 +64,8 @@ public class AccountSecurityService {
         return emailOtpService.issueOtp(user, OtpPurpose.SET_PASSWORD, true);
     }
 
-    public UserProfileResponse setOrChangePassword(Long userId, SetPasswordRequest request) {
+    public User setOrChangePassword(Long userId, SetPasswordRequest request, long version,
+                                    jakarta.servlet.http.HttpSession session) {
         User user = requireActiveUser(userId);
 
         if (user.hasPassword()) {
@@ -95,8 +95,7 @@ public class AccountSecurityService {
         }
 
         String encoded = passwordEncoder.encode(request.newPassword());
-        User updated = userService.setLocalPassword(user.getId(), encoded);
-        return userService.toUserProfile(updated);
+        return userService.setLocalPassword(user.getId(), encoded, version, session);
     }
 
     public AccountAuthMethodsResponse linkGoogleWithIdToken(Long userId, LinkGoogleProviderRequest request) {

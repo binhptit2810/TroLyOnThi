@@ -18,10 +18,14 @@ public class AuthSessionService {
     private final SecurityContextRepository securityContextRepository;
     private final CookieCsrfTokenRepository csrfTokenRepository;
 
+    private final LiveSessions sessions;
+
     public AuthSessionService(
+            LiveSessions sessions,
             SecurityContextRepository securityContextRepository,
             CookieCsrfTokenRepository csrfTokenRepository
     ) {
+        this.sessions = sessions;
         this.securityContextRepository = securityContextRepository;
         this.csrfTokenRepository = csrfTokenRepository;
     }
@@ -56,6 +60,7 @@ public class AuthSessionService {
         SecurityContextHolder.setContext(context);
         securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
+        sessions.register(httpRequest.getSession(), (UserPrincipal) authentication.getPrincipal());
         rotateCsrfToken(httpRequest, httpResponse);
     }
 

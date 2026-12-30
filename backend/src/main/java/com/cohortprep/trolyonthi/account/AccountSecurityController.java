@@ -25,10 +25,17 @@ public class AccountSecurityController {
     private final AccountSecurityService accountSecurityService;
     private final AuthRateLimiter rateLimiter;
 
+    private final com.cohortprep.trolyonthi.auth.AuthSessionService sessions;
+    private final com.cohortprep.trolyonthi.users.UserService users;
+
     public AccountSecurityController(
+            com.cohortprep.trolyonthi.auth.AuthSessionService sessions,
+            com.cohortprep.trolyonthi.users.UserService users,
             AccountSecurityService accountSecurityService,
             AuthRateLimiter rateLimiter
     ) {
+        this.sessions = sessions;
+        this.users = users;
         this.accountSecurityService = accountSecurityService;
         this.rateLimiter = rateLimiter;
     }
@@ -43,7 +50,7 @@ public class AccountSecurityController {
             @AuthenticationPrincipal UserPrincipal principal,
             HttpServletRequest request
     ) {
-        rateLimiter.checkLimit(request, "account_reauth_otp");
+        rateLimiter.otp(request, principal.getEmail(), true);
         return accountSecurityService.sendSetPasswordReauthOtp(principal.getId());
     }
 
@@ -51,10 +58,15 @@ public class AccountSecurityController {
     public UserProfileResponse setOrChangePassword(
             @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody SetPasswordRequest body,
+            jakarta.servlet.http.HttpServletResponse response,
             HttpServletRequest request
     ) {
         rateLimiter.checkLimit(request, "account_password");
-        return accountSecurityService.setOrChangePassword(principal.getId(), body);
+        if (body.otp() != null) rateLimiter.otp(request, principal.getEmail(), false);
+        var updated = accountSecurityService.setOrChangePassword(principal.getId(), body,
+                principal.getSessionVersion(), request.getSession(false));
+        sessions.establishSessionForUser(updated, request, response);
+        return users.toUserProfile(updated);
     }
 
     @PostMapping("/providers/google/link")

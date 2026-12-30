@@ -16,6 +16,9 @@ public class UserPrincipal implements UserDetails {
     private static final long serialVersionUID = 1L;
 
     private final Long id;
+    private final long sessionVersion;
+
+    public long getSessionVersion() { return sessionVersion; }
     private final String email;
     private final String displayName;
     private final String passwordHash;
@@ -24,6 +27,7 @@ public class UserPrincipal implements UserDetails {
 
     public UserPrincipal(User user) {
         this.id = user.getId();
+        this.sessionVersion = user.getSessionVersion();
         this.email = user.getEmail();
         this.displayName = user.getDisplayName();
         this.passwordHash = user.getPasswordHash();

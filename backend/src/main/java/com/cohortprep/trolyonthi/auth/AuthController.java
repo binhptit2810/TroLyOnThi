@@ -66,6 +66,7 @@ public class AuthController {
             HttpServletRequest httpRequest
     ) {
         rateLimiter.checkLimit(httpRequest, "auth_register");
+        rateLimiter.otp(httpRequest, request.email(), true);
         UserProfileResponse profile = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(profile);
     }
@@ -97,6 +98,7 @@ public class AuthController {
             HttpServletResponse httpResponse
     ) {
         rateLimiter.checkLimit(httpRequest, "auth_verify_email");
+        rateLimiter.otp(httpRequest, request.email(), false);
         return authService.verifyEmail(request, httpRequest, httpResponse);
     }
 
@@ -106,6 +108,7 @@ public class AuthController {
             HttpServletRequest httpRequest
     ) {
         rateLimiter.checkLimit(httpRequest, "auth_resend_otp");
+        rateLimiter.otp(httpRequest, request.email(), true);
         return authService.resendVerificationOtp(request);
     }
 
@@ -115,6 +118,7 @@ public class AuthController {
             HttpServletRequest httpRequest
     ) {
         rateLimiter.checkLimit(httpRequest, "auth_forgot_password");
+        rateLimiter.otp(httpRequest, request.email(), true);
         return authService.requestPasswordReset(request);
     }
 
@@ -124,6 +128,7 @@ public class AuthController {
             HttpServletRequest httpRequest
     ) {
         rateLimiter.checkLimit(httpRequest, "auth_reset_password");
+        rateLimiter.otp(httpRequest, request.email(), false);
         return authService.resetPassword(request);
     }
 

@@ -21,21 +21,23 @@ public class ActiveSessionGuard implements WebMvcConfigurer, HandlerInterceptor 
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(this).addPathPatterns("/api/v1/**").excludePathPatterns("/api/v1/auth/**");
+        registry.addInterceptor(this).addPathPatterns("/api/v1/**");
     }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         // The principal is a snapshot from login. Recheck before accessing protected data.
         var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication != null && authentication.getPrincipal() instanceof UserPrincipal principal
-                && !users.isActive(principal.getId())) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof UserPrincipal principal)) return true;
+        var user = users.getById(principal.getId());
+        boolean disabled = user.getStatus() != com.cohortprep.trolyonthi.users.UserStatus.ACTIVE;
+        if (disabled || user.getSessionVersion() != principal.getSessionVersion() || user.getRole() != principal.getRole()) {
             SecurityContextHolder.clearContext();
             var session = request.getSession(false);
-            if (session != null) {
-                session.invalidate();
-            }
-            throw new DisabledException("Account is disabled");
+            if (session != null) session.invalidate();
+            if (disabled) throw new DisabledException("Account is disabled");
+            throw new com.cohortprep.trolyonthi.common.UnauthorizedException(
+                    "SESSION_EXPIRED", "Phiên đã hết hạn. Hãy đăng nhập lại.");
         }
         return true;
     }

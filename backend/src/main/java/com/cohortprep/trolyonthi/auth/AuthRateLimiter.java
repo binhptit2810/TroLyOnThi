@@ -29,8 +29,16 @@ public class AuthRateLimiter {
         if (!properties.isEnabled() || maxRequestsPerMinute <= 0) {
             return;
         }
-        String clientIp = resolveClientIp(request);
-        String key = action + "::" + clientIp;
+        consume(action + "::" + resolveClientIp(request), maxRequestsPerMinute);
+    }
+
+    public void otp(HttpServletRequest request, String email, boolean send) {
+        String action = send ? "otp-send:" : "otp-check:";
+        consume(action + "ip:" + resolveClientIp(request), send ? 20 : 30);
+        consume(action + "email:" + com.cohortprep.trolyonthi.users.UserService.normalizeEmail(email), send ? 3 : 6);
+    }
+
+    private void consume(String key, int maxRequestsPerMinute) {
         long now = Instant.now().toEpochMilli();
         long cutoff = now - WINDOW_MILLIS;
 
@@ -72,14 +80,6 @@ public class AuthRateLimiter {
     private String resolveClientIp(HttpServletRequest request) {
         if (request == null) {
             return "unknown";
-        }
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (StringUtils.hasText(forwarded)) {
-            int comma = forwarded.indexOf(',');
-            String first = comma > 0 ? forwarded.substring(0, comma) : forwarded;
-            if (StringUtils.hasText(first)) {
-                return first.trim();
-            }
         }
         String remote = request.getRemoteAddr();
         return StringUtils.hasText(remote) ? remote : "unknown";

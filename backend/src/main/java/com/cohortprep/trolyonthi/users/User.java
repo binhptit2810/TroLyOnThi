@@ -15,6 +15,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "users")
 public class User {
 
@@ -43,6 +44,10 @@ public class User {
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "status", nullable = false, length = 32)
     private UserStatus status;
+
+    private long sessionVersion;
+
+    public long getSessionVersion() { return sessionVersion; }
 
     @Column(name = "lock_reason", length = 500)
     private String lockReason;
@@ -153,6 +158,7 @@ public class User {
     }
 
     public void updateStatus(UserStatus status, String lockReason) {
+        if (status == UserStatus.DISABLED) sessionVersion++;
         this.status = status;
         this.lockReason = status == UserStatus.DISABLED && lockReason != null && !lockReason.isBlank()
                 ? lockReason.strip() : null;
@@ -174,6 +180,7 @@ public class User {
     }
 
     public void updatePasswordHash(String passwordHash) {
+        sessionVersion++;
         this.passwordHash = passwordHash;
     }
 
