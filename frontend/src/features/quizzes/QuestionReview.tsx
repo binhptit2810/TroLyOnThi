@@ -10,9 +10,10 @@ interface Props {
   onRemove?: () => void;
   editableSource?: boolean;
   reference?: boolean;
+  optionalExplanation?: boolean;
 }
 
-export function QuestionReview({ question, number, sourceName, selected, onEdit, onRemove, editableSource, reference }: Props) {
+export function QuestionReview({ question, number, sourceName, selected, onEdit, onRemove, editableSource, reference, optionalExplanation }: Props) {
   const q = question;
   return (
     <article className="card quiz-panel quiz-question">
@@ -26,7 +27,7 @@ export function QuestionReview({ question, number, sourceName, selected, onEdit,
             {selected < 0 ? 'Bỏ trống' : selected === q.correctIndex ? 'Trả lời đúng' : 'Trả lời sai'}
           </span>
         )}
-        {onRemove && <button className="btn btn-danger-outline btn-sm" onClick={onRemove}>
+        {onRemove && <button type="button" className="btn btn-danger-outline btn-sm" onClick={onRemove}>
           <Trash2 size={15} /> Bỏ câu
         </button>}
       </div>
@@ -52,11 +53,11 @@ export function QuestionReview({ question, number, sourceName, selected, onEdit,
       ))}
       {onEdit ? (
         <label className="form-field">
-          <span className="form-label">Lời giải</span>
+          <span className="form-label">Lời giải{optionalExplanation && ' (tùy chọn)'}</span>
           <textarea className="form-input" rows={3} maxLength={1200} value={q.explanation}
             onChange={e => onEdit({ ...q, explanation: e.target.value })} />
         </label>
-      ) : <p><strong>Lời giải · </strong>{q.explanation}</p>}
+      ) : q.explanation && <p><strong>Lời giải · </strong>{q.explanation}</p>}
       {editableSource && onEdit ? (
         <label className="form-field">
           <span className="form-label">Nguồn tham khảo</span>
@@ -64,7 +65,7 @@ export function QuestionReview({ question, number, sourceName, selected, onEdit,
             placeholder="Tên tài liệu và trang hoặc đoạn trích, từ 10 ký tự"
             onChange={e => onEdit({ ...q, quote: e.target.value })} />
         </label>
-      ) : <blockquote><strong>{reference ? 'Nguồn tham khảo' : 'Trích từ bài giảng'}{sourceName && ' · ' + sourceName}</strong><br />“{q.quote}”</blockquote>}
+      ) : q.quote && <blockquote><strong>{reference ? 'Nguồn tham khảo' : 'Trích từ bài giảng'}{sourceName && ' · ' + sourceName}</strong><br />“{q.quote}”</blockquote>}
     </article>
   );
 }

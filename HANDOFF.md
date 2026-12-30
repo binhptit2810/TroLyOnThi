@@ -430,3 +430,4 @@ Mục 10 là lịch sử trước khi triển khai hai task này. Tìm theo mã 
 
 - V18 thêm môn, mã đề gốc và cờ ngừng sử dụng. POST /quizzes/manual, PUT và DELETE /quizzes/{id}. Sửa trả ID mới, giữ nguyên bản câu hỏi gắn với lượt cũ. Xóa khỏi thư viện không xóa lịch sử. Đề thủ công 1–10 câu, môn và lời giải tùy chọn.
 - Bản sửa chỉ thay bản công bố khi tác giả gửi lại và admin duyệt. DELETE /community/submissions/{id} gỡ bản đã gửi riêng biệt. Kiểm thử Java 21/H2 đạt 41/41, gồm kiểm tra khác chủ, điểm và đáp án sau sửa/xóa, duyệt lại và thu hồi. Chờ giao diện và MySQL. Chỉ commit cục bộ theo yêu cầu.
+- Giao diện Kho đề có tìm tên không dấu, lọc môn, tạo thủ công, sửa, xóa có xác nhận. Đề đã gửi hỗ trợ rút hoặc gỡ bản công bố. Lịch sử đề cá nhân cũ dẫn về đúng thư viện. Typecheck và build đạt, cảnh báo Vite 858,63 kB. Xem README cho quy trình.

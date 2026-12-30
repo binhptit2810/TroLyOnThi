@@ -7,7 +7,8 @@ import { useToast } from '../../shared/components/ToastProvider';
 import { QuestionReview } from './QuestionReview';
 import { QuizLoader } from './QuizLoader';
 import { getQuiz, type Question } from './quizApi';
-import { browse, openCommunity, preview, reviseQuiz, shareQuiz, submissions, type Submission } from './communityApi';
+import { browse, openCommunity, preview, reviseQuiz, shareQuiz, submissions, withdraw, type Submission } from './communityApi';
+import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
 import '../cohorts/bank.css';
 
 export const statusLabels = {
@@ -73,7 +74,8 @@ export function CommunityDialog(props: DialogProps) {
             </label>
           </> : <h3>{title}</h3>}
           {!questions.length && !error && <p role="status">Đang tải câu hỏi…</p>}
-          {questions.map((question, i) => <QuestionReview key={i} number={i + 1} question={question}
+          {mode === 'share' && <p className="quiz-notice">Nếu đã chia sẻ đề này, bản mới thay bản chờ duyệt. Bản công bố chỉ đổi khi quản trị viên duyệt lại.</p>}
+          {questions.map((question, i) => <QuestionReview key={i} number={i + 1} question={question} optionalExplanation
             onEdit={mode === 'edit' ? updated => setQuestions(old => old.map((q, j) => j === i ? updated : q)) : undefined} />)}
         </fieldset>
       </div>
@@ -102,6 +104,8 @@ export function CommunityBank() {
   const mine = params.get('mine') === '1';
   const [revision, setRevision] = useState(0);
   const [editing, setEditing] = useState<Submission>();
+  const [removing, setRemoving] = useState<Submission>();
+  const notify = useToast();
   return <div className="quiz-page section-stack bank-page">
     <header className="page-header banner-book tint-sky">
       <div><h1 className="page-title">Kho đề cộng đồng</h1>
@@ -126,9 +130,20 @@ export function CommunityBank() {
           </div>
           <span className={'bank-status bank-status-' + item.status}>{statusLabels[item.status]}</span>
           {item.editable && <button className="btn btn-secondary btn-sm" onClick={() => setEditing(item)}>Sửa và gửi lại</button>}
+          {item.status !== 'HIDDEN' && <button className="btn btn-danger-outline btn-sm" onClick={() => setRemoving(item)}>
+            {item.status === 'PUBLISHED' ? 'Gỡ khỏi cộng đồng' : 'Rút bản gửi'}
+          </button>}
         </article>)}
       </section>}
     </QuizLoader> : <Catalogue />}
+    {removing && <ConfirmDialog title={removing.status === 'PUBLISHED' ? 'Gỡ khỏi cộng đồng?' : 'Rút bản gửi?'}
+      description={'Gỡ bản “' + removing.title + '”. Đề cá nhân và kết quả đã nộp vẫn được giữ. Các bản gửi khác không thay đổi.'}
+      confirmLabel="Xác nhận gỡ" onClose={() => setRemoving(undefined)}
+      onConfirm={async () => {
+        await withdraw(removing.id);
+        notify('Đã gỡ bản gửi.');
+        setRevision(v => v + 1);
+      }} />}
     {editing && <CommunityDialog mode="edit" item={editing} id={editing.id} title={editing.title}
       onSent={() => setRevision(v => v + 1)} onClose={() => setEditing(undefined)} />}
   </div>;

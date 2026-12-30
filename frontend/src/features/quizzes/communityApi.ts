@@ -20,6 +20,7 @@ export interface Submission {
 }
 
 const base = '/api/v1/community';
+export const withdraw = (id: number) => apiRequest<void>(base + '/submissions/' + id, { method: 'DELETE' });
 export const submissions = (signal: AbortSignal) =>
   apiRequest<Submission[]>(base + '/submissions', { signal });
 export const shareQuiz = (quizId: number) =>

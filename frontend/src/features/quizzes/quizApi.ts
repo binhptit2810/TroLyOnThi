@@ -17,6 +17,7 @@ export interface Question {
 
 export interface QuizSummary {
   id: number;
+  courseId: number | null;
   bankCohortId?: number | null;
   community: boolean;
   title: string;
@@ -31,6 +32,11 @@ interface Selection {
 }
 
 const base = '/api/v1/quizzes';
+export const savePersonal = (id: number | undefined, title: string, courseId: number | null, questions: Question[]) =>
+  apiRequest<QuizSummary>(id ? base + '/' + id : base + '/manual', {
+    method: id ? 'PUT' : 'POST', body: { title, courseId, draft: { questions } },
+  });
+export const deletePersonal = (id: number) => apiRequest<void>(base + '/' + id, { method: 'DELETE' });
 export const listModels = (signal: AbortSignal) => apiRequest<Model[]>(base + '/models', { signal });
 export const listQuizzes = (signal: AbortSignal) => apiRequest<QuizSummary[]>(base, { signal });
 export const getQuiz = (id: number, signal?: AbortSignal) =>

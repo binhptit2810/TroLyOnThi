@@ -91,7 +91,7 @@ docker compose up --build -d
 Luồng khởi động tự động:
 1. Container `mysql` (`mysql:8.4`) khởi tạo database `cohortprep`, tài khoản ứng dụng riêng và gắn named volume `mysql_data` vào `/var/lib/mysql`.
 2. Health check xác nhận tài khoản ứng dụng kết nối được tới MySQL trước khi `backend` khởi động.
-3. `backend` chạy migration Flyway từ `V1` đến `V17`, kiểm tra schema bằng Hibernate `ddl-auto=validate` và khởi tạo tài khoản quản trị mẫu nếu bật cấu hình tương ứng.
+3. `backend` chạy migration Flyway từ `V1` đến `V18`, kiểm tra schema bằng Hibernate `ddl-auto=validate` và khởi tạo tài khoản quản trị mẫu nếu bật cấu hình tương ứng.
 4. `frontend` (Nginx) phục vụ giao diện React và chuyển tiếp `/api/*` sang `backend:8080`.
 
 ### Bước 3: Mở giao diện và kiểm tra
@@ -217,6 +217,12 @@ Flyway V9 giữ nguyên ID bài và các liên kết cũ, gom chương có sẵn
 | `POST /quizzes` tại gốc `/api/v1` | Lưu title, courseId, chapterId và draft.questions sau khi kiểm tra lại nguồn. |
 | `GET /api/v1/quizzes`, `GET /api/v1/quizzes/{id}` | Danh sách và chi tiết đề của cá nhân. |
 
+### Quản lý đề cá nhân
+
+- Vào [Kho đề cá nhân](http://localhost:3000/question-bank), tìm theo tên có hoặc không dấu, lọc theo môn hoặc **Chưa phân môn**. Chọn **Tạo đề thủ công** để tự soạn 1–10 câu không cần AI. Mỗi câu cần bốn phương án khác nhau và đúng một đáp án. Môn học và lời giải có thể bỏ trống.
+- **Sửa** cho phép đổi tên, thêm, bớt và chỉnh câu hỏi. **Lưu đề** tạo một phiên bản mới. Các kết quả cũ giữ nguyên câu hỏi, điểm và lời giải. **Xóa** gỡ đề khỏi thư viện cá nhân. Các phiên bản cũ vẫn mở được qua Lịch sử nhưng không nhận lượt làm mới.
+- API học viên dưới `/api/v1/quizzes` gồm `POST /manual`, `PUT /{id}` và `DELETE /{id}`. Tạo và sửa dùng `title`, `draft.questions`, tùy chọn `courseId` khi tạo. Dùng ID mới trả về sau khi sửa.
+
 ### Luyện lại đề cá nhân (T17, T19)
 
 Vào [Kho đề](http://localhost:3000/question-bank) → **Làm bài**. Bạn cũng có thể bắt đầu ngay sau khi lưu đề ở trang Tạo đề AI. Mỗi câu chọn một đáp án, có thể đổi, bỏ chọn và chuyển câu. Chỉ khi xác nhận nộp, máy chủ mới chấm và lưu lượt. Câu bỏ trống không có điểm. Điểm thang 10 được làm tròn tới một chữ số thập phân. Rời trang trước khi nộp sẽ mất lựa chọn.
@@ -251,13 +257,14 @@ Các yêu cầu POST và PUT cần CSRF. Khi rời lớp, người học mất q
 ### Chia sẻ cả đề cá nhân lên cộng đồng
 
 1. Vào [Kho đề cá nhân](http://localhost:3000/question-bank), chọn **Gửi lên cộng đồng**. Đọc lại tên đề, toàn bộ câu hỏi, phương án, đáp án, lời giải và trích dẫn trước khi xác nhận. Hãy kiểm tra trích dẫn có chứa thông tin riêng tư hay không.
-2. Ứng dụng tạo một bản gửi riêng. Quản trị viên xem bản gửi và tên hiển thị của tác giả. Bài giảng gốc và lịch sử làm bài vẫn riêng tư. Mỗi đề cá nhân chỉ được gửi một lần. Không thể gửi lại bản luyện tập lấy từ kho lớp hoặc kho cộng đồng.
+2. Ứng dụng tạo một bản gửi riêng. Quản trị viên xem bản gửi và tên hiển thị của tác giả. Bài giảng gốc và lịch sử làm bài vẫn riêng tư. Mỗi phiên bản được gửi một lần. Bản gửi mới thay bản chờ duyệt, chỉ thay bản đã công bố khi admin duyệt. Không thể gửi lại bản luyện tập lấy từ kho lớp hoặc kho cộng đồng.
 3. Theo dõi [Đề đã gửi](http://localhost:3000/question-bank?tab=community&mine=1). Khi có góp ý, chọn **Sửa và gửi lại** để sửa bản gửi, giữ nguyên trích dẫn và số câu. Đề cá nhân ban đầu vẫn giữ nguyên.
 4. Khi quản trị viên duyệt cả đề, mọi học viên đã đăng nhập có thể tìm kiếm, xem đáp án, làm bài và làm lại trong [Kho đề cộng đồng](http://localhost:3000/question-bank?tab=community). Danh sách chung chỉ hiện tên đề, số câu và ngày công bố.
 
 | API dưới `/api/v1/community` | Quyền học viên đã đăng nhập |
 |---|---|
 | `POST /submissions` | Gửi `quizId` của đề cá nhân thuộc người gửi và `confirmed: true`. |
+| `DELETE /submissions/{id}` | Chủ bản gửi chọn **Gỡ khỏi cộng đồng** hoặc **Rút bản gửi** trong Đề đã gửi. Thao tác chỉ áp dụng cho bản được chọn, độc lập với xóa đề cá nhân. |
 | `GET /submissions`, `PUT /submissions/{id}` | Xem trạng thái các đề của mình, gửi lại bản cần sửa với `revision`, `title` và `draft.questions`. |
 | `GET /sets`, `GET /sets/{id}` | Tìm theo `search`, phân trang bằng `page` từ 0, xem nội dung đề đã công bố. |
 | `POST /sets/{id}/open` | Mở bản luyện tập riêng theo học viên và phiên bản đề để dùng API luyện tập. |
