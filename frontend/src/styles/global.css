@@ -3378,3 +3378,9 @@ html:has(dialog[open]) { overflow: hidden; }
   .practice-main .practice-option { gap: 9px; padding: 9px; }
   .practice-row .quiz-actions { gap: 7px; }
 }
+
+.admin-enrollment { display: grid; gap: 12px; font-size: 14px; overflow-wrap: anywhere; }
+.admin-enrollment p { margin: 0; }
+.admin-enrollment code { user-select: all; font-size: 14px; color: #1b387e; }
+.admin-enrollment > code { padding: 12px; border-radius: 12px; background: #edf2ff; }
+.admin-enrollment > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(176px,1fr)); gap: 8px; }

@@ -16,20 +16,22 @@ public class LiveSessions {
     public void register(HttpSession session, UserPrincipal principal) {
         var entry = new Entry(principal.getId(), principal.getSessionVersion());
         session.setAttribute(LiveSessions.class.getName(), new HttpSessionBindingListener() {
+            @Override public void valueBound(HttpSessionBindingEvent event) {
+                active.put(event.getSession(), entry);
+            }
             @Override public void valueUnbound(HttpSessionBindingEvent event) {
                 active.remove(event.getSession(), entry);
             }
         });
-        active.put(session, entry);
     }
 
     // Only revoke on commit. The database version also protects sessions on other instances.
     @TransactionalEventListener
     public void revoke(Revocation event) {
         active.forEach((session, entry) -> {
-            if (entry.user() != event.user() || entry.version() >= event.version() || session == event.keep()) return;
+            if (entry.user() != event.user() || entry.version() >= event.version()) return;
             try {
-                session.invalidate();
+                if (event.keep() == null || !session.getId().equals(event.keep().getId())) session.invalidate();
             } catch (IllegalStateException expired) {
                 active.remove(session, entry);
             }

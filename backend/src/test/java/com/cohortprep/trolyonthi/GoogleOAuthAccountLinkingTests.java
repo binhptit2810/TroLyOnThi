@@ -151,6 +151,8 @@ class GoogleOAuthAccountLinkingTests {
 
     @Autowired
     private ObjectMapper objectMapper;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Autowired
     private TestRsaKeys rsaKeys;
@@ -763,13 +765,8 @@ class GoogleOAuthAccountLinkingTests {
 
         // Admin disables User A -> Google login for User A MUST be rejected (TC14)
         CsrfContext csrfAdmin = fetchCsrf();
-        MvcResult adminLogin = mockMvc.perform(post("/api/v1/auth/admin/login")
-                        .cookie(csrfAdmin.cookie())
-                        .header("X-XSRF-TOKEN", csrfAdmin.token())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"admin@cohortprep.local\",\"password\":\"AdminTestPassword123!\"}"))
-                .andExpect(status().isOk())
-                .andReturn();
+        MvcResult adminLogin = com.cohortprep.trolyonthi.auth.AdminLoginFixture.login(mockMvc, objectMapper,
+                jdbc, csrfAdmin.cookie(), csrfAdmin.token(), false);
         MockHttpSession adminSession = (MockHttpSession) adminLogin.getRequest().getSession(false);
         mockMvc.perform(get("/api/v1/pet").session(adminSession)).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/v1/study-streak").session(adminSession)).andExpect(status().isForbidden());

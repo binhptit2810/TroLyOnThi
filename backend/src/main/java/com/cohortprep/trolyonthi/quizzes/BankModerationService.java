@@ -23,9 +23,12 @@ public class BankModerationService {
     private final CohortMemberRepository members;
     private final CommunityQuizRepository sets;
     private final CommunityService community;
+    private final com.cohortprep.trolyonthi.admin.AdminAudit audit;
 
     BankModerationService(CohortQuestionRepository questions, QuestionReportRepository reports,
-                          CohortMemberRepository members, CommunityQuizRepository sets, CommunityService community) {
+                          CohortMemberRepository members, CommunityQuizRepository sets, CommunityService community,
+                          com.cohortprep.trolyonthi.admin.AdminAudit audit) {
+        this.audit = audit;
         this.questions = questions;
         this.reports = reports;
         this.members = members;
@@ -106,8 +109,10 @@ public class BankModerationService {
             }
             feedback = data.feedback().strip();
         }
-        if (cohortId == null) community.review(user.getId(), id, data.revision(), feedback);
-        else lock(cohortId, id, data.revision(), "PENDING").review(user.getId(), feedback);
+        if (cohortId == null) {
+            community.review(user.getId(), id, data.revision(), feedback);
+            audit.record(user.getId(), data.decision().name(), id);
+        } else lock(cohortId, id, data.revision(), "PENDING").review(user.getId(), feedback);
     }
 
     // A membership read can precede the question lock. Re-read reports committed while waiting.
@@ -138,6 +143,7 @@ public class BankModerationService {
             }
             case KEEP -> { /* The reports were reviewed and the question is correct. */ }
         }
+        if (cohortId == null) audit.record(user.getId(), data.resolution().name(), id);
         open.forEach(report -> report.resolve(user.getId(), data.resolution()));
     }
 }

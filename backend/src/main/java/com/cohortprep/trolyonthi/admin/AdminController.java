@@ -23,8 +23,16 @@ public class AdminController {
 
     private final AdminService adminService;
 
-    public AdminController(AdminService adminService) {
+    private final AdminAudit audit;
+
+    public AdminController(AdminService adminService, AdminAudit audit) {
+        this.audit = audit;
         this.adminService = adminService;
+    }
+
+    @GetMapping("/audit")
+    public List<AdminAudit.Entry> audit(@RequestParam(required = false) Long before) {
+        return audit.recent(before == null ? Long.MAX_VALUE : before);
     }
 
     @GetMapping("/overview")

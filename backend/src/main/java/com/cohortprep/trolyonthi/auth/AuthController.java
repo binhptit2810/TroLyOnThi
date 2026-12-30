@@ -81,6 +81,12 @@ public class AuthController {
         return authService.login(request, httpRequest, httpResponse);
     }
 
+    @PostMapping("/admin/challenge")
+    public AdminFactor.Setup challenge(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        rateLimiter.checkLimit(httpRequest, "auth_admin_login");
+        return authService.adminChallenge(request, httpRequest);
+    }
+
     @PostMapping("/admin/login")
     public UserProfileResponse loginAdmin(
             @Valid @RequestBody LoginRequest request,
@@ -88,6 +94,7 @@ public class AuthController {
             HttpServletResponse httpResponse
     ) {
         rateLimiter.checkLimit(httpRequest, "auth_admin_login");
+        if (request.code() != null) rateLimiter.adminFactor(httpRequest, request.email());
         return authService.loginAdmin(request, httpRequest, httpResponse);
     }
 

@@ -44,7 +44,10 @@ public class AuthService {
     private final String sessionCookieName;
     private final boolean cookieSecure;
 
+    private final AdminFactor factor;
+
     public AuthService(
+            AdminFactor factor,
             UserService userService,
             PasswordEncoder passwordEncoder,
             AuthenticationManager authenticationManager,
@@ -55,6 +58,7 @@ public class AuthService {
             @Value("${server.servlet.session.cookie.name:COHORTPREP_SESSION}") String sessionCookieName,
             @Value("${server.servlet.session.cookie.secure:false}") boolean cookieSecure
     ) {
+        this.factor = factor;
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
@@ -96,7 +100,14 @@ public class AuthService {
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
-        return authenticateForRole(request, UserRole.STUDENT, httpRequest, httpResponse);
+        var user = authenticateForRole(request, UserRole.STUDENT);
+        sessionService.establishSessionForUser(user, httpRequest, httpResponse);
+        return userService.toUserProfile(user);
+    }
+
+    public AdminFactor.Setup adminChallenge(LoginRequest request, HttpServletRequest httpRequest) {
+        var user = authenticateForRole(request, UserRole.ADMIN);
+        return factor.begin(new UserPrincipal(user), httpRequest);
     }
 
     public UserProfileResponse loginAdmin(
@@ -104,15 +115,13 @@ public class AuthService {
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
-        return authenticateForRole(request, UserRole.ADMIN, httpRequest, httpResponse);
+        var user = authenticateForRole(request, UserRole.ADMIN);
+        factor.verify(new UserPrincipal(user), request.code(), httpRequest);
+        sessionService.establishSessionForUser(user, httpRequest, httpResponse);
+        return userService.toUserProfile(user);
     }
 
-    private UserProfileResponse authenticateForRole(
-            LoginRequest request,
-            UserRole requiredRole,
-            HttpServletRequest httpRequest,
-            HttpServletResponse httpResponse
-    ) {
+    private User authenticateForRole(LoginRequest request, UserRole requiredRole) {
         String normalizedEmail = UserService.normalizeEmail(request.email());
 
         // Kiểm tra trước tài khoản chỉ dùng Google (password_hash = null) để tránh BCrypt warning và báo lỗi đồng nhất
@@ -159,8 +168,10 @@ public class AuthService {
             );
         }
 
-        sessionService.establishSession(authentication, httpRequest, httpResponse);
-        return userService.toUserProfile(user);
+        if (principal.getSessionVersion() != user.getSessionVersion()) {
+            throw new UnauthorizedException("INVALID_CREDENTIALS", "Vui lòng đăng nhập lại.");
+        }
+        return user;
     }
 
     public UserProfileResponse verifyEmail(
@@ -189,7 +200,9 @@ public class AuthService {
         if (existing.getStatus() != UserStatus.ACTIVE) {
             throw new DisabledException("Account is disabled");
         }
-        if (existing.getRole() != UserRole.STUDENT) throw invalidReset();
+        if (existing.getRole() != UserRole.STUDENT) {
+            throw new ForbiddenException("VERIFICATION_NOT_ALLOWED", "Không thể xác minh tài khoản.");
+        }
         User verifiedUser = userService.markEmailVerified(userId);
         sessionService.establishSessionForUser(verifiedUser, httpRequest, httpResponse);
         return userService.toUserProfile(verifiedUser);

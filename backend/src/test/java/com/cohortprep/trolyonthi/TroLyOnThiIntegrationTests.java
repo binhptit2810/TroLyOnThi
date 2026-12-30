@@ -120,6 +120,32 @@ class TroLyOnThiIntegrationTests {
     @Autowired
     private CapturingEmailSender capturingEmailSender;
 
+    @Test
+    void everyProtectedRouteRejectsAnonymousRequests(
+            @Autowired @org.springframework.beans.factory.annotation.Qualifier("requestMappingHandlerMapping")
+            org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping registry) throws Exception {
+        var csrf = fetchCsrf();
+        var publicPaths = java.util.Set.of("health", "auth/csrf", "auth/register", "auth/login",
+                "auth/admin/challenge", "auth/admin/login", "auth/logout", "auth/verify-email", "auth/resend-otp",
+                "auth/forgot-password", "auth/reset-password", "auth/oauth/providers", "auth/oauth/google/authorize",
+                "auth/oauth/google/callback", "auth/oauth/google/token", "auth/oauth/google/link-challenge/{token}",
+                "auth/oauth/google/link/confirm");
+        int checked = 0;
+        for (var route : registry.getHandlerMethods().keySet()) {
+            for (String pattern : route.getPatternValues()) {
+                if (!pattern.startsWith("/api/v1/") || publicPaths.contains(pattern.substring(8))) continue;
+                String path = pattern.replaceAll("[{][^}]+[}]", "1");
+                for (var method : route.getMethodsCondition().getMethods()) {
+                    mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .request(method.asHttpMethod(), path).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token()))
+                            .andExpect(status().isUnauthorized());
+                    checked++;
+                }
+            }
+        }
+        assertThat(checked).isGreaterThan(40);
+    }
+
     private record CsrfContext(Cookie cookie, String token) {
     }
 
@@ -215,21 +241,8 @@ class TroLyOnThiIntegrationTests {
         assertThat(rejectedStudentPortal.getRequest().getSession(false)).isNull();
 
         // Admin login via dedicated /api/v1/auth/admin/login succeeds
-        MvcResult loginRes = mockMvc.perform(post("/api/v1/auth/admin/login")
-                        .cookie(csrf.cookie())
-                        .header("X-XSRF-TOKEN", csrf.token())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "email": "  admin@cohortprep.local ",
-                                  "password": "AdminTestPassword123!"
-                                }
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("ADMIN"))
-                .andExpect(jsonPath("$.emailVerified").value(true))
-                .andExpect(jsonPath("$.passwordHash").doesNotExist())
-                .andReturn();
+        MvcResult loginRes = com.cohortprep.trolyonthi.auth.AdminLoginFixture.login(mockMvc, objectMapper,
+                jdbc, csrf.cookie(), csrf.token(), true);
 
         MockHttpSession adminSession = (MockHttpSession) loginRes.getRequest().getSession(false);
         assertThat(adminSession).isNotNull();
@@ -892,13 +905,8 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(status().isForbidden());
 
         CsrfContext csrfAdmin = fetchCsrf();
-        MvcResult loginAdmin = mockMvc.perform(post("/api/v1/auth/admin/login")
-                        .cookie(csrfAdmin.cookie())
-                        .header("X-XSRF-TOKEN", csrfAdmin.token())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"admin@cohortprep.local\",\"password\":\"AdminTestPassword123!\"}"))
-                .andExpect(status().isOk())
-                .andReturn();
+        MvcResult loginAdmin = com.cohortprep.trolyonthi.auth.AdminLoginFixture.login(mockMvc, objectMapper,
+                jdbc, csrfAdmin.cookie(), csrfAdmin.token(), false);
         MockHttpSession adminSession = (MockHttpSession) loginAdmin.getRequest().getSession(false);
         long adminId = objectMapper.readTree(loginAdmin.getResponse().getContentAsString()).get("id").asLong();
         csrfAdmin = extractUpdatedCsrf(loginAdmin, csrfAdmin);
@@ -1016,6 +1024,10 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"))
                 .andExpect(jsonPath("$.lockReason").doesNotExist());
 
+        mockMvc.perform(get("/api/v1/admin/audit").session(sessionB)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/audit").session(adminSession))
+                .andExpect(jsonPath("$[0].action").value("LOCK")).andExpect(jsonPath("$[0].actorId").value(adminId))
+                .andExpect(jsonPath("$[0].targetId").value(studentAId));
         // Admin re-enables Student A -> login succeeds again
         mockMvc.perform(patch("/api/v1/admin/users/{id}/status", studentAId)
                         .session(adminSession)
@@ -1027,10 +1039,10 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.lockReason").doesNotExist());
 
-        mockMvc.perform(post("/api/v1/auth/login")
-                        .cookie(csrfRetry.cookie())
-                        .header("X-XSRF-TOKEN", csrfRetry.token())
-                        .contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(get("/api/v1/admin/audit").session(adminSession))
+                .andExpect(jsonPath("$[0].action").value("UNLOCK"));
+        mockMvc.perform(post("/api/v1/auth/login").cookie(csrfRetry.cookie())
+                        .header("X-XSRF-TOKEN", csrfRetry.token()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"lan.cohort@student.edu.vn\",\"password\":\"Password123!\"}"))
                 .andExpect(status().isOk());
     }
@@ -1804,11 +1816,15 @@ class TroLyOnThiIntegrationTests {
         var issue = mockMvc.perform(get(adminBank + "/reports").session(admin)).andExpect(jsonPath("$.total").value(1))
                 .andReturn();
         var item = objectMapper.readTree(issue.getResponse().getContentAsString()).at("/items/0");
-        var answer = Map.of("resolution", "KEEP", "revision", item.get("revision").asInt(),
+        var correction = (com.fasterxml.jackson.databind.node.ObjectNode) edited.get(0).deepCopy();
+        correction.put("explanation", "Đã đối chiếu lại bài học.");
+        var answer = Map.of("resolution", "EDIT", "question", correction, "revision", item.get("revision").asInt(),
                 "latestReportId", item.at("/reports/0/id").asLong());
         sendJson(privateBank + "/reports/" + item.get("id"), learner, learnerCsrf, answer)
                 .andExpect(status().isNotFound());
         sendJson(adminBank + "/reports/" + item.get("id"), admin, adminCsrf, answer).andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/v1/admin/audit").session(admin))
+                .andExpect(jsonPath("$[0].action").value("EDIT")).andExpect(jsonPath("$[1].action").value("PUBLISH"));
         mockMvc.perform(get(adminBank + "/reports/history").session(admin)).andExpect(jsonPath("$.total").value(1));
     }
 
@@ -1837,6 +1853,13 @@ class TroLyOnThiIntegrationTests {
         sendJson(course + "/sessions", other, peer, Map.of("name", "Buổi khác")).andExpect(status().isForbidden());
         sendJson(lessons, other, peer, Map.of("name", "Bài khác")).andExpect(status().isForbidden());
         var lecture = path + "/lecture";
+        for (String suffix : List.of("/images", "/extract-document")) {
+            mockMvc.perform(multipart(lecture + suffix).file(new MockMultipartFile(
+                    "file", "lesson.txt", "text/plain", new byte[]{65})).session(other)
+                    .cookie(peer.cookie()).header("X-XSRF-TOKEN", peer.token())).andExpect(status().isForbidden());
+        }
+        sendJson(lecture + "/images/from-url", other, peer, Map.of("url", "https://example.org/image.png"))
+                .andExpect(status().isForbidden());
         var draft = Map.of("version", 0, "lectureContent", "Bản mới", "autoSave", true);
         mockMvc.perform(put(lecture).session(owner).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token())
                 .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(draft)))

@@ -19,6 +19,7 @@ public final class LectureHtmlSanitizer {
             .addAttributes(":all", "style")
             .addAttributes("a", "href").addProtocols("a", "href", "http", "https")
             .addAttributes("font", "color", "size")
+            .addAttributes("td", "colspan", "rowspan").addAttributes("th", "colspan", "rowspan")
             .addAttributes("img", "src", "alt"));
     private static final Pattern STYLE = Pattern.compile(
             "(?i)(font-size|color|background-color|text-align|font-weight|font-style|text-decoration)\\s*:\\s*"

@@ -32,6 +32,11 @@ public class AuthRateLimiter {
         consume(action + "::" + resolveClientIp(request), maxRequestsPerMinute);
     }
 
+    public void adminFactor(HttpServletRequest request, String email) {
+        consume("factor:ip:" + resolveClientIp(request), 20);
+        consume("factor:email:" + com.cohortprep.trolyonthi.users.UserService.normalizeEmail(email), 6);
+    }
+
     public void otp(HttpServletRequest request, String email, boolean send) {
         String action = send ? "otp-send:" : "otp-check:";
         consume(action + "ip:" + resolveClientIp(request), send ? 20 : 30);

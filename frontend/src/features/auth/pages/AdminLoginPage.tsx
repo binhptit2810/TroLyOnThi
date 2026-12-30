@@ -1,3 +1,5 @@
+import { beginAdminLogin } from '../api/authApi';
+import type { AdminChallenge } from '../types';
 import { useToast } from '../../../shared/components/ToastProvider';
 import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -17,6 +19,9 @@ export function AdminLoginPage() {
   const location = useLocation();
   const state = (location.state as AdminLoginLocationState | null) ?? null;
 
+  const [challenge, setChallenge] = useState<AdminChallenge>();
+  const [code, setCode] = useState('');
+  const [kept, setKept] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -43,7 +48,13 @@ export function AdminLoginPage() {
     setFieldErrors({});
     setSubmitting(true);
     try {
-      await adminLogin({ email: email.trim(), password });
+      if (!challenge) {
+        setChallenge(await beginAdminLogin({ email: email.trim(), password }));
+        setShowPassword(false);
+        return;
+      }
+      if (!code.trim() || (challenge.setupKey && !kept)) return;
+      await adminLogin({ email: email.trim(), password, code: code.trim() });
 
       const target =
         state?.from && state.from.startsWith('/admin') && state.from !== '/admin/login'
@@ -101,6 +112,27 @@ export function AdminLoginPage() {
             <form className="form-stack" onSubmit={handleSubmit} noValidate>
               {formError ? <ErrorAlert message={formError} /> : null}
 
+              {challenge ? <>
+                {challenge.setupKey && <section className="admin-enrollment">
+                  <strong>Thiết lập xác thực trong 5 phút</strong>
+                  <p>Trong ứng dụng xác thực, chọn nhập khóa thủ công theo thời gian cho {email}.</p>
+                  <code>{challenge.setupKey}</code>
+                  <strong>8 mã dự phòng dùng một lần</strong>
+                  <p>Lưu riêng các mã này ở nơi an toàn. Bạn chỉ thấy chúng trong lần thiết lập này.</p>
+                  <div>{challenge.backupCodes.map(value => <code key={value}>{value}</code>)}</div>
+                  <label><input type="checkbox" checked={kept} onChange={e => setKept(e.target.checked)} /> Tôi đã lưu các mã dự phòng</label>
+                </section>}
+                <label className="form-field">
+                  <span className="form-label">{challenge.setupKey ? 'Mã 6 số từ ứng dụng' : 'Mã xác thực hoặc mã dự phòng'}</span>
+                  <input className="form-input" autoComplete="one-time-code" autoCapitalize="none"
+                    spellCheck={false} maxLength={32} value={code} autoFocus={!challenge.setupKey}
+                    onChange={e => setCode(e.target.value)} disabled={submitting} />
+                </label>
+                <button type="button" className="btn btn-secondary" disabled={submitting}
+                  onClick={() => { setCode(''); setKept(false); setFormError(null); setPassword(''); setChallenge(undefined); }}>
+                  Bắt đầu lại
+                </button>
+              </> : <>
               <div className="form-field">
                 <label className="form-label" htmlFor="admin-email">
                   Email quản trị
@@ -160,11 +192,12 @@ export function AdminLoginPage() {
                 ) : null}
               </div>
 
+              </>}
               <div style={{ paddingTop: 4 }}>
                 <button
                   type="submit"
                   className="btn btn-admin-primary btn-full"
-                  disabled={submitting}
+                  disabled={submitting || !!challenge && (!code.trim() || !!challenge.setupKey && !kept)}
                 >
                   {submitting ? (
                     <>
@@ -172,7 +205,7 @@ export function AdminLoginPage() {
                       <span>Đang xác thực quản trị...</span>
                     </>
                   ) : (
-                    <span>Vào trang quản trị</span>
+                    <span>{challenge ? 'Vào trang quản trị' : 'Tiếp tục xác thực'}</span>
                   )}
                 </button>
               </div>

@@ -1,5 +1,6 @@
 import { apiRequest } from '../../../shared/api/httpClient';
 import type {
+  AdminChallenge,
   ConfirmAccountLinkPayload,
   ForgotPasswordPayload,
   LinkChallengeInfo,
@@ -26,6 +27,10 @@ export function loginAccount(payload: LoginPayload): Promise<UserProfile> {
     method: 'POST',
     body: payload,
   });
+}
+
+export function beginAdminLogin(payload: LoginPayload): Promise<AdminChallenge> {
+  return apiRequest<AdminChallenge>('/api/v1/auth/admin/challenge', { method: 'POST', body: payload });
 }
 
 export function loginAdminAccount(payload: LoginPayload): Promise<UserProfile> {

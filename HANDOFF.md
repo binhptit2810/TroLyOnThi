@@ -1,5 +1,11 @@
 # HANDOFF.md — Tài liệu bàn giao công việc giữa Antigravity & OpenAI Codex
 
+## 30/12/2026 · F17, F18 · Xác thực hai lớp, nhật ký và kiểm tra quyền
+- V22, /admin/login yêu cầu TOTP. Lần đầu nhập khóa thủ công và lưu riêng 8 mã dự phòng trong 5 phút. Chưa thiết lập hộ Admin thật. Dev giữ khóa mã hóa trong admin_keys. Khi chạy prod cần APP_ADMIN_TOTP_KEY ổn định và Brevo, xem README 3.3.
+- Nhật ký Tổng quan Admin ghi khóa/mở khóa, duyệt/yêu cầu sửa đề và xử lý câu hỏi cộng đồng trong giao dịch. Không thu nội dung nhóm lớp. Bổ sung khóa khi xử lý OTP đồng thời, lọc kéo thả HTML.
+- Java 21/H2 47/47, TypeScript và build đạt (cảnh báo JS >500 kB). Test duyệt route Spring bảo vệ khi chưa đăng nhập, các luồng chéo tài khoản/ID theo nhóm nghiệp vụ ở README 3.4. Không thay thế đánh giá bảo mật độc lập.
+- Docker tạm MySQL 8.4 + Chromium đã thử TOTP và dùng lại mã dự phòng bị từ chối, khóa/mở khóa không khôi phục phiên, đổi mật khẩu giữ phiên hiện tại, quota ban đầu 50 và xem nhật ký. Đã dọn môi trường thử. Localhost 3000 chạy V22. Chưa thử email thật, AI bên ngoài hay VPS.
+
 ## 30/12/2026 · F04, F20 · Hạn mức và kiểm tra quyền
 - V21 đếm chung chat và tạo đề theo ngày Việt Nam, APP_AI_DAILY_LIMIT=50. Tính khi chuyển sang nhà cung cấp, gồm lỗi. Giữ giới hạn phút. UI hiển thị số còn lại.
 - jsoup theo đồng ý của chủ dự án. Lọc định dạng khi đọc/ghi. Rà route ID và bổ sung test truy cập chéo môn/buổi/bài. H2 45/45, typecheck và build đạt.

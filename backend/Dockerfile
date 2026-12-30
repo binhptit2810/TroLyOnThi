@@ -13,7 +13,7 @@ WORKDIR /app
 
 RUN groupadd --system app && useradd --system --gid app app
 COPY --from=builder /workspace/target/*.jar app.jar
-RUN chown app:app app.jar
+RUN mkdir /app/keys && chown app:app app.jar /app/keys && chmod 700 /app/keys
 
 USER app
 EXPOSE 8080

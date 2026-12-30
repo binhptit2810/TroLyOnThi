@@ -8,6 +8,9 @@ public interface PendingRegistrationRepository extends JpaRepository<PendingRegi
 
     Optional<PendingRegistration> findByEmail(String email);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<PendingRegistration> findLockedByEmail(String email);
+
     boolean existsByEmail(String email);
 
     void deleteByEmail(String email);

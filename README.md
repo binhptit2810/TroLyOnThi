@@ -91,7 +91,7 @@ docker compose up --build -d
 Luồng khởi động tự động:
 1. Container `mysql` (`mysql:8.4`) khởi tạo database `cohortprep`, tài khoản ứng dụng riêng và gắn named volume `mysql_data` vào `/var/lib/mysql`.
 2. Health check xác nhận tài khoản ứng dụng kết nối được tới MySQL trước khi `backend` khởi động.
-3. `backend` chạy migration Flyway từ `V1` đến `V19`, kiểm tra schema bằng Hibernate `ddl-auto=validate` và khởi tạo tài khoản quản trị mẫu nếu bật cấu hình tương ứng.
+3. `backend` chạy migration Flyway từ `V1` đến `V22`, kiểm tra schema bằng Hibernate `ddl-auto=validate` và khởi tạo tài khoản quản trị mẫu nếu bật cấu hình tương ứng.
 4. `frontend` (Nginx) phục vụ giao diện React và chuyển tiếp `/api/*` sang `backend:8080`.
 
 ### Bước 3: Mở giao diện và kiểm tra
@@ -144,6 +144,32 @@ docker compose up -d
 6. Kiểm tra trích dẫn, phương án đúng và lời giải. Có thể sửa từng câu, bỏ câu hoặc tạo lại. Lưu từ 1 đến 10 câu vào Đề cá nhân. Bản nháp nằm trong bộ nhớ trình duyệt cho đến khi lưu. Các đề đã lưu giữ trích dẫn khi bài gốc bị xóa.
 
 Ứng dụng chỉ gửi đoạn văn bản đã chọn tới một nhà cung cấp, không gửi tệp ảnh hay chuyển nhà cung cấp tự động. Giới hạn nội bộ mỗi đoạn 24.000 ký tự cho Gemini 3.1 Flash-Lite hoặc Grok 4.7, 5.000 cho GPT-OSS 120B qua Groq. Backend giới hạn 5 lượt/người/phút, 1 lượt đồng thời mỗi người, 4 lượt đồng thời trên mỗi tiến trình, timeout 50 giây. Có thể thử lại thủ công khi gặp lỗi. Hạn mức thực tế của nhà cung cấp có thể thấp hơn.
+
+Chat và tạo đề dùng chung `APP_AI_DAILY_LIMIT` (mặc định 50, đặt 0 để ngừng gọi nhà cung cấp). Mỗi lần chuyển yêu cầu cho nhà cung cấp tính một lượt, kể cả khi quá hạn hoặc lỗi. Tra cứu nội bộ miễn lượt. API `GET /api/v1/quizzes/quota` trả về hạn mức và số còn lại cho tài khoản hiện tại. Ngày mới bắt đầu lúc 0 giờ Việt Nam. Số lượt được lưu trong MySQL.
+
+### 3.3. Bảo vệ tài khoản và đăng nhập quản trị
+
+- Khi triển khai, **đặt `SPRING_PROFILES_ACTIVE=prod`** (hoặc `production`). Compose mặc định dùng dev. Production sẽ dừng khởi động nếu thiếu `APP_EMAIL_VERIFICATION_REQUIRED=true`, Brevo đã bật với khóa và địa chỉ gửi, hoặc `APP_ADMIN_TOTP_KEY`. Dùng HTTPS, bật `APP_COOKIE_SECURE=true` và đặt origin đúng tên miền. Không dùng tài khoản quản trị mẫu trên máy chủ công khai.
+- Dùng khóa TOTP ngẫu nhiên riêng (ít nhất 32 ký tự, nên tạo bằng trình quản lý bí mật từ 32 byte ngẫu nhiên). Giữ khóa ổn định và sao lưu tách khỏi MySQL. Dev tự tạo khóa trong volume `admin_keys` khi để trống. Nếu chuyển DB sang máy khác, cần giữ nguyên khóa để giải mã các thiết lập hiện có. Không ghi khóa hoặc mã xác thực vào Git.
+- Trước khi mở truy cập quản trị, vào `/admin/login`, xác thực mật khẩu, nhập khóa thiết lập vào ứng dụng xác thực theo thời gian và lưu riêng 8 mã dự phòng. Xác nhận bằng mã 6 số trong vòng 5 phút. Các lần sau dùng mã hiện tại hoặc một mã dự phòng chưa dùng. Nếu mất cả ứng dụng và mã dự phòng, giao diện chưa có luồng khôi phục tự phục vụ.
+- Nhật ký trong Tổng quan quản trị hiển thị người thực hiện, thao tác, ID đối tượng và thời điểm. Bản ghi thuộc cùng giao dịch với thao tác. Không đưa dữ liệu duyệt nội bộ lớp vào nhật ký Admin.
+- Đổi mật khẩu giữ phiên đang đổi. Đặt lại qua quên mật khẩu thu hồi tất cả phiên. Khóa tài khoản thu hồi ngay và mở khóa không phục hồi phiên cũ.
+- Trong mỗi phút, gửi OTP tối đa 3 lần mỗi email và 20 lần mỗi IP. Nhập tối đa 6 lần mỗi email và 30 lần mỗi IP. Bộ đếm này nằm trên từng tiến trình, dùng chung giữa các luồng OTP email. Giới hạn số lần thử trên từng mã và thời gian chờ gửi lại vẫn áp dụng.
+- Backend chạy trực tiếp bỏ qua tiêu đề chuyển tiếp theo mặc định. Docker chỉ công khai Nginx. Nginx ghi đè địa chỉ chuyển tiếp bằng IP kết nối. Nếu triển khai sau proxy/CDN, chỉ cấu hình lấy IP thật từ proxy đáng tin cậy để tránh gộp nhiều người vào một IP.
+
+### 3.4. Phạm vi kiểm tra phân quyền API
+
+`TroLyOnThiIntegrationTests.everyProtectedRouteRejectsAnonymousRequests` lấy các route trực tiếp từ Spring MVC và gửi yêu cầu không đăng nhập kèm CSRF hợp lệ, trừ các route công khai đã liệt kê. Kiểm tra quyền giữa hai tài khoản dùng các tình huống riêng với dữ liệu H2. Hai loại kiểm tra này bổ sung cho nhau.
+
+| Nhóm API | Điều kiện kiểm tra trong mã |
+|---|---|
+| Auth, OAuth, tài khoản | Phiên gắn với UserPrincipal, kiểm tra phiên bản và trạng thái. Liên kết dùng mã thử thách ánh xạ tới tài khoản phía máy chủ, xác thực lại trước khi thay đổi. |
+| Môn, buổi, bài, tài liệu, ảnh | CourseService kiểm tra chủ môn. Buổi và bài phải thuộc môn, ảnh phải thuộc bài. TrashService kiểm tra người sở hữu khi khôi phục. |
+| Lớp và kho lớp | CohortService kiểm tra thành viên và chủ lớp. CohortBankService kiểm tra cả lớp, người gửi và bộ đề. BankModerationService yêu cầu chủ lớp cho các route duyệt nội bộ. |
+| Đề cá nhân, bản nháp và lịch sử | QuizRepository, AttemptRepository giới hạn theo tài khoản và tư cách thành viên nếu là đề lớp. Bản cũ không cho sửa qua đường dẫn đề đang hoạt động. |
+| Kho cộng đồng | Đề công bố được xem và làm bởi học viên. Người gửi mới sửa hoặc gỡ bản gửi của mình. Duyệt và xử lý báo lỗi cộng đồng yêu cầu Admin. |
+| Trợ lý, hạn mức, chuỗi | PetService, QuizService và StudyStreakController lấy tài khoản từ phiên. Kiểm tra quyền đối với môn hoặc bài trước khi lấy ngữ cảnh. |
+| Quản trị | SecurityConfig giới hạn /api/v1/admin/** theo vai trò. Nhật ký chỉ trả ID, loại thao tác và thời gian. |
 
 ## 4. Lệnh phát triển và kiểm thử cục bộ (Windows PowerShell)
 

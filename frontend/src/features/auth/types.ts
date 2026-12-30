@@ -19,7 +19,13 @@ export interface RegisterPayload {
   password: string;
 }
 
+export interface AdminChallenge {
+  setupKey: string | null;
+  backupCodes: string[];
+}
+
 export interface LoginPayload {
+  code?: string;
   email: string;
   password: string;
 }

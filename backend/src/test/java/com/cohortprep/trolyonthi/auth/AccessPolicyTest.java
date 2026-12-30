@@ -6,6 +6,12 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import static org.assertj.core.api.Assertions.*;
 
 class AccessPolicyTest {
+    @Test void totpMatchesRfc6238At59Seconds() {
+        byte[] seed = "12345678901234567890".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        assertThat(AdminFactor.totp(seed, 59 / 30)).isEqualTo("287082");
+        assertThat(AdminFactor.base32(seed)).isEqualTo("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+    }
+
     @Test void productionRequiresVerificationAndRealDelivery() {
         var settings = new EmailVerificationProperties();
         var sender = new BrevoProperties();

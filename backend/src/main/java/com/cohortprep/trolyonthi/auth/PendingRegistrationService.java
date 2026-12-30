@@ -57,7 +57,7 @@ public class PendingRegistrationService {
         // Dọn dẹp các đăng ký chờ đã hết hạn quá 1 giờ để bảng luôn gọn
         repository.deleteByExpiresAtBefore(now.minusSeconds(3600));
 
-        Optional<PendingRegistration> existingOpt = repository.findByEmail(normalizedEmail);
+        Optional<PendingRegistration> existingOpt = repository.findLockedByEmail(normalizedEmail);
         if (existingOpt.isPresent()) {
             enforceCooldown(existingOpt.get(), now);
         }
@@ -103,7 +103,7 @@ public class PendingRegistrationService {
     @Transactional
     public Optional<OtpDispatchResponse> resendOtpIfPending(String rawEmail) {
         String normalizedEmail = UserService.normalizeEmail(rawEmail);
-        Optional<PendingRegistration> pendingOpt = repository.findByEmail(normalizedEmail);
+        Optional<PendingRegistration> pendingOpt = repository.findLockedByEmail(normalizedEmail);
         if (pendingOpt.isEmpty()) {
             return Optional.empty();
         }
@@ -142,7 +142,7 @@ public class PendingRegistrationService {
     @Transactional(noRollbackFor = BadRequestException.class)
     public Optional<User> verifyAndFinalizeIfPending(String rawEmail, String rawOtp) {
         String normalizedEmail = UserService.normalizeEmail(rawEmail);
-        Optional<PendingRegistration> pendingOpt = repository.findByEmail(normalizedEmail);
+        Optional<PendingRegistration> pendingOpt = repository.findLockedByEmail(normalizedEmail);
         if (pendingOpt.isEmpty()) {
             return Optional.empty();
         }

@@ -344,11 +344,6 @@ public class UserService {
         return userRepository.searchUsers(search == null ? "" : search.strip(), role, status);
     }
 
-    @Transactional(readOnly = true)
-    public boolean isActive(Long userId) {
-        return userRepository.existsByIdAndStatus(userId, UserStatus.ACTIVE);
-    }
-
     @Transactional
     public User updateStatus(Long actingAdminId, Long targetUserId, UserStatus newStatus, String lockReason) {
         User target = lockCredentials(targetUserId);

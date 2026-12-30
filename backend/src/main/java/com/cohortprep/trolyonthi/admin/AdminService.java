@@ -27,7 +27,10 @@ public class AdminService {
     private final CohortMemberRepository cohortMemberRepository;
     private final BankModerationService moderation;
 
+    private final AdminAudit audit;
+
     public AdminService(
+            AdminAudit audit,
             UserService userService,
             CourseRepository courseRepository,
             ChapterRepository chapterRepository,
@@ -35,6 +38,7 @@ public class AdminService {
             CohortMemberRepository cohortMemberRepository,
             BankModerationService moderation
     ) {
+        this.audit = audit;
         this.userService = userService;
         this.courseRepository = courseRepository;
         this.chapterRepository = chapterRepository;
@@ -92,6 +96,7 @@ public class AdminService {
     @Transactional
     public AdminUserSummaryResponse updateUserStatus(Long actingAdminId, Long targetUserId, UserStatus newStatus, String lockReason) {
         User updated = userService.updateStatus(actingAdminId, targetUserId, newStatus, lockReason);
+        audit.record(actingAdminId, newStatus == UserStatus.DISABLED ? "LOCK" : "UNLOCK", targetUserId);
         long courseCount = courseRepository.countGroupedByOwnerIds(List.of(updated.getId()))
                 .stream()
                 .mapToLong(row -> (Long) row[1])

@@ -541,7 +541,19 @@ function LectureEditor() {
       return;
     }
     const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : [];
-    if (files.length === 0) return;
+    if (files.length === 0) {
+      // Never let the browser insert arbitrary rich markup directly into contentEditable.
+      event.preventDefault();
+      const html = sanitizeLectureHtml(event.dataTransfer.getData('text/html'));
+      if (html) {
+        insertHtmlAtSelection(html);
+        void convertExternalImagesInEditor();
+      } else {
+        runCommand('insertText', event.dataTransfer.getData('text/plain'));
+      }
+      return;
+    }
+    event.preventDefault();
 
     const docFile = files.find(isSupportedDocumentFile);
     if (docFile) {
