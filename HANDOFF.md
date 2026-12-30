@@ -6,10 +6,10 @@
 
 ## 1. Thông tin phiên gần nhất
 
-- **Bàn giao gần nhất** — 30/12/2026, người dùng đã chốt tách duyệt trong lớp và duyệt cả đề cộng đồng. Mục 43 trở đi thay thế quyền duyệt mô tả ở mục 40–42.
-- **Docker hiện tại** — `localhost:3000` đã áp dụng V17. Không dùng dữ liệu thử trên DB chính. Giữ `APP_CLOUDINARY_ENABLED=true`, `APP_CLOUDINARY_MIGRATE_EXISTING=false`.
+- **Bàn giao gần nhất** — 30/12/2026, mục 46–47 quản lý đề cá nhân và bản công bố. Mục 43 trở đi thay thế quyền duyệt mô tả ở mục 40–42.
+- **Docker hiện tại** — `localhost:3000` đã áp dụng V18. Không dùng dữ liệu thử trên DB chính. Giữ `APP_CLOUDINARY_ENABLED=true`, `APP_CLOUDINARY_MIGRATE_EXISTING=false`.
 - **Thiết kế đã duyệt** — Dùng bộ **Học vui V3** trên [Stitch Trợ lý ôn thi AI](https://stitch.withgoogle.com/projects/3867180787174139674) làm tham chiếu. Đã xác minh Canvas còn 23 màn hình V3 và 1 bảng Design System. Đã gỡ có thể hoàn tác 23 bản gốc và 3 phương án thử, giữ tệp nguồn trên Stitch.
-- **Git** — Nhánh `master` ngày 30/12 có hai mốc. `42df4c6` lưu T13–T16, T38 và phần bổ sung T42 trước khi đổi quyền duyệt. Commit tiếp theo chứa V17 và phần tách kho mô tả ở mục 45. Mẫu cũ `docs/design/` vẫn giữ cục bộ.
+- **Git** — V17 đã push ở `945bca9`. V18 commit cục bộ sau mỗi mốc, chưa push theo yêu cầu. Mẫu cũ `docs/design/` vẫn giữ cục bộ.
 - **Specification & Implementation Plan liên quan:**
   - Kiến trúc nền & hướng dẫn chạy: `README.md`, `compose.yaml`, `.env.example`
   - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V18`
@@ -431,3 +431,9 @@ Mục 10 là lịch sử trước khi triển khai hai task này. Tìm theo mã 
 - V18 thêm môn, mã đề gốc và cờ ngừng sử dụng. POST /quizzes/manual, PUT và DELETE /quizzes/{id}. Sửa trả ID mới, giữ nguyên bản câu hỏi gắn với lượt cũ. Xóa khỏi thư viện không xóa lịch sử. Đề thủ công 1–10 câu, môn và lời giải tùy chọn.
 - Bản sửa chỉ thay bản công bố khi tác giả gửi lại và admin duyệt. DELETE /community/submissions/{id} gỡ bản đã gửi riêng biệt. Kiểm thử Java 21/H2 đạt 41/41, gồm kiểm tra khác chủ, điểm và đáp án sau sửa/xóa, duyệt lại và thu hồi. Chờ giao diện và MySQL. Chỉ commit cục bộ theo yêu cầu.
 - Giao diện Kho đề có tìm tên không dấu, lọc môn, tạo thủ công, sửa, xóa có xác nhận. Đề đã gửi hỗ trợ rút hoặc gỡ bản công bố. Lịch sử đề cá nhân cũ dẫn về đúng thư viện. Typecheck và build đạt, cảnh báo Vite 858,63 kB. Xem README cho quy trình.
+
+## 47. 30/12 · Nghiệm thu kho cá nhân V18
+
+- Backend `f393334`, giao diện `c1f37bd`. Docker riêng MySQL 8.4 thử tạo thủ công có và không chọn môn, bỏ trống lời giải, nộp bài, rút bản gửi chờ duyệt. Đã dọn `cp-edit18`.
+- Trình duyệt thử tìm không dấu, lọc môn, đổi tên và nội dung, sửa phương án, đổi đáp án A sang B, thêm lời giải, thêm rồi bỏ câu, lưu và xóa. Lịch sử vẫn mở được tên gốc, câu cũ, đáp án A, điểm 10/10. Kho và hộp sửa không tràn ngang ở 375, 768, 1024, 1440 px. Luồng thay thế đề đã công bố và kiểm tra khác chủ chạy bằng MockMvc/H2.
+- Docker chính nâng V17 → V18 thành công. API, MySQL UP, giao diện cổng 3000 có tạo thủ công, lọc môn và gỡ bản chia sẻ. Không thêm dữ liệu thử trên máy chính. Không push.
