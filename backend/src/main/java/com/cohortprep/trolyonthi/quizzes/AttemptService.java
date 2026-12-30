@@ -3,7 +3,12 @@ package com.cohortprep.trolyonthi.quizzes;
 import com.cohortprep.trolyonthi.common.BadRequestException;
 import com.cohortprep.trolyonthi.progress.StudyStreakService;
 import com.cohortprep.trolyonthi.common.ResourceNotFoundException;
+import com.cohortprep.trolyonthi.quizzes.AttemptDto.QuestionState;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,8 +19,11 @@ public class AttemptService {
     private final AttemptRepository attempts;
 
     private final StudyStreakService streaks;
+    private final CohortQuestionRepository bank;
 
-    AttemptService(QuizRepository quizzes, AttemptRepository attempts, StudyStreakService streaks) {
+    AttemptService(QuizRepository quizzes, AttemptRepository attempts, StudyStreakService streaks,
+                   CohortQuestionRepository bank) {
+        this.bank = bank;
         this.streaks = streaks;
         this.quizzes = quizzes;
         this.attempts = attempts;
@@ -24,9 +32,11 @@ public class AttemptService {
     @Transactional(readOnly = true)
     public AttemptDto.Practice practice(Long userId, Long quizId) {
         var quiz = quizzes.findByIdAndOwnerId(quizId, userId).orElseThrow(this::notFound);
+        var states = questionStates(userId, quiz.bankSetKey());
+        if (states.contains(QuestionState.WITHDRAWN)) throw withdrawn();
         var questions = quiz.detail().questions().stream()
                 .map(q -> new AttemptDto.Prompt(q.prompt(), q.options())).toList();
-        return new AttemptDto.Practice(quiz.summary(), UUID.randomUUID(), questions);
+        return new AttemptDto.Practice(quiz.summary(), UUID.randomUUID(), questions, states);
     }
 
     @Transactional
@@ -34,7 +44,10 @@ public class AttemptService {
         // Serialize retries for this quiz. Each new practice has its own submission ID.
         var quiz = quizzes.findLockedByIdAndOwnerId(quizId, userId).orElseThrow(this::notFound);
         var previous = attempts.findByQuizAndSubmissionId(quiz, data.submissionId().toString());
-        if (previous.isPresent()) return previous.get().summary();
+        if (previous.isPresent()) {
+            return previous.get().summary(!questionStates(userId, quiz.bankSetKey()).contains(QuestionState.WITHDRAWN));
+        }
+        requirePublished(quiz);
 
         var questions = quiz.detail().questions();
         if (questions.isEmpty() || data.answers().size() != questions.size()) {
@@ -44,7 +57,7 @@ public class AttemptService {
         for (int i = 0; i < questions.size(); i++) {
             if (questions.get(i).correctIndex().equals(data.answers().get(i))) correct++;
         }
-        var summary = attempts.saveAndFlush(new QuizAttempt(quiz, data, correct)).summary();
+        var summary = attempts.saveAndFlush(new QuizAttempt(quiz, data, correct)).summary(true);
         if (data.answers().stream().anyMatch(answer -> answer >= 0)) {
             streaks.record(userId, summary.submittedAt());
         }
@@ -53,14 +66,51 @@ public class AttemptService {
 
     @Transactional(readOnly = true)
     public List<AttemptDto.Summary> history(Long userId) {
-        return attempts.findAllByQuizOwnerIdOrderByIdDesc(userId).stream().map(QuizAttempt::summary).toList();
+        var history = attempts.findAllByQuizOwnerIdOrderByIdDesc(userId);
+        var ids = history.stream().map(QuizAttempt::bankSetKey).filter(Objects::nonNull).distinct()
+                .flatMap(key -> BankDto.questionIds(key).stream()).distinct().toList();
+        var current = visibleQuestions(userId, ids);
+        return history.stream().map(a -> a.summary(a.bankSetKey() == null
+                || Arrays.stream(a.bankSetKey().split("-")).allMatch(current::containsKey))).toList();
     }
 
     @Transactional(readOnly = true)
     public AttemptDto.Result result(Long userId, Long id) {
-        return attempts.findByIdAndQuizOwnerId(id, userId)
-                .orElseThrow(() -> new ResourceNotFoundException("ATTEMPT_NOT_FOUND", "Không tìm thấy lượt làm bài."))
-                .result();
+        var attempt = attempts.findByIdAndQuizOwnerId(id, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("ATTEMPT_NOT_FOUND", "Không tìm thấy lượt làm bài."));
+        return attempt.result(questionStates(userId, attempt.bankSetKey()));
+    }
+
+    private List<QuestionState> questionStates(Long user, String key) {
+        if (key == null) return List.of();
+        var current = visibleQuestions(user, BankDto.questionIds(key));
+        return Arrays.stream(key.split("-")).map(k -> current.getOrDefault(k, QuestionState.WITHDRAWN)).toList();
+    }
+
+    // Only IDs from the learner's accessible snapshots. Query in batches for long histories.
+    private Map<String, QuestionState> visibleQuestions(Long user, List<Long> ids) {
+        var current = new HashMap<String, QuestionState>();
+        for (int i = 0; i < ids.size(); i += 500) {
+            for (var q : bank.visibility(user, ids.subList(i, Math.min(i + 500, ids.size())))) {
+                current.put(BankDto.key(q.getId(), q.getRevision()),
+                        q.getReportId() == null ? QuestionState.AVAILABLE : QuestionState.REPORTED);
+            }
+        }
+        return current;
+    }
+
+    // Old links and an in-progress submission must respect subsequent moderation.
+    private void requirePublished(PersonalQuiz quiz) {
+        var cohort = quiz.summary().bankCohortId();
+        if (cohort == null) return;
+        var ids = BankDto.questionIds(quiz.bankSetKey());
+        var published = bank.findByCohortIdAndStatusAndIdInOrderById(cohort, "PUBLISHED", ids);
+        if (!BankDto.matches(published, quiz.bankSetKey())) throw withdrawn();
+    }
+
+    private ResourceNotFoundException withdrawn() {
+        return new ResourceNotFoundException("BANK_SET_WITHDRAWN",
+                "Bộ đề có câu đã được sửa hoặc ẩn. Vui lòng chọn lại đề trong kho lớp.");
     }
 
     private ResourceNotFoundException notFound() {

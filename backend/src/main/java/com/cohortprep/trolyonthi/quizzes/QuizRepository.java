@@ -5,11 +5,23 @@ import java.util.List;
 import org.springframework.data.jpa.repository.Lock;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 interface QuizRepository extends JpaRepository<PersonalQuiz, Long> {
-    List<PersonalQuiz> findAllByOwnerIdOrderByIdDesc(Long ownerId);
+    List<PersonalQuiz> findAllByOwnerIdAndBankCohortIdIsNullOrderByIdDesc(Long ownerId);
+    Optional<PersonalQuiz> findByIdAndOwnerIdAndBankCohortIdIsNull(Long id, Long ownerId);
+    Optional<PersonalQuiz> findByOwnerIdAndBankCohortIdAndBankSetKey(Long ownerId, Long cohortId, String key);
+
+    String ACCESSIBLE = """
+            select q from PersonalQuiz q where q.id = :id and q.ownerId = :ownerId
+            and (q.bankCohortId is null or exists (
+                select m.id from CohortMember m where m.cohort.id = q.bankCohortId and m.user.id = :ownerId))
+            """;
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(ACCESSIBLE)
     Optional<PersonalQuiz> findLockedByIdAndOwnerId(Long id, Long ownerId);
 
+    @Query(ACCESSIBLE)
     Optional<PersonalQuiz> findByIdAndOwnerId(Long id, Long ownerId);
 }

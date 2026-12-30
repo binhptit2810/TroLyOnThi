@@ -7,9 +7,10 @@ import { LoadingState } from '../../shared/components/States';
 interface Props<T> {
   load: (signal: AbortSignal) => Promise<T>;
   children: (data: T) => ReactNode;
+  admin?: boolean;
 }
 
-export function QuizLoader<T>({ load, children }: Props<T>) {
+export function QuizLoader<T>({ load, children, admin }: Props<T>) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -28,7 +29,7 @@ export function QuizLoader<T>({ load, children }: Props<T>) {
   if (error) return (
     <div className="section-stack">
       <ErrorAlert message={error} action={<button className="btn btn-secondary" onClick={() => setRetry(retry + 1)}>Thử lại</button>} />
-      <Link to="/question-bank">Về kho đề</Link>
+      {admin ? <Link to="/admin">Về tổng quan quản trị</Link> : <Link to="/question-bank">Về kho đề</Link>}
     </div>
   );
   return data === undefined ? <LoadingState label="Đang tải dữ liệu..." /> : children(data);

@@ -22,6 +22,22 @@ class StudyStreakServiceTest {
     }
 
     @Test
+    void calendarShowsAtMostSevenDaysWithoutTruncatingTheStreakAtNewYear() {
+        var januaryFirst = LocalDate.of(2027, 1, 1);
+        var days = januaryFirst.minusDays(9).datesUntil(januaryFirst.plusDays(1)).toList();
+        var result = StudyStreakService.calculate(days, januaryFirst);
+        assertThat(result.current()).isEqualTo(10);
+        assertThat(result.best()).isEqualTo(10);
+        assertThat(result.studiedToday()).isTrue();
+        assertThat(result.lastSevenDays()).containsExactlyElementsOf(days.subList(3, 10));
+
+        var tomorrow = StudyStreakService.calculate(days, januaryFirst.plusDays(1));
+        assertThat(tomorrow.current()).isEqualTo(10);
+        assertThat(tomorrow.studiedToday()).isFalse();
+        assertThat(tomorrow.lastSevenDays()).containsExactlyElementsOf(days.subList(4, 10));
+    }
+
+    @Test
     void gapBreaksTheStreakButRetainsBestAndFiltersWeek() {
         var days = List.of(today.minusDays(8), today.minusDays(7), today.minusDays(6), today.minusDays(1), today);
         var result = StudyStreakService.calculate(days, today);

@@ -8,15 +8,19 @@ interface Props {
   selected?: number;
   onEdit?: (question: Question) => void;
   onRemove?: () => void;
+  editableSource?: boolean;
+  reference?: boolean;
 }
 
-export function QuestionReview({ question, number, sourceName, selected, onEdit, onRemove }: Props) {
+export function QuestionReview({ question, number, sourceName, selected, onEdit, onRemove, editableSource, reference }: Props) {
   const q = question;
   return (
     <article className="card quiz-panel quiz-question">
       <div className="quiz-row">
         <span className="pill pill-blue">Câu {number}</span>
-        <span className="pill pill-success" aria-live="polite">Đáp án đúng · {'ABCD'[q.correctIndex]}</span>
+        <span className={q.correctIndex < 0 ? 'pill pill-neutral' : 'pill pill-success'} aria-live="polite">
+          {q.correctIndex < 0 ? 'Chưa chọn đáp án' : 'Đáp án đúng · ' + 'ABCD'[q.correctIndex]}
+        </span>
         {selected !== undefined && (
           <span className={'pill ' + (selected < 0 ? 'pill-neutral' : selected === q.correctIndex ? 'pill-success' : 'pill-danger')}>
             {selected < 0 ? 'Bỏ trống' : selected === q.correctIndex ? 'Trả lời đúng' : 'Trả lời sai'}
@@ -53,7 +57,14 @@ export function QuestionReview({ question, number, sourceName, selected, onEdit,
             onChange={e => onEdit({ ...q, explanation: e.target.value })} />
         </label>
       ) : <p><strong>Lời giải · </strong>{q.explanation}</p>}
-      <blockquote><strong>Trích từ bài giảng{sourceName && ' · ' + sourceName}</strong><br />“{q.quote}”</blockquote>
+      {editableSource && onEdit ? (
+        <label className="form-field">
+          <span className="form-label">Nguồn tham khảo</span>
+          <textarea className="form-input" rows={2} minLength={10} maxLength={600} required value={q.quote}
+            placeholder="Tên tài liệu và trang hoặc đoạn trích, từ 10 ký tự"
+            onChange={e => onEdit({ ...q, quote: e.target.value })} />
+        </label>
+      ) : <blockquote><strong>{reference ? 'Nguồn tham khảo' : 'Trích từ bài giảng'}{sourceName && ' · ' + sourceName}</strong><br />“{q.quote}”</blockquote>}
     </article>
   );
 }

@@ -4,6 +4,7 @@ import com.cohortprep.trolyonthi.common.ForbiddenException;
 import com.cohortprep.trolyonthi.common.ResourceNotFoundException;
 import com.cohortprep.trolyonthi.courses.dto.ChapterResponse;
 import com.cohortprep.trolyonthi.courses.dto.CourseDetailResponse;
+import com.cohortprep.trolyonthi.courses.dto.CourseOutlineRow;
 import com.cohortprep.trolyonthi.courses.dto.CourseSummaryResponse;
 import com.cohortprep.trolyonthi.courses.dto.CreateCourseRequest;
 import com.cohortprep.trolyonthi.courses.dto.RenameCourseRequest;
@@ -58,6 +59,12 @@ public class CourseService {
                 .map(course -> CourseSummaryResponse.from(course, sessionCounts.getOrDefault(course.getId(), 0L),
                         chapterCounts.getOrDefault(course.getId(), 0L)))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CourseOutlineRow> outline(Long ownerId, Long courseId) {
+        getOwnedCourse(courseId, ownerId);
+        return sessions.outline(ownerId, courseId);
     }
 
     @Transactional

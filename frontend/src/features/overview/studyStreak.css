@@ -1,0 +1,124 @@
+.study-home .streak-card {
+  container: streak / inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px clamp(16px, 2vw, 36px);
+  padding: 16px clamp(16px, 2vw, 28px);
+  border-radius: 20px;
+  border-color: #c6d2e7;
+  font-family: Arial, 'Segoe UI', sans-serif;
+}
+
+.streak-summary, .streak-summary p, .streak-actions, .streak-goal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.study-home .streak-summary h2 { font-size: clamp(20px, 1.65vw, 24px); }
+.streak-summary p { font-size: 14px; color: #495b79; margin: 5px 0 0; gap: 6px; }
+.streak-summary p svg { color: var(--text-primary); fill: var(--sun); }
+.streak-days {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(60px, 1.15fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.streak-days li {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  color: #50617d;
+  font-size: 13px;
+  font-weight: 600;
+}
+.streak-days time {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 38px;
+  height: 38px;
+  color: #4d5e79;
+  background: #f0f4fa;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  border-radius: 50%;
+}
+.streak-days [data-studied=true] time { background: var(--mint); color: #095d44; }
+.streak-days time svg {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  background: #087454;
+  color: white;
+  border-radius: 50%;
+  padding: 2px;
+}
+.streak-days [aria-current=date] { color: var(--text-primary); font-weight: 700; }
+.streak-days [aria-current=date] time {
+  background: var(--sun);
+  color: var(--text-primary);
+  border: 2px solid;
+  box-shadow: 0 2px currentColor;
+}
+.streak-days [aria-current=date] time svg { right: -5px; bottom: -4px; }
+.streak-goal {
+  justify-content: center;
+  min-height: 44px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 10px 14px;
+  background: #e7efff;
+  color: #1947bb;
+  border: 1px solid transparent;
+  border-radius: 14px;
+}
+.streak-goal[data-studied=true] { background: #dcf8eb; color: #086044; }
+.streak-goal:is(:hover, [aria-expanded=true]) { border-color: currentColor; }
+.streak-goal[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.streak-goal:focus-visible { outline: 3px solid var(--blue-600); outline-offset: 3px; }
+.streak-guide:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border-default);
+  padding-top: 14px;
+}
+.streak-guide > div:first-child { flex: 1 1 480px; }
+.streak-guide h3 { font-size: 16px; margin: 0; }
+.streak-guide p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: #435471; }
+.streak-actions { flex-wrap: wrap; }
+.study-home .streak-error { grid-template-columns: 1fr auto; }
+.streak-loading i { display: block; background: #eef2fa; min-height: 60px; border-radius: 14px; }
+.streak-loading i:first-child, .streak-loading i:last-child { width: 180px; }
+
+@container streak (max-width: 850px) {
+  .streak-days { grid-column: 1 / -1; grid-row: 2; }
+  .streak-goal { grid-column: 3; }
+  .streak-loading i:nth-child(2) { display: none; }
+}
+@media (max-width: 560px) {
+  .study-home .streak-card { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px 12px; }
+  .streak-flame { width: 40px; height: 46px; }
+  .streak-days { grid-template-columns: repeat(6, minmax(0, 1fr)) 54px; }
+  .streak-days time { width: clamp(26px, 8.4vw, 36px); height: auto; aspect-ratio: 1; font-size: 14px; }
+  .streak-days time svg { width: 14px; height: 14px; }
+  .streak-days li { font-size: 12px; }
+  .streak-goal { grid-column: 1; width: 100%; }
+  .streak-actions { width: 100%; }
+  .streak-actions .btn { flex: 1; }
+  .streak-loading i:last-child { width: 100%; min-height: 100px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .streak-goal, .streak-goal svg:last-child { transition: transform .18s, border-color .18s; }
+  .streak-goal:active { transform: translateY(2px); }
+  .streak-guide:not([hidden]), .streak-days [aria-current=date] time svg { animation: streak-reveal .2s ease-out; }
+  @keyframes streak-reveal { from { opacity: 0; transform: translateY(4px); } }
+}

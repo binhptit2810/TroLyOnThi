@@ -24,7 +24,12 @@ public final class PetDto {
     public record Chat(@NotBlank @Size(max = 64) String model,
                        @NotBlank @Size(max = 1000) String question,
                        @Positive Long courseId, @Positive Long chapterId,
-                       @NotNull @Size(max = 3) List<@NotNull @Valid Turn> history) {}
+                       @NotNull @Size(max = 3) List<@NotNull @Valid Turn> history,
+                       @Positive Long studyCourseId) {}
 
-    public record Reply(String answer) {}
+    public record StudyLink(Long courseId, Long chapterId, String title, String detail) {}
+
+    public record StudyCourse(Long id, String name) {}
+
+    public record Reply(String answer, List<StudyLink> links, StudyCourse studyCourse) {}
 }

@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { dock, limit, panel, position, type Point } from './dock';
-import { getStreak, type Edge, type Pet } from './petApi';
+import { getStreak } from '../progress/useStudyStreak';
+import type { Edge, Pet } from './petApi';
 import { PetArt } from './PetArt';
 import { PetChat } from './PetChat';
 

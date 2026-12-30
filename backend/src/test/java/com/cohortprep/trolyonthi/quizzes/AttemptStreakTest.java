@@ -14,7 +14,7 @@ class AttemptStreakTest {
         var quizzes = mock(QuizRepository.class);
         var attempts = mock(AttemptRepository.class);
         var streaks = mock(StudyStreakService.class);
-        var service = new AttemptService(quizzes, attempts, streaks);
+        var service = new AttemptService(quizzes, attempts, streaks, mock(CohortQuestionRepository.class));
         var question = new QuizDto.Question("Câu hỏi", List.of("A", "B", "C", "D"), 0, "Đáp án A", "Nguồn bài học");
         var quiz = new PersonalQuiz(2L, "Bài 1",
                 new QuizDto.Save(1L, 1L, "Đề ôn", new QuizDto.Draft(List.of(question))));

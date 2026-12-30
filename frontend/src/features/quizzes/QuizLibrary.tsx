@@ -64,12 +64,16 @@ export function HistoryPage() {
           {items.map(item => (
             <article key={item.id} className="quiz-item practice-row">
               <span><strong>{item.quiz.title}</strong>
-                <small>{formatAttemptDate(item.submittedAt)} · Đúng {item.correctCount}/{item.quiz.count} câu</small>
+                <small>{item.quiz.bankCohortId && item.quiz.sourceName + ' · '}
+                  {formatAttemptDate(item.submittedAt)} · Đúng {item.correctCount}/{item.quiz.count} câu</small>
               </span>
               <div className="quiz-actions">
                 <strong className="pill pill-blue">{item.score.toLocaleString('vi-VN')}/10</strong>
                 <Link className="btn btn-secondary btn-sm" to={'/history/' + item.id}>Xem kết quả</Link>
-                <PlayLink id={item.quiz.id} again />
+                {item.canRetry ? <PlayLink id={item.quiz.id} again /> :
+                  <Link className="btn btn-secondary btn-sm" to={'/question-bank?cohortId=' + item.quiz.bankCohortId}>
+                    Kho đề lớp
+                  </Link>}
               </div>
             </article>
           ))}

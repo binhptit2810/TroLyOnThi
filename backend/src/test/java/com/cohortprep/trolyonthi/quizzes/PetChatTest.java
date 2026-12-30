@@ -45,17 +45,17 @@ class PetChatTest {
             var service = new QuizService(null, null, client);
             for (var model : client.models()) {
                 var chat = new PetDto.Chat(model.id(), "Ví dụ?", 1L, 2L,
-                        List.of(new PetDto.Turn("Câu trước", "Trả lời trước")));
-                assertThat(service.chat(3L, chat, "Khóa chính")).isEqualTo("Chào bạn");
+                        List.of(new PetDto.Turn("Câu trước", "Trả lời trước")), null);
+                assertThat(service.chat(3L, chat, "Khóa chính", List.of())).isEqualTo("Chào bạn");
             }
             assertThat(calls.get()).isEqualTo(3);
-            var chat = new PetDto.Chat(client.models().getFirst().id(), "Hỏi", null, null, List.of());
+            var chat = new PetDto.Chat(client.models().getFirst().id(), "Hỏi", null, null, List.of(), null);
             // A failing provider also consumes quota, without locking subsequent calls.
             // The fixed minute window can roll over once while this test runs.
             int failed = 0;
             while (failed < 11) {
                 try {
-                    service.chat(7L, chat, "");
+                    service.chat(7L, chat, "", List.of());
                     fail("Provider should reject missing history");
                 } catch (com.cohortprep.trolyonthi.common.QuizGenerationException ex) {
                     failed++;

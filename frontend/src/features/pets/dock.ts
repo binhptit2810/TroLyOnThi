@@ -29,7 +29,7 @@ export function position({ edge, percent }: Pick<Pet, 'edge' | 'percent'>, box: 
 // Prefer an adjacent panel. On a narrow phone use the available viewport.
 export function panel(p: Point, box: Bounds) {
   const width = Math.min(388, box.width - 20);
-  const height = Math.min(532, box.height - 24);
+  const height = Math.min(588, box.height - 24);
   const right = p.x + box.size + 8;
   const left = p.x - width - 8;
   if (right + width <= box.width - 8 || left >= 8) {

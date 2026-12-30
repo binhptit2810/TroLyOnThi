@@ -7,6 +7,7 @@ import { createBrowserRouter, createRoutesFromElements, Link, Navigate, Route, R
 import { AccountSecurityPage } from './features/account/pages/AccountSecurityPage';
 import { AdminDashboardPage } from './features/admin/pages/AdminDashboardPage';
 import { AdminUsersPage } from './features/admin/pages/AdminUsersPage';
+import { ModerationPage } from './features/admin/pages/ModerationPage';
 import {
   AdminGuestRoute,
   AdminProtectedRoute,
@@ -207,32 +208,8 @@ const router = createBrowserRouter(
       >
         <Route index element={<AdminDashboardPage />} />
         <Route path="users" element={<AdminUsersPage />} />
-        <Route
-          path="review"
-          element={
-            <ComingSoonPage
-              art="check"
-              title="Duyệt câu hỏi"
-              subtitle="Đối chiếu câu hỏi do người học đóng góp trước khi công bố vào kho đề theo lớp."
-              phaseNote="Khi có câu hỏi được gửi lên, bạn sẽ có thể duyệt hoặc gửi góp ý cho người đóng góp."
-              backTo="/admin"
-              backLabel="Quay về Tổng quan quản trị"
-            />
-          }
-        />
-        <Route
-          path="reports"
-          element={
-            <ComingSoonPage
-              art="note"
-              title="Câu hỏi & Báo lỗi"
-              subtitle="Tiếp nhận và xử lý phản hồi sai đáp án, thiếu lời giải từ sinh viên."
-              phaseNote="Bạn sẽ có thể xem câu hỏi bị báo lỗi, đối chiếu đáp án và phản hồi cho người học."
-              backTo="/admin"
-              backLabel="Quay về Tổng quan quản trị"
-            />
-          }
-        />
+        <Route path="review" element={<ModerationPage key="review" />} />
+        <Route path="reports" element={<ModerationPage key="reports" reports />} />
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />

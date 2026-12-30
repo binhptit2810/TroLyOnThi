@@ -2,6 +2,7 @@ package com.cohortprep.trolyonthi.pets;
 
 import com.cohortprep.trolyonthi.common.BadRequestException;
 import com.cohortprep.trolyonthi.quizzes.QuizService;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -9,10 +10,12 @@ import org.springframework.transaction.annotation.Transactional;
 class PetService {
     private final PetRepository pets;
     private final QuizService quizzes;
+    private final PetCourseGuide guide;
 
-    PetService(PetRepository pets, QuizService quizzes) {
+    PetService(PetRepository pets, QuizService quizzes, PetCourseGuide guide) {
         this.pets = pets;
         this.quizzes = quizzes;
+        this.guide = guide;
     }
 
     PetDto.Profile get(Long owner) {
@@ -33,13 +36,16 @@ class PetService {
         if (pets.findById(owner).filter(StudentPet::active).isEmpty()) {
             throw new BadRequestException("PET_INACTIVE", "Hãy bật bạn đồng hành trong Tài khoản trước khi trò chuyện.");
         }
-        if ((data.courseId() == null) != (data.chapterId() == null)) {
+        if ((data.courseId() == null) != (data.chapterId() == null)
+                || (data.studyCourseId() != null && data.courseId() != null)) {
             throw new BadRequestException("INVALID_LESSON", "Vui lòng mở lại bài học.");
         }
         String context = data.chapterId() == null ? "" : quizzes.source(owner, data.courseId(), data.chapterId());
         if (data.chapterId() != null && context.isBlank()) {
             throw new BadRequestException("EMPTY_LESSON", "Bài học chưa có văn bản. Hãy lưu bài hoặc bỏ chọn gửi bài học.");
         }
-        return new PetDto.Reply(quizzes.chat(owner, data, context));
+        var guidance = guide.resolve(owner, data);
+        if (guidance.reply() != null) return guidance.reply();
+        return new PetDto.Reply(quizzes.chat(owner, data, context, guidance.titles()), List.of(), guidance.studyCourse());
     }
 }

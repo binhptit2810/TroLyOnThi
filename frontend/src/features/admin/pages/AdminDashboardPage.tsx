@@ -1,4 +1,4 @@
-import { Clock, RefreshCw } from 'lucide-react';
+import { FileCheck2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
@@ -106,13 +106,16 @@ export function AdminDashboardPage() {
 
             <article className="admin-kpi-card">
               <span className="admin-kpi-label">Báo lỗi đang chờ xử lý</span>
-              <span className="admin-kpi-value danger">—</span>
+              <span className="admin-kpi-value danger">{overview.moderation.reports}</span>
               <Link to="/admin/reports" className="admin-kpi-sub">
-                Sắp ra mắt →
+                Xem báo lỗi →
               </Link>
             </article>
           </section>
 
+          <Link to="/admin/review" className="btn btn-secondary">
+            <FileCheck2 size={18} /> {overview.moderation.pending} câu hỏi chờ duyệt
+          </Link>
           <section className="admin-table-card" aria-label="Câu hỏi được báo lỗi gần đây">
             <div className="admin-table-head">
               <h2 className="admin-table-title">Câu hỏi được báo lỗi gần đây</h2>
@@ -124,12 +127,12 @@ export function AdminDashboardPage() {
               </Link>
             </div>
 
-            <div className="admin-table-empty">
-              <span className="pill pill-blue">
-                <Clock size={13} /> Sắp ra mắt
-              </span>
-              <p>Phản hồi của sinh viên về câu hỏi và đáp án sẽ xuất hiện tại đây.</p>
-            </div>
+            {overview.moderation.recent.length ? overview.moderation.recent.map((report, index) =>
+              <article className="moderation-recent" key={index}>
+                <strong>{report.prompt}</strong>
+                <p>{report.reason}</p>
+                <small>{new Date(report.createdAt).toLocaleString('vi-VN')}</small>
+              </article>) : <div className="admin-table-empty">Không có báo lỗi nào đang chờ xử lý.</div>}
           </section>
         </>
       )}

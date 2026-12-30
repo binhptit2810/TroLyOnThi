@@ -17,6 +17,7 @@ export interface Question {
 
 export interface QuizSummary {
   id: number;
+  bankCohortId?: number | null;
   title: string;
   sourceName: string;
   createdAt: string;

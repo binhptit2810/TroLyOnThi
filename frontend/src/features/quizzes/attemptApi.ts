@@ -1,10 +1,13 @@
 import { apiRequest } from '../../shared/api/httpClient';
 import type { Question, QuizSummary } from './quizApi';
 
+export type QuestionState = 'AVAILABLE' | 'REPORTED' | 'WITHDRAWN';
+
 export interface Practice {
   quiz: QuizSummary;
   submissionId: string;
   questions: Pick<Question, 'prompt' | 'options'>[];
+  questionStates: QuestionState[];
 }
 
 export interface Attempt {
@@ -13,12 +16,14 @@ export interface Attempt {
   submittedAt: string;
   correctCount: number;
   score: number;
+  canRetry: boolean;
 }
 
 export interface Result {
   attempt: Attempt;
   answers: number[];
   questions: Question[];
+  questionStates: QuestionState[];
 }
 
 const base = '/api/v1/quizzes';

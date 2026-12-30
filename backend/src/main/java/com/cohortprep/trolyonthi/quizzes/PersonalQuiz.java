@@ -13,6 +13,10 @@ class PersonalQuiz {
     private Long ownerId;
     @Column(name = "chapter_id")
     private Long chapterId;
+    @Column(name = "bank_cohort_id")
+    private Long bankCohortId;
+    @Column(name = "bank_set_key", length = 320)
+    private String bankSetKey;
     @Column(length = 180, nullable = false)
     private String title;
     @Column(name = "source_name", length = 200, nullable = false)
@@ -28,20 +32,36 @@ class PersonalQuiz {
     protected PersonalQuiz() {}
 
     PersonalQuiz(Long ownerId, String sourceName, QuizDto.Save data) {
+        this(ownerId, sourceName, data.title(), data.draft().questions());
+        chapterId = data.chapterId();
+    }
+
+    static PersonalQuiz forCohort(Long owner, Long cohortId, String cohortName, BankDto.SetInfo set,
+                                  List<QuizDto.Question> items) {
+        var quiz = new PersonalQuiz(owner, cohortName, set.chapter() + " · Đề " + set.number(), items);
+        quiz.bankCohortId = cohortId;
+        quiz.bankSetKey = set.key();
+        return quiz;
+    }
+
+    private PersonalQuiz(Long ownerId, String sourceName, String title, List<QuizDto.Question> items) {
         this.ownerId = ownerId;
-        this.chapterId = data.chapterId();
-        this.title = data.title().strip();
+        this.title = title.strip();
         this.sourceName = sourceName;
         this.createdAt = Instant.now();
-        this.questionCount = data.draft().questions().size();
+        this.questionCount = items.size();
         this.questions = new java.util.ArrayList<>();
-        for (var item : data.draft().questions()) {
+        for (var item : items) {
             questions.add(new QuizQuestion(this, questions.size(), item));
         }
     }
 
     QuizDto.Summary summary() {
-        return new QuizDto.Summary(id, title, sourceName, createdAt, questionCount);
+        return new QuizDto.Summary(id, title, sourceName, createdAt, questionCount, bankCohortId);
+    }
+
+    String bankSetKey() {
+        return bankSetKey;
     }
 
     QuizDto.Detail detail() {

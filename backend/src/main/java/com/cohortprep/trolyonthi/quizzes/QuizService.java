@@ -58,11 +58,21 @@ public class QuizService {
         });
     }
 
-    public String chat(Long user, PetDto.Chat data, String context) {
+    public String chat(Long user, PetDto.Chat data, String context, List<String> titles) {
         var model = ai.requireModel(data.model());
         int limit = Math.min(5000, model.maxChars());
-        String excerpt = context.length() > limit ? context.substring(0, limit) : context;
-        return withAiSlot(user, () -> ai.chat(data, excerpt));
+        return withAiSlot(user, () -> {
+            if (data.studyCourseId() == null) {
+                return ai.chat(data, LessonExcerpt.select(context, data, limit), titles);
+            }
+            var search = new CourseExcerpt(data);
+            chapters.readStudyLessons(user, data.studyCourseId(), search::read);
+            var excerpt = search.select(limit);
+            if (excerpt.passages().isEmpty()) {
+                return "Môn này chưa có bài nào lưu nội dung văn bản. Hãy lưu nội dung ít nhất một bài rồi hỏi lại nhé.";
+            }
+            return ai.chat(data, excerpt, titles);
+        });
     }
 
     private <T> T withAiSlot(Long user, java.util.function.Supplier<T> request) {
@@ -118,12 +128,12 @@ public class QuizService {
 
     @Transactional(readOnly = true)
     public List<QuizDto.Summary> list(Long user) {
-        return repository.findAllByOwnerIdOrderByIdDesc(user).stream().map(PersonalQuiz::summary).toList();
+        return repository.findAllByOwnerIdAndBankCohortIdIsNullOrderByIdDesc(user).stream().map(PersonalQuiz::summary).toList();
     }
 
     @Transactional(readOnly = true)
     public QuizDto.Detail detail(Long user, Long id) {
-        return repository.findByIdAndOwnerId(id, user)
+        return repository.findByIdAndOwnerIdAndBankCohortIdIsNull(id, user)
                 .orElseThrow(() -> new ResourceNotFoundException("QUIZ_NOT_FOUND", "Không tìm thấy bộ đề.")).detail();
     }
 }

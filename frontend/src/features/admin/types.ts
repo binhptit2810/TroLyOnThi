@@ -7,6 +7,11 @@ export interface AdminOverview {
   totalCourses: number;
   totalChapters: number;
   totalCohorts: number;
+  moderation: {
+    pending: number;
+    reports: number;
+    recent: { prompt: string; reason: string; createdAt: string }[];
+  };
 }
 
 export interface AdminUserSummary {

@@ -11,10 +11,10 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/context/AuthContext';
 
 const ADMIN_NAV = [
-  { to: '/admin', label: 'Tổng quan', icon: LayoutGrid, end: true, soon: false },
-  { to: '/admin/users', label: 'Người dùng', icon: Users, end: false, soon: false },
-  { to: '/admin/review', label: 'Duyệt câu hỏi', icon: FileCheck2, end: false, soon: true },
-  { to: '/admin/reports', label: 'Xử lý báo lỗi', icon: Flag, end: false, soon: true },
+  { to: '/admin', label: 'Tổng quan', icon: LayoutGrid, end: true },
+  { to: '/admin/users', label: 'Người dùng', icon: Users, end: false },
+  { to: '/admin/review', label: 'Duyệt câu hỏi', icon: FileCheck2, end: false },
+  { to: '/admin/reports', label: 'Xử lý báo lỗi', icon: Flag, end: false },
 ] as const;
 
 export function AdminLayout() {
@@ -47,8 +47,7 @@ export function AdminLayout() {
                 end={item.end}
                 className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
                 aria-label={item.label}
-                data-rail-tip={item.soon ? `${item.label} (Sắp ra mắt)` : item.label}
-                title={item.soon ? 'Sắp ra mắt' : undefined}
+                data-rail-tip={item.label}
               >
                 <Icon size={17} />
                 <span>{item.label}</span>

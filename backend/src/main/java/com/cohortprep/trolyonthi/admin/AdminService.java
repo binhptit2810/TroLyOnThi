@@ -6,6 +6,7 @@ import com.cohortprep.trolyonthi.cohorts.CohortMemberRepository;
 import com.cohortprep.trolyonthi.cohorts.CohortRepository;
 import com.cohortprep.trolyonthi.courses.ChapterRepository;
 import com.cohortprep.trolyonthi.courses.CourseRepository;
+import com.cohortprep.trolyonthi.quizzes.BankModerationService;
 import com.cohortprep.trolyonthi.users.User;
 import com.cohortprep.trolyonthi.users.UserRole;
 import com.cohortprep.trolyonthi.users.UserService;
@@ -24,19 +25,22 @@ public class AdminService {
     private final ChapterRepository chapterRepository;
     private final CohortRepository cohortRepository;
     private final CohortMemberRepository cohortMemberRepository;
+    private final BankModerationService moderation;
 
     public AdminService(
             UserService userService,
             CourseRepository courseRepository,
             ChapterRepository chapterRepository,
             CohortRepository cohortRepository,
-            CohortMemberRepository cohortMemberRepository
+            CohortMemberRepository cohortMemberRepository,
+            BankModerationService moderation
     ) {
         this.userService = userService;
         this.courseRepository = courseRepository;
         this.chapterRepository = chapterRepository;
         this.cohortRepository = cohortRepository;
         this.cohortMemberRepository = cohortMemberRepository;
+        this.moderation = moderation;
     }
 
     @Transactional(readOnly = true)
@@ -54,7 +58,8 @@ public class AdminService {
                 totalAdminAccounts,
                 totalCourses,
                 totalChapters,
-                totalCohorts
+                totalCohorts,
+                moderation.stats()
         );
     }
 

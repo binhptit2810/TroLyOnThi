@@ -7,9 +7,12 @@ import com.cohortprep.trolyonthi.courses.dto.ChapterLectureResponse;
 import com.cohortprep.trolyonthi.courses.dto.ChapterResponse;
 import com.cohortprep.trolyonthi.courses.dto.CreateChapterRequest;
 import com.cohortprep.trolyonthi.courses.dto.RenameChapterRequest;
+import com.cohortprep.trolyonthi.courses.dto.StudyLesson;
 import com.cohortprep.trolyonthi.courses.dto.UpdateChapterLectureRequest;
 import java.util.List;
+import java.util.function.Consumer;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +37,19 @@ public class ChapterService {
                 .stream()
                 .map(ChapterResponse::from)
                 .toList();
+    }
+
+    // Bound memory for large courses. The caller contacts the provider after this transaction ends.
+    @Transactional(readOnly = true)
+    public void readStudyLessons(Long ownerId, Long courseId, Consumer<StudyLesson> consume) {
+        courseService.getOwnedCourse(courseId, ownerId);
+        var page = PageRequest.of(0, 6);
+        while (true) {
+            var rows = chapterRepository.studyLessons(ownerId, courseId, page);
+            rows.forEach(consume);
+            if (rows.size() < page.getPageSize()) return;
+            page = page.next();
+        }
     }
 
     @Transactional

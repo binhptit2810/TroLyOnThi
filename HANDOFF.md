@@ -6,15 +6,14 @@
 
 ## 1. Thông tin phiên gần nhất
 
-- **Bàn giao 18/12/2026** — T09/F19 và T10/F17 đã hoàn thành code, test và Docker cục bộ. Tra commit bằng `git log -1 --grep="18/12/2026 - T09, T10"` trên `master`. Xem mục 11 để cập nhật Sheet sau lần đồng bộ của Anti ở mục 10.
-- **AI thực hiện gần nhất** — OpenAI Codex. T17/F06 và T19/F07 đã qua kiểm thử. Anti đối chiếu mục 15–16 để cập nhật Sheet.
-- **Docker hiện tại** — Đã áp dụng V12 tại localhost:3000 và dọn môi trường thử riêng. Mốc V9 trước đó được giữ để đối chiếu. Đối chiếu ngay trước và sau migration có 7 bài thuộc 4 môn, 5 bài có nội dung và 15 ảnh. CRC tổng hợp của bài và ảnh không đổi. Mốc 21 ảnh trước đây thuộc phiên khác. Giữ `APP_CLOUDINARY_ENABLED=true`, `APP_CLOUDINARY_MIGRATE_EXISTING=false`.
+- **Bàn giao gần nhất** — 30/12/2026, đã kiểm tra T13–T14 và làm sớm T15–T16 theo xác nhận của người dùng. Xem mục 40 trở đi.
+- **Docker hiện tại** — `localhost:3000` đã áp dụng V16. Không dùng dữ liệu thử trên DB chính. Giữ `APP_CLOUDINARY_ENABLED=true`, `APP_CLOUDINARY_MIGRATE_EXISTING=false`.
 - **Thiết kế đã duyệt** — Dùng bộ **Học vui V3** trên [Stitch Trợ lý ôn thi AI](https://stitch.withgoogle.com/projects/3867180787174139674) làm tham chiếu. Đã xác minh Canvas còn 23 màn hình V3 và 1 bảng Design System. Đã gỡ có thể hoàn tác 23 bản gốc và 3 phương án thử, giữ tệp nguồn trên Stitch.
-- **Git** — Đã push lên `master` ngày 17/12. [9ecb668](https://github.com/binhptit2810/TroLyOnThi/commit/9ecb668) gồm Học vui V3, tài liệu chung và T07/T08. [7199f7c](https://github.com/binhptit2810/TroLyOnThi/commit/7199f7c7cf49231d86217852d0b8c9bef584a715) gồm sửa lỗi T07/T08, Cloudinary V8 và buổi học V9. Khi tiếp nhận ngày 18/12, `master` và `origin/master` cùng ở `7199f7c`.
+- **Git** — `master` ở `77097e4` ngày 29/12. Chưa commit T13–T16, T38 và phần bổ sung T42. Giữ các thay đổi trước phiên khi tiếp tục.
 - **Specification & Implementation Plan liên quan:**
   - Kiến trúc nền & hướng dẫn chạy: `README.md`, `compose.yaml`, `.env.example`
-  - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V12`
-  - Backlog 25 tính năng (`F01–F25`) & 30 task (`T01–T30`): Google Sheet `1TT9LfiCjl84Y1X7ChczwClmUBtPZI0DlMf6r-pjXS_A`
+  - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V16`
+  - Backlog 30 tính năng (`F01–F30`) và 44 task (`T01–T44`) trên Google Sheet `1TT9LfiCjl84Y1X7ChczwClmUBtPZI0DlMf6r-pjXS_A`
   - Giao diện tham chiếu: Google Stitch project **"Trợ lý ôn thi AI"**
 
 ---
@@ -338,3 +337,72 @@ Mục 10 là lịch sử trước khi triển khai hai task này. Tìm theo mã 
 - Docker chính `localhost:3000` đã build lại, Flyway từ V12 lên V14, ứng dụng và DB báo UP. Xác nhận bundle có Pet, gọi Pet và chuỗi khi chưa đăng nhập trả 401. Đã dọn môi trường riêng cp-pet29. Không thử đăng nhập trên DB chính.
 - Google Sheet đã đọc lại T12, T31–T36 hoàn thành, T37 và T42 chờ review theo mục 30. F05, F26 hoàn thành, F27 đang test, F28 và F30 đang code. Kế hoạch tuần M4, Nhật ký dòng 15. Tổng 18/44 task (41%), tuần 3 đạt 8/10.
 - Bàn giao Git trên `master`. Tra bằng `git log -1 --grep="29/12/2026 - T32–T37, T42"`. Mẫu HTML và ảnh ở `docs/design/` thuộc phương án cũ tại mục 26, chỉ giữ cục bộ.
+
+## 33. Nghiệm thu ngày 29/12/2026 · thay trạng thái chờ tại mục 30–32
+
+- Người dùng đã chốt T37 theo giờ Việt Nam như mục 30. Lưu bài có thay đổi và nộp hai lượt đề trong cùng ngày vẫn tính một ngày.
+- T42 đã thử thật qua cửa sổ Pet trên Chrome với bài tự tạo. Gemini 3.1 Flash-Lite và GPT-OSS 120B qua Groq đều trả HTTP 200, đúng mã bài và hai trường khóa chính. Không gọi Grok/xAI.
+- T17/F06 và T19/F07 hoàn thành cho đề cá nhân. Kiểm tra lại trên bản `77097e4` với MySQL 8.4 riêng, hai lượt 5/10 và 10/10. Làm lại không giữ lựa chọn cũ, mở lại đúng lượt đầu, có đáp án, giải thích và trích dẫn. Đã dọn cp-verify-pet42. Backend và DB chính báo UP.
+- Sheet đã xác minh T17, T19, T37, T42 hoàn thành, nhật ký dòng 16. Tổng 22/44 (50%), tuần 3 đạt 10/10, không còn task chờ review. F28 và F30 còn T38, T43 theo lịch. Tiếp theo ngày 30/12 là T13–T14 cho kho đề lớp và đóng góp câu hỏi.
+
+## 34. T13–T14 · Kế hoạch 30/12/2026
+
+- V15 và API sinh viên `/api/v1/cohorts/{cohortId}/bank`. Gửi câu vào `/contributions` luôn PENDING. Danh sách chung chỉ có PUBLISHED, nhóm theo tên chương trong lớp, tối đa 10 câu/đề. Mở qua POST `/sets/{key}` tái sử dụng bản đề theo người học, tách kho cá nhân. Kiểm tra thành viên cả khi làm, nộp và xem lịch sử.
+- Maven H2 25/25 ở checkpoint backend, có dữ liệu kiểm thử công bố riêng cho T13. Chưa triển khai duyệt thật T15. Đang nối giao diện và kiểm tra MySQL.
+
+## 35. Nghiệm thu T13/F09 và T14/F10
+
+- `/question-bank?tab=classes` chọn lớp và chương, làm đề đã công bố, xem kết quả và lịch sử. `CohortBankPage`, `ContributionDialog` và `QuizPage` hỗ trợ tự soạn hoặc gửi riêng câu đang duyệt từ nháp AI, kiểm tra trích dẫn bài thuộc tài khoản, giữ nguyên nháp. Câu đã gửi chỉ hiện cho tác giả trong lớp.
+- Bản cuối đạt Maven Java 21 25/25, typecheck, build, git diff --check. Vite cảnh báo JS 817,09 kB. Chrome và MySQL 8.4 riêng đã thử tự soạn, nháp AI mô phỏng, 13 câu công bố thử chia thành 3 đề qua 2 chương, lọc, nộp và xem kết quả. Hai tài khoản xác minh không đọc chéo, không dùng bài riêng của người khác, chặn mở/nộp đề bị ẩn và khóa truy cập sau khi rời lớp. Không tràn ngang ở các độ rộng kiểm tra 375–1440 px, trạng thái trống kiểm tra thêm 1920 px.
+- Docker chính đã build, V14 → V15, API và DB UP, bundle có kho đề và biểu mẫu, truy cập chưa đăng nhập trả 401. Đã dọn `cp-bank30`. Chỉ thiết lập PUBLISHED/HIDDEN trong môi trường thử. T15 cần thêm giao diện và API duyệt, góp ý, công bố. T16 cần xử lý báo lỗi và việc cập nhật đề đã lưu khi chỉnh sửa câu đã công bố.
+- Chưa commit/push T13–T14. Google Drive không còn kết nối trong phiên. Anti đồng bộ T13, T14, F09, F10 thành Hoàn thành và bổ sung nhật ký theo mục này. T15 và T16 chưa làm. Bảng đã xác minh gần nhất 22/44 ở mục 33.
+
+## 36. T38/F28 · Chuỗi ngày học trên Tổng quan
+
+- Làm sớm theo yêu cầu. Thẻ dưới banner hiển thị chuỗi, kỷ lục, 7 ngày gần nhất và việc cần làm hôm nay. Dùng chung API T37 với Pet qua `useStudyStreak`. Cập nhật khi học, quay lại tab và sang ngày mới ở Việt Nam. Không sửa quy tắc tính ngày, API hoặc DB.
+- Maven Java 21 và H2 đạt 26/26, gồm chuỗi 10 ngày qua năm mới. Typecheck, build và git diff --check đạt. Vite vẫn cảnh báo JS 821,90 kB.
+- Chrome và MySQL 8.4 riêng đã thử bắt đầu, đứt chuỗi, giữ kỷ lục, học hôm qua, lưu hai lần hôm nay chỉ cộng một ngày, đối chiếu với Pet, bàn phím, mở Môn học và Kho đề, thử lại sau lỗi tải. Trình duyệt đặt giờ Los Angeles vẫn hiển thị đúng ngày Việt Nam. Mô phỏng đồng hồ trình duyệt qua nửa đêm Việt Nam đã phát sinh lượt tải mới. Sửa chồng ngày ở 1041 px bằng CSS container query, kiểm tra lại 19 độ rộng từ 320 đến 1920 px.
+- Đã dọn `cp-streak38`. Docker chính chỉ build lại frontend, đã xác minh JS và CSS mới tại `localhost:3000/overview`, API và DB UP. Chưa commit/push hoặc sửa Sheet. Anti cập nhật T38 và F28 hoàn thành sớm cùng nhật ký khi đồng bộ mục 35. Lộ trình và lịch nhắc vẫn theo kế hoạch riêng.
+
+## 37. T42 · Nâng cấp Pet thành gia sư ôn tập
+
+- `TutorPrompt` hướng dẫn giải thích, gợi ý từng bước, hỏi và chấm, sửa sai và nhận biết thiếu dữ kiện. `LessonExcerpt` chọn theo từ khóa tiếng Việt có hoặc không dấu và ngữ cảnh từ bài đã lưu khi người học tích gửi. Thay cách cắt 5.000 ký tự đầu tại mục 30, giữ giới hạn 5.000 ký tự tổng cộng, 3 lượt trước và phân quyền cũ. Không fine-tune, không lưu chat, không đổi API, DB hay thêm thư viện.
+- PetChat thêm gợi ý có thể sửa trước khi gửi, ô nhiều dòng và cuộn tới đầu câu trả lời dài. `TutorAnswer` hiển thị nhấn mạnh, mã và ký hiệu toán cơ bản bằng React, không chèn HTML. Maven 32/32, typecheck và build đạt trước vòng chỉnh cuối.
+- Gemini tìm được dữ liệu nằm sau 8.000 ký tự và báo thiếu tên giảng viên. Groq đợi đáp án, hiểu "B", gợi ý một bước. Một lần Groq tính đúng nghiệm nhưng suy đoán sai nguyên nhân học viên làm sai. Bổ sung hướng dẫn chỉ kiểm chứng các bước được cung cấp và ví dụ chữa bài.
+- Thử lại trên GPT-OSS 120B qua Groq với 5x − 7 = 18, x = 3. Pet thay số, đối chiếu 8 ≠ 18, giải và kiểm tra x = 5. Bài có bước làm sai 4(x + 3) = 4x + 3 được chỉ ra đúng lỗi phân phối. Đây là kiểm tra mẫu, AI vẫn có thể sai. Không gọi Grok/xAI thật.
+- Bản cuối đạt Maven 32/32, typecheck, build và git diff --check. Vite cảnh báo JS 824,71 kB. Chrome với MySQL riêng không tràn ngang ở 9 độ rộng từ 320 đến 1920 px. Đã thử Shift + Enter, giới hạn 3 lượt, đổi nguồn, đổi mô hình, 429 và công thức cơ bản (phản hồi mô phỏng cho 429 và định dạng). Biểu thức phức tạp có thể hiện nguyên văn.
+- Đã dọn `cp-tutor` và cập nhật Docker chính tại localhost:3000. Backend, frontend healthy, DB UP, xác nhận bundle có gợi ý mới. Chưa commit/push hoặc sửa Sheet. Ghi nhật ký bổ sung T42 khi đồng bộ, không cộng lại task đã hoàn thành.
+
+## 38. T42 · Pet đọc danh sách môn theo tài khoản
+
+- Tra cứu môn và bài trực tiếp trong `PetCourseGuide` bằng ID phiên và dữ liệu `CourseService`. API chat bổ sung `links` để mở môn hoặc bài thật. Kế hoạch ôn tập có thể dùng tối đa 2.000 ký tự tên và số lượng liên quan. Không lấy toàn văn bài cho truy vấn mục lục. Nội dung bài vẫn cần người học chọn gửi.
+- Nút Môn của mình, chọn môn theo tên hoặc số ngay sau danh sách. Nhấn liên kết đi tới môn hoặc bài. Lên lịch ôn chỉ tạo đề xuất trong chat. Quy tắc nhận diện dựa vào từ khóa và tên chuẩn hóa, câu diễn đạt khác có thể cần dùng nút gợi ý. Danh sách liên kết không đưa vào lịch sử gửi AI.
+- Chrome và MySQL 8.4 tạm đã thử câu “ôn những môn học có ttrong hệ thôngas”, hai tài khoản riêng, trống, đổi tên khi chat đang mở, chọn số, tên không dấu có nhãn Mẫu AI, mở bài. Không tràn ngang tại 9 độ rộng 320–1920 px. Gemini thật đã gợi ý lịch 2 ngày theo đúng 2 bài và hỏi đúng chủ đề bài đầu sau khi chọn môn bằng số.
+- Maven 36/36, typecheck, build và git diff --check đạt. Vite cảnh báo JS 825,79 kB. Đã dọn `cp-petcourses`. Docker chính chỉ cập nhật backend và frontend, cả hai healthy, API và DB UP, bundle có liên kết môn. Chưa commit/push hay sửa Sheet. Khi đồng bộ ghi nhật ký bổ sung T42, không cộng task mới.
+
+## 39. T42 · Ôn theo nội dung toàn môn trong chat
+
+- Thay yêu cầu mở từng bài ở mục 38. Chọn môn bằng nút, tên hoặc số, trả `studyCourse` rồi gửi `studyCourseId` khi hỏi tiếp, tách biệt với cặp `courseId` và `chapterId` để ôn một bài. Hiển thị môn đang ôn, đổi hoặc bỏ nguồn xóa lịch sử. Không tự gọi AI lúc chọn môn.
+- `ChapterService` kiểm tra chủ sở hữu, đọc từng nhóm 6 bài. `CourseExcerpt` xếp hạng nội dung văn bản đã lưu, tối đa 5.000 ký tự gồm tên nguồn trước khi gọi AI. Không đổi schema hoặc thêm thư viện. Không OCR ảnh, chưa bảo đảm bao phủ hết môn dài.
+- Vòng đầu Maven 40/40, typecheck, build. Chrome và MySQL tạm với Gemini đã thử hai bài ở hai nhóm truy vấn, mã và thời hạn riêng từng bài, đổi môn, bỏ chọn, tên không dấu, số thứ tự, môn trống và chế độ một bài. Kiểm tra không tràn ngang 9 độ rộng từ 320 đến 1920 px.
+- Bản cuối nhấn Môn của mình để xem ngay. Giữ trích đoạn tốt nhất của từng bài trước khi bổ sung chi tiết. Maven 41/41, typecheck, build và git diff --check đạt. Cảnh báo JS 827,17 kB. Chrome thử lại với Gemini, trả lời đúng câu nối tiếp và đổi nguồn. Kiểm tra ôn riêng một bài có một lượt quá thời gian chờ của kịch bản, chạy lại đạt.
+- Đã dọn `cp-petreview`. Docker chính cập nhật backend và frontend, healthy, API và DB UP, xác nhận bundle có chế độ ôn cả môn. Chưa commit/push hay sửa Sheet. Khi đồng bộ ghi nhật ký bổ sung T42.
+
+## 40. 30/12 · T13–T16, checkpoint backend
+
+- Sheet trực tuyến ở chế độ chỉ xem. T13–T14 nằm ở dòng 22–23, đã có từ mục 35. Người dùng yêu cầu làm sớm cả T15/F11 và T16/F21 của 31/12.
+- V16 bổ sung góp ý, phiên bản và báo lỗi. Admin duyệt hoặc yêu cầu sửa. Tác giả sửa rồi gửi lại. Người làm báo theo vị trí câu của bản đề lớp. Admin xử lý cả nhóm báo lỗi đã xem bằng cách giữ, sửa hoặc ẩn câu.
+- Java 21, H2 đạt 41/41. Kiểm thử tích hợp dùng API quản trị thay cập nhật trực tiếp trạng thái trong DB. Có kiểm tra góp ý, phân quyền, báo trùng, phản hồi mới khi đang xử lý, mở lại đề mới và giữ điểm cũ. Đang nối UI và kiểm tra MySQL 8.4.
+
+## 41. 30/12 · Kiểm tra hai vai trò trên Docker riêng
+
+- Typecheck và build đạt. MySQL tạm trong RAM đã chạy V1–V16. Trình duyệt ở localhost:31930 thử quản trị viên yêu cầu sửa, công bố câu khác, học viên xem góp ý và gửi lại, báo lỗi khi làm bài, giữ lựa chọn và đạt 10/10. Admin thấy lời giải gửi lại, xem phản hồi trên Tổng quan, sửa lời giải và xem lịch sử Đã xử lý.
+- Đã kiểm tra chiều ngang trang báo lỗi ở 375, 390, 768, 1024, 1280, 1366, 1440 và 1920 px. Bản thử chỉ cho phép origin localhost:31930, truy cập 127.0.0.1 trả 403 khi đăng nhập. Không thay đổi cấu hình CORS. Phát hiện nút báo lỗi chưa đồng bộ giữa lúc làm bài và kết quả, đang bổ sung trạng thái theo người dùng và phiên bản.
+
+## 42. 30/12 · Nghiệm thu T13–T16
+
+- `/admin/review` có tìm kiếm, trạng thái, phân trang, góp ý và công bố. `/admin/reports` nhóm lý do theo câu, sửa/ẩn/giữ nguyên và xem lịch sử xử lý. Tổng quan dùng số liệu thật. Xem API và hướng dẫn ở README.
+- Đã sửa lỗi ở mục 41. `questionStates` riêng từng học viên, `canRetry` cho lượt làm. Chỉ báo một lần mỗi người mỗi phiên bản. Không chấm tiếp đề có câu vừa sửa/ẩn. Chọn bản mới ở kho lớp. Điểm và lời giải đã nộp giữ nguyên.
+- Bản cuối đạt 41/41 Maven Java 21 H2, typecheck, build, git diff --check. Chưa có script lint frontend. Vite cảnh báo JS 839,55 kB. Docker MySQL 8.4 riêng đã thử đủ KEEP, EDIT, HIDE qua API. Trình duyệt kiểm tra lại hai lượt cùng 10/10, lời giải khác nhau, chỉ bản mới có Làm lại, nút Đã báo lỗi giữ đúng trạng thái. Đã dọn `cp-moderate30`.
+- Docker chính V15 → V16, API và DB UP, frontend mới ở cổng 3000. Hai API quản trị trả 401 khi chưa đăng nhập. Không dùng tài khoản thật để thử và không tạo dữ liệu mẫu trên DB chính.
+- **Anti đồng bộ Sheet** — T13/F09, T14/F10, T15/F11, T16/F21 thành Hoàn thành. Ghi nhật ký ngày 30/12 cho duyệt, góp ý, gửi lại, xử lý báo lỗi và giữ kết quả cũ. T15–T16 làm trước hạn 31/12. Đối chiếu T38 và nhật ký T42 theo mục 36–39, không cộng trùng T42. Chưa sửa Sheet, commit hay push.

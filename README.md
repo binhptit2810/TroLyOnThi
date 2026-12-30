@@ -91,7 +91,7 @@ docker compose up --build -d
 Luồng khởi động tự động:
 1. Container `mysql` (`mysql:8.4`) khởi tạo database `cohortprep`, tài khoản ứng dụng riêng và gắn named volume `mysql_data` vào `/var/lib/mysql`.
 2. Health check xác nhận tài khoản ứng dụng kết nối được tới MySQL trước khi `backend` khởi động.
-3. `backend` chạy migration Flyway (`V1` đến `V9`), kiểm tra schema bằng Hibernate `ddl-auto=validate` và khởi tạo tài khoản quản trị mẫu (idempotent — chạy lại không tạo trùng).
+3. `backend` chạy migration Flyway từ `V1` đến `V16`, kiểm tra schema bằng Hibernate `ddl-auto=validate` và khởi tạo tài khoản quản trị mẫu nếu bật cấu hình tương ứng.
 4. `frontend` (Nginx) phục vụ giao diện React và chuyển tiếp `/api/*` sang `backend:8080`.
 
 ### Bước 3: Mở giao diện và kiểm tra
@@ -229,8 +229,57 @@ Vào [Kho đề](http://localhost:3000/question-bank) → **Làm bài**. Bạn c
 | `POST /{quizId}/attempts` | Nhận `submissionId` và `answers` theo thứ tự, 0–3 là A–D, -1 là bỏ trống. Cần CSRF. Gửi lại mã đã nộp trả về lượt cũ. |
 | `GET /attempts`, `GET /attempts/{id}` | Lịch sử cá nhân và kết quả chi tiết của người sở hữu bộ đề. |
 
+### Kho đề lớp và đóng góp câu hỏi (T13, T14)
+
+Vào [Kho đề lớp](http://localhost:3000/question-bank?tab=classes) rồi chọn lớp, hoặc mở **Kho đề lớp** từ **Ôn tập chung**. Mỗi lớp có tên chương riêng. Mỗi đề gồm tối đa 10 câu đã công bố trong cùng chương. Khi chọn **Làm bài**, ứng dụng dùng lại luồng luyện tập, nộp bài và xem lịch sử. Đề lớp không xuất hiện trong kho cá nhân.
+
+- **Tự soạn** — Chọn **Đóng góp câu hỏi**, chọn hoặc nhập chương, nhập bốn phương án khác nhau, đánh dấu một đáp án đúng, thêm lời giải và nguồn từ 10 ký tự.
+- **Từ bản nháp AI** — Ở bước duyệt đề, chọn câu muốn gửi, nhấn nút đóng góp, chọn lớp và kiểm tra trích dẫn. Máy chủ xác minh bài học thuộc người gửi. Chỉ nội dung câu được chọn và trích dẫn được chia sẻ. Bản nháp vẫn ở trang tạo đề.
+- **Câu đã gửi** — Mỗi người chỉ thấy danh sách đóng góp của chính mình. Câu mới luôn chờ duyệt. Nếu nhận trạng thái **Cần sửa**, đọc góp ý và chọn **Sửa và gửi lại**. Trích dẫn đã xác minh từ bản nháp AI được giữ nguyên.
+
+| API dưới `/api/v1/cohorts/{cohortId}/bank` | Chức năng của thành viên lớp |
+|---|---|
+| `GET` với tham số tùy chọn `chapter` | Trả danh sách chương và các bộ đề đã công bố, không kèm đáp án. |
+| `POST /sets/{key}` | Mở bộ đề theo khóa do máy chủ trả về, dùng `id` nhận được cho API luyện tập. |
+| `POST /contributions` | Gửi `chapter`, `question` và, nếu là nháp AI, `lecture` gồm `courseId`, `chapterId`. |
+| `GET /contributions` | Xem các câu đã gửi và trạng thái trong lớp. |
+| `PUT /contributions/{id}` | Gửi lại câu của mình đang cần sửa, kèm `revision`, `chapter`, `question`. |
+| `POST /quizzes/{quizId}/questions/{index}/reports` | Báo lỗi với `reason` cho một câu trong đề lớp của người đang đăng nhập. Vị trí tính từ 0. |
+
+Các yêu cầu POST và PUT cần CSRF. Khi rời lớp, người học mất quyền truy cập đề và kết quả của lớp đến khi tham gia lại. Giải tán lớp xóa các câu đóng góp, báo lỗi, đề và lượt làm thuộc lớp đó.
+
+### Duyệt câu hỏi và xử lý báo lỗi (T15, T16)
+
+- **Quản trị viên** vào [Duyệt câu hỏi](http://localhost:3000/admin/review), tìm theo lớp, môn, chương hoặc câu hỏi. Đối chiếu đáp án, lời giải và nguồn trước khi công bố hoặc gửi góp ý bắt buộc. Câu gửi lại phải qua duyệt lần nữa.
+- **Thành viên lớp** chọn **Báo lỗi câu hỏi** khi luyện tập hoặc xem kết quả, ghi lý do rồi gửi. Mỗi người có thể báo một lần trên mỗi phiên bản câu hỏi. Đề cá nhân không chia sẻ với quản trị viên qua chức năng này.
+- **Quản trị viên** vào [Xử lý báo lỗi](http://localhost:3000/admin/reports) để xem các phản hồi cùng câu. Chọn giữ nguyên, sửa hoặc ẩn để chuyển các báo lỗi đã xem sang **Đã xử lý**. Nếu phát sinh báo lỗi mới trước khi xác nhận, trang yêu cầu tải lại danh sách.
+- Khi câu được sửa hoặc ẩn, đề cũ có câu đó không còn nhận lượt làm mới hay nộp tiếp. Người học mở lại kho đề lớp để chọn bản hiện có. Lịch sử giữ nguyên nội dung, lời giải và điểm lúc nộp.
+
+| API dưới `/api/v1/admin/bank` | Quyền ADMIN |
+|---|---|
+| `GET /review` | Lọc theo `status` và `search`. Các danh sách quản trị dùng `page` từ 0, 12 mục mỗi trang. |
+| `POST /review/{id}` | Gửi `revision`, `decision` là `PUBLISH` hoặc `REQUEST_CHANGES` kèm `feedback` khi yêu cầu sửa. |
+| `GET /reports`, `GET /reports/history` | Danh sách câu đang bị báo lỗi và lịch sử phản hồi đã xử lý. |
+| `POST /reports/{id}` | Xử lý theo ID câu hỏi, gửi `revision`, `latestReportId`, `resolution` là `KEEP`, `EDIT` hoặc `HIDE`. Khi sửa, gửi thêm `question`. |
+
+### Học cùng Pet (T42)
+
+Nhấn Pet để mở chat. Nếu đang ẩn Pet, bật lại trong **Tài khoản**. Chọn một gợi ý để điền câu hỏi, sửa theo ý bạn rồi nhấn Enter để gửi. Shift + Enter để xuống dòng. Khi luyện tập, bạn có thể trả lời ngắn như “B”, xin một gợi ý hoặc yêu cầu Pet giải thích lại bằng ví dụ khác.
+
+Nhấn **Môn của mình** để xem danh sách theo tài khoản đang đăng nhập. Nhấn tên môn hoặc nhập tên hay số thứ tự ngay sau danh sách. Tên môn đang ôn hiện ở đầu chat. Bạn có thể hỏi ngay, chọn **Tóm tắt môn** hoặc **Hỏi mình**. **Xem buổi và bài học** cho phép mở bài gốc khi cần đối chiếu. Tra cứu danh sách và chọn môn được xử lý trong ứng dụng. **Lên lịch ôn** chỉ gợi ý kế hoạch trong chat.
+
+Khi đã chọn môn, mỗi câu hỏi gửi AI sẽ tự tìm trong văn bản **đã lưu** của các bài thuộc môn đó. Máy chủ ưu tiên từ khóa, số bài và ngữ cảnh gần đây, rồi gửi tối đa 5.000 ký tự trích đoạn có tên bài. Với môn dài, câu trả lời có thể bỏ sót ý ngoài các đoạn trích. Ảnh và thay đổi chưa lưu không được đọc. Chọn **Đổi môn** hoặc dấu **×** ở thanh tên môn để ngừng dùng nguồn hiện tại và xóa lịch sử chat. Nếu muốn giới hạn trong một bài, mở trang bài đó và chọn gửi đoạn liên quan.
+
+Khi cần mô hình AI, ứng dụng gửi câu hỏi, tối đa 3 lượt trước và các trích đoạn nếu bạn chọn. Với câu hỏi liên quan, mô hình có thể nhận thêm tối đa 2.000 ký tự tên môn, tên buổi, tên bài và số lượng từ tài khoản của bạn. Danh sách liên kết trong chat không được gửi kèm lịch sử. Ứng dụng không lưu chat vào cơ sở dữ liệu. Đổi trang, mô hình hoặc tùy chọn đính kèm sẽ xóa lịch sử chat trong cửa sổ. Không gửi thông tin mật. Đối chiếu kết quả quan trọng với giáo trình. Chat AI và tạo đề dùng chung hạn mức tại mục 3.2.
+
+### Chuỗi ngày học (T37, T38)
+
+Trên **Tổng quan**, thẻ dưới banner hiển thị số ngày học liên tiếp, kỷ lục và lịch 7 ngày gần nhất. Nhấn nút trạng thái trên thẻ để xem hướng dẫn và mở **Môn học** hoặc **Kho đề**. Pet và thẻ dùng chung `GET /api/v1/study-streak` của sinh viên đang đăng nhập.
+
+Mỗi ngày theo giờ Việt Nam được tính một lần khi lưu bài học có nội dung thay đổi và không rỗng hoặc nộp đề đã chọn ít nhất một đáp án. Nếu đã học hôm qua thì có đến hết hôm nay để tiếp tục chuỗi. Bỏ trọn một ngày sẽ ngắt chuỗi nhưng vẫn giữ kỷ lục.
+
 ## 6. Thứ tự mở rộng tiếp theo
 
 Giao diện chuẩn lấy mẫu từ Google Stitch (project **Trợ lý ôn thi AI**). Kiến trúc service/module hiện tại tiếp tục mở rộng tuần tự theo lộ trình sản phẩm:
 
-**Kho đề lớp và duyệt đóng góp → thi thử bấm giờ → sổ câu sai → ôn tập chung realtime**
+**Duyệt đóng góp và báo lỗi câu hỏi → thi thử bấm giờ → sổ câu sai → ôn tập chung realtime**

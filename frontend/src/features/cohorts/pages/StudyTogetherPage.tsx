@@ -217,8 +217,8 @@ export function StudyTogetherPage() {
         <ConfirmDialog
           title={dissolving ? 'Giải tán lớp học phần?' : 'Rời lớp học phần?'}
           description={<><strong>{targetCohort.name}</strong>{dissolving
-            ? ' sẽ bị xóa với tất cả thành viên. Thao tác này không thể hoàn tác.'
-            : ' sẽ không còn trong danh sách của bạn. Bạn cần mã mời để tham gia lại.'}</>}
+            ? ' cùng kho đề, câu đóng góp và lịch sử làm đề của lớp sẽ bị xóa với tất cả thành viên. Thao tác này không thể hoàn tác.'
+            : ' sẽ không còn trong danh sách của bạn. Bạn cần tham gia lại để xem kho đề và lịch sử làm bài của lớp.'}</>}
           confirmLabel={dissolving ? 'Giải tán lớp' : 'Rời lớp'}
           onClose={() => setConfirmCohortId(null)}
           onConfirm={() => handleRemoveCohort(targetCohort)}

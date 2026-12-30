@@ -1,5 +1,6 @@
 import { PlayLink } from './QuizLibrary';
-import { BookOpen, ChevronLeft, ChevronRight, Save, Sparkles } from 'lucide-react';
+import { ContributionDialog } from '../cohorts/ContributionDialog';
+import { BookOpen, ChevronLeft, ChevronRight, Save, Send, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../shared/api/httpClient';
@@ -17,12 +18,12 @@ import { QuestionReview } from './QuestionReview';
 // Match QuizService.validate without modifying the text the student entered.
 const comparisonKey = (text: string) => text.trim().replace(/\s+/gu, ' ').toLowerCase();
 
-function reviewProblem(questions: Question[]) {
+function reviewProblem(questions: Question[], offset = 0) {
   const prompts = new Map<string, number>();
   for (const [index, question] of questions.entries()) {
     const prompt = comparisonKey(question.prompt);
     const options = question.options.map(comparisonKey);
-    const label = 'Câu ' + (index + 1);
+    const label = 'Câu ' + (index + offset + 1);
     if (!prompt || !question.explanation.trim() || options.includes('')) {
       return { index, message: label + ' cần đủ nội dung, bốn phương án và lời giải.' };
     }
@@ -76,6 +77,7 @@ export function QuizPage() {
   const [index, setIndex] = useState(0);
   const [title, setTitle] = useState('');
   const [confirm, setConfirm] = useState<'remove' | 'discard'>();
+  const [contributing, setContributing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -308,6 +310,14 @@ export function QuizPage() {
             {editing && <button className="btn btn-primary" disabled={busy} onClick={() => void save()}>
               <Save size={16} /> {busy ? 'Đang lưu…' : 'Lưu đề cá nhân'}
             </button>}
+            {editing && <button className="btn btn-secondary" disabled={busy}
+              onClick={() => {
+                const problem = reviewProblem([questions[index]], index);
+                if (problem) setError(problem.message);
+                else { setError(''); setContributing(true); }
+              }}>
+              <Send size={16} /> Đóng góp câu {index + 1} cho lớp
+            </button>}
           </section>
           <fieldset className="quiz-fields" disabled={busy}>
             <QuestionReview question={questions[index]} number={index + 1} sourceName={opened?.sourceName ?? chapter?.name}
@@ -340,6 +350,9 @@ export function QuizPage() {
             setIndex(Math.min(index, questions.length - 2));
           }
         }} />}
+      {editing && contributing && <ContributionDialog
+        draft={{ question: questions[index], number: index + 1, chapter: chapter?.name ?? '', lecture: { courseId, chapterId } }}
+        onClose={() => setContributing(false)} onSent={() => setContributing(false)} />}
       <LectureExitDialog title="Lưu bộ đề trước khi rời trang?" dirty={editing} canSave={!busy} saving={busy} onSave={save} />
     </div>
   );

@@ -35,13 +35,16 @@ class QuizAttempt {
         this.submittedAt = Instant.now();
     }
 
-    AttemptDto.Summary summary() {
+    String bankSetKey() { return quiz.bankSetKey(); }
+
+    AttemptDto.Summary summary(boolean canRetry) {
         var info = quiz.summary();
         double score = Math.round(correctCount * 100.0 / info.count()) / 10.0;
-        return new AttemptDto.Summary(id, info, submittedAt, correctCount, score);
+        return new AttemptDto.Summary(id, info, submittedAt, correctCount, score, canRetry);
     }
 
-    AttemptDto.Result result() {
-        return new AttemptDto.Result(summary(), List.copyOf(answers), quiz.detail().questions());
+    AttemptDto.Result result(List<AttemptDto.QuestionState> states) {
+        return new AttemptDto.Result(summary(!states.contains(AttemptDto.QuestionState.WITHDRAWN)),
+                List.copyOf(answers), quiz.detail().questions(), states);
     }
 }

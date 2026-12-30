@@ -4,6 +4,7 @@ import { Link, useBeforeUnload, useBlocker, useNavigate, useOutletContext, usePa
 import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
 import { loadPractice, submitPractice, type Practice } from './attemptApi';
 import { QuizLoader } from './QuizLoader';
+import { ReportQuestion } from './ReportQuestion';
 
 export function PracticePage() {
   const { quizId } = useParams();
@@ -45,7 +46,8 @@ function PracticeForm({ data }: { data: Practice }) {
         <div><h1 className="page-title">{quiz.title}</h1>
           <p className="page-subtitle">{quiz.sourceName} · {quiz.count} câu trắc nghiệm</p>
         </div>
-        <Link to="/question-bank" className="btn btn-secondary btn-sm">Về kho đề</Link>
+        <Link to={quiz.bankCohortId ? '/question-bank?cohortId=' + quiz.bankCohortId : '/question-bank'}
+          className="btn btn-secondary btn-sm">Về kho đề</Link>
       </header>
       <div className="practice-layout">
         <section className="card quiz-panel practice-main">
@@ -65,6 +67,8 @@ function PracticeForm({ data }: { data: Practice }) {
               </label>
             ))}
           </fieldset>
+          {quiz.bankCohortId && <ReportQuestion cohortId={quiz.bankCohortId} quizId={quiz.id}
+            index={index} state={data.questionStates[index]} />}
           <div className="quiz-row">
             <button className="btn btn-secondary btn-sm" disabled={!index} onClick={() => setIndex(index - 1)}>
               <ArrowLeft size={16} /> Câu trước

@@ -11,12 +11,15 @@ import { useAuth } from '../../auth/context/AuthContext';
 import { useStudentCohorts } from '../../cohorts/useCohorts';
 import { listCourses } from '../../courses/api/coursesApi';
 import type { CourseSummary } from '../../courses/types';
+import { useStudyStreak } from '../../progress/useStudyStreak';
+import { StudyStreakCard } from '../StudyStreakCard';
 
 const courseIcons = [BookOpen, FileText, GraduationCap];
 
 export function OverviewPage() {
   const { user } = useAuth();
   const classes = useStudentCohorts();
+  const progress = useStudyStreak();
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +48,7 @@ export function OverviewPage() {
   function refresh() {
     void loadCourses();
     void classes.loadCohorts();
+    progress.refresh();
   }
 
   const featured = courses[0];
@@ -70,23 +74,28 @@ export function OverviewPage() {
       {loading ? <LoadingState label="Đang tải môn học…" /> : error ? (
         <ErrorAlert message={error} action={<button className="btn btn-secondary" onClick={refresh}>Thử lại</button>} />
       ) : (
-        <>
-          <section className="study-hero">
-            <div>
-              <strong><BookOpen size={19} />{featured ? 'Tiếp tục ôn tập' : 'Bắt đầu ôn tập'}</strong>
-              <h2>{featured?.name ?? 'Học từng bài, vững từng môn.'}</h2>
-              <p>{featured
-                ? featured.chapterCount ? `${featured.sessionCount} buổi · ${featured.chapterCount} bài học · Chọn bài bạn muốn ôn hôm nay.` : featured.sessionCount ? 'Tạo bài học đầu tiên trong buổi học của bạn.' : 'Thêm buổi học rồi tạo bài học đầu tiên.'
-                : 'Tạo môn học đầu tiên hoặc tham gia lớp bằng mã mời.'}</p>
-              <div className="panel-head-actions">
-                <Link className="btn btn-primary" to={featured ? `/courses/${featured.id}` : '/courses'}>
-                  {featured ? 'Mở môn học' : 'Thêm môn học'} <ArrowRight size={18} />
-                </Link>
-                <Link className="btn btn-secondary" to="/study-together#tham-gia">Tham gia lớp</Link>
-              </div>
+        <section className="study-hero">
+          <div>
+            <strong><BookOpen size={19} />{featured ? 'Tiếp tục ôn tập' : 'Bắt đầu ôn tập'}</strong>
+            <h2>{featured?.name ?? 'Học từng bài, vững từng môn.'}</h2>
+            <p>{featured
+              ? featured.chapterCount ? `${featured.sessionCount} buổi · ${featured.chapterCount} bài học · Chọn bài bạn muốn ôn hôm nay.` : featured.sessionCount ? 'Tạo bài học đầu tiên trong buổi học của bạn.' : 'Thêm buổi học rồi tạo bài học đầu tiên.'
+              : 'Tạo môn học đầu tiên hoặc tham gia lớp bằng mã mời.'}</p>
+            <div className="panel-head-actions">
+              <Link className="btn btn-primary" to={featured ? `/courses/${featured.id}` : '/courses'}>
+                {featured ? 'Mở môn học' : 'Thêm môn học'} <ArrowRight size={18} />
+              </Link>
+              <Link className="btn btn-secondary" to="/study-together#tham-gia">Tham gia lớp</Link>
             </div>
-            <img src="/hoc-vui/mascot.svg" alt="" />
-          </section>
+          </div>
+          <img src="/hoc-vui/mascot.svg" alt="" />
+        </section>
+      )}
+
+      <StudyStreakCard {...progress} />
+
+      {!loading && !error && (
+        <>
           <div className="study-stats">
             <Link to="/courses"><BookOpen size={19} />{courses.length} môn học</Link>
             <Link to="/courses"><Layers size={19} />{totalChapters} bài học</Link>

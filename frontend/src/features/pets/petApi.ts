@@ -21,15 +21,18 @@ export const initialPet: Pet = {
   name: 'Bắp', species: 'bird', coat: 'blue', accessory: 'glasses', visible: true, edge: 'right', percent: 74,
 };
 export interface Profile { onboarding: boolean; pet: Pet | null }
-export interface Streak { current: number; best: number; studiedToday: boolean; today: string; lastSevenDays: string[] }
-export interface Turn { question: string; answer: string }
+export interface StudyCourse { id: number; name: string }
+interface StudyLink { courseId: number; chapterId: number | null; title: string; detail: string }
+interface Reply { answer: string; links?: StudyLink[]; studyCourse?: StudyCourse | null }
+export interface Turn extends Reply { question: string }
 const base = '/api/v1/pet';
 export const getProfile = (signal: AbortSignal) => apiRequest<Profile>(base, { signal });
 export const savePet = (pet: Pet) => apiRequest<Profile>(base, { method: 'PUT', body: pet });
 export const skipPet = () => apiRequest<Profile>(base + '/skip', { method: 'POST' });
-export const getStreak = (signal: AbortSignal) => apiRequest<Streak>('/api/v1/study-streak', { signal });
 export const ask = (model: string, question: string, history: Turn[], signal: AbortSignal,
-  lesson?: { courseId: number; chapterId: number }) =>
-  apiRequest<{ answer: string }>(base + '/chat', {
-    method: 'POST', signal, body: { model, question, history: history.slice(-3), ...lesson },
+  source?: { courseId: number; chapterId: number } | { studyCourseId: number }) =>
+  apiRequest<Reply>(base + '/chat', {
+    method: 'POST', signal, body: {
+      model, question, history: history.slice(-3).map(({ question, answer }) => ({ question, answer })), ...source,
+    },
   });
