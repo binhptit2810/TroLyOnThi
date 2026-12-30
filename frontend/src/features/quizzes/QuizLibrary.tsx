@@ -1,5 +1,9 @@
-import { History, Play, Sparkles } from 'lucide-react';
+import { Globe, History, Play, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CommunityDialog, statusLabels } from './CommunityBank';
+import { submissions, type Submission } from './communityApi';
 import { Link } from 'react-router-dom';
+import { ErrorAlert } from '../../shared/components/Alerts';
 import { listQuizzes, type QuizSummary } from './quizApi';
 import { loadHistory, type Attempt } from './attemptApi';
 import { QuizLoader } from './QuizLoader';
@@ -13,6 +17,20 @@ export function PlayLink({ id, again = false }: { id: number; again?: boolean })
 }
 
 export function QuizLibrary() {
+  const [share, setShare] = useState<QuizSummary>();
+  const [sent, setSent] = useState<Map<number, Submission['status']>>();
+  const [statusError, setStatusError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setStatusError(false);
+    submissions(controller.signal).then(items => {
+      if (!controller.signal.aborted) setSent(new Map(items.map(item => [item.quizId, item.status])));
+    }).catch(() => {
+      if (!controller.signal.aborted) setStatusError(true);
+    });
+    return () => controller.abort();
+  }, [retry]);
   return (
     <div className="quiz-page section-stack">
       <header className="page-header banner-book tint-sky">
@@ -25,21 +43,34 @@ export function QuizLibrary() {
       <div className="quiz-actions">
         <Link to="/history" className="btn btn-secondary btn-sm"><History size={16} /> Lịch sử làm bài</Link>
         <Link to="/question-bank?tab=classes" className="btn btn-secondary btn-sm">Kho đề lớp</Link>
+        <Link to="/question-bank?tab=community" className="btn btn-secondary btn-sm"><Globe size={16} /> Kho đề cộng đồng</Link>
       </div>
+      {statusError && <ErrorAlert message="Chưa tải được trạng thái chia sẻ. Bạn vẫn có thể làm đề cá nhân."
+        action={<button className="btn btn-secondary btn-sm" onClick={() => setRetry(v => v + 1)}>Thử lại</button>} />}
       <QuizLoader load={listQuizzes}>{(quizzes: QuizSummary[]) =>
         <section className="card quiz-panel">
           <h2>Đề đã lưu <span className="pill pill-blue">{quizzes.length}</span></h2>
           {!quizzes.length && <p>Bạn chưa có đề nào. Hãy tạo và lưu đề từ một bài giảng để bắt đầu.</p>}
-          {quizzes.map(quiz => (
-            <div key={quiz.id} className="quiz-item practice-row">
+          {quizzes.map(quiz => {
+            const status = sent?.get(quiz.id);
+            return <div key={quiz.id} className="quiz-item practice-row">
               <span><strong>{quiz.title}</strong>
                 <small>{quiz.sourceName} · {quiz.count} câu · {new Date(quiz.createdAt).toLocaleDateString('vi-VN')}</small>
               </span>
-              <PlayLink id={quiz.id} />
-            </div>
-          ))}
+              <div className="quiz-actions">
+                {status ? <Link className="btn btn-secondary btn-sm" to="/question-bank?tab=community&mine=1">
+                  {statusLabels[status]} · Cộng đồng
+                </Link> : <button className="btn btn-secondary btn-sm" disabled={!sent} onClick={() => setShare(quiz)}>
+                  <Globe size={15} /> {!sent && !statusError ? 'Đang kiểm tra…' : 'Gửi lên cộng đồng'}
+                </button>}
+                <PlayLink id={quiz.id} />
+              </div>
+            </div>;
+          })}
         </section>
       }</QuizLoader>
+      {share && <CommunityDialog mode="share" id={share.id} title={share.title} onClose={() => setShare(undefined)}
+        onSent={item => setSent(old => new Map(old).set(item.quizId, item.status))} />}
     </div>
   );
 }
@@ -64,13 +95,14 @@ export function HistoryPage() {
           {items.map(item => (
             <article key={item.id} className="quiz-item practice-row">
               <span><strong>{item.quiz.title}</strong>
-                <small>{item.quiz.bankCohortId && item.quiz.sourceName + ' · '}
+                <small>{(item.quiz.bankCohortId || item.quiz.community) && item.quiz.sourceName + ' · '}
                   {formatAttemptDate(item.submittedAt)} · Đúng {item.correctCount}/{item.quiz.count} câu</small>
               </span>
               <div className="quiz-actions">
                 <strong className="pill pill-blue">{item.score.toLocaleString('vi-VN')}/10</strong>
                 <Link className="btn btn-secondary btn-sm" to={'/history/' + item.id}>Xem kết quả</Link>
-                {item.canRetry ? <PlayLink id={item.quiz.id} again /> :
+                {item.canRetry ? <PlayLink id={item.quiz.id} again /> : item.quiz.community ?
+                  <Link className="btn btn-secondary btn-sm" to="/question-bank?tab=community">Kho đề cộng đồng</Link> :
                   <Link className="btn btn-secondary btn-sm" to={'/question-bank?cohortId=' + item.quiz.bankCohortId}>
                     Kho đề lớp
                   </Link>}

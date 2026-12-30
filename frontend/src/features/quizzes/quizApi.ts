@@ -18,6 +18,7 @@ export interface Question {
 export interface QuizSummary {
   id: number;
   bankCohortId?: number | null;
+  community: boolean;
   title: string;
   sourceName: string;
   createdAt: string;
@@ -32,8 +33,8 @@ interface Selection {
 const base = '/api/v1/quizzes';
 export const listModels = (signal: AbortSignal) => apiRequest<Model[]>(base + '/models', { signal });
 export const listQuizzes = (signal: AbortSignal) => apiRequest<QuizSummary[]>(base, { signal });
-export const getQuiz = (id: number) =>
-  apiRequest<{ quiz: QuizSummary; questions: Question[] }>(base + '/' + id);
+export const getQuiz = (id: number, signal?: AbortSignal) =>
+  apiRequest<{ quiz: QuizSummary; questions: Question[] }>(base + '/' + id, { signal });
 export const getSource = ({ courseId, chapterId }: Selection, signal: AbortSignal) =>
   apiRequest<{ text: string }>(base + '/source?courseId=' + courseId + '&chapterId=' + chapterId, { signal });
 export const generate = (body: Selection & { source: string; count: number; model: string }) =>

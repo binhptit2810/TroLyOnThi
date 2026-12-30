@@ -69,7 +69,7 @@ export function ContributionDialog({ cohortId, chapter = '', draft, revision, on
     try {
       const receipt = revision ? await reviseContribution(id, revision, name.trim(), question)
         : await contribute(id, { chapter: name.trim(), question, lecture: draft?.lecture });
-      notify('Đã gửi câu hỏi cho quản trị viên duyệt.');
+      notify('Đã gửi câu hỏi cho trưởng nhóm duyệt.');
       onSent(receipt);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Không gửi được câu hỏi. Vui lòng thử lại.');
@@ -90,7 +90,7 @@ export function ContributionDialog({ cohortId, chapter = '', draft, revision, on
             onClick={() => void loadCohorts()}>Thử lại</button>} /> : !cohorts.length ?
           <p>Hãy tham gia một lớp học phần trong Ôn tập chung trước khi gửi câu hỏi.</p> :
           <fieldset disabled={sending} className="quiz-fields">
-            {revision && <p className="bank-feedback"><strong>Góp ý của quản trị viên</strong><br />{revision.feedback}</p>}
+            {revision && <p className="bank-feedback"><strong>Góp ý của trưởng nhóm</strong><br />{revision.feedback}</p>}
             <div className="bank-fields">
               <label className="form-field"><span className="form-label">Lớp học phần</span>
                 <select required className="form-input" value={id || ''} disabled={!!cohortId}
@@ -111,7 +111,7 @@ export function ContributionDialog({ cohortId, chapter = '', draft, revision, on
       </div>
       <footer>
         {error && <ErrorAlert message={error} />}
-        <small>Chỉ câu hỏi này, các phương án, đáp án, lời giải và nguồn sẽ được gửi để duyệt trước khi chia sẻ với lớp.</small>
+        <small>Trưởng nhóm sẽ duyệt câu hỏi, các phương án, đáp án, lời giải và nguồn. Nội dung chỉ được chia sẻ trong lớp đã chọn.</small>
         <div className="quiz-actions">
           <button type="button" disabled={sending} className="btn btn-secondary" onClick={onClose}>Hủy</button>
           <button type="submit" className="btn btn-primary" disabled={sending || !id || loading || !!cohortError || !cohorts.length}>

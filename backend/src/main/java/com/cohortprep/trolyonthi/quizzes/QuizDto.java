@@ -20,6 +20,7 @@ public final class QuizDto {
     public record Draft(@NotNull @Size(min = 1, max = 10) List<@Valid @NotNull Question> questions) {}
     public record Save(@NotNull Long courseId, @NotNull Long chapterId,
                        @NotBlank @Size(max = 180) String title, @Valid @NotNull Draft draft) {}
-    public record Summary(Long id, String title, String sourceName, Instant createdAt, int count, Long bankCohortId) {}
+    public record Summary(Long id, String title, String sourceName, Instant createdAt, int count,
+                          Long bankCohortId, boolean community) {}
     public record Detail(Summary quiz, List<Question> questions) {}
 }

@@ -91,7 +91,7 @@ docker compose up --build -d
 Luồng khởi động tự động:
 1. Container `mysql` (`mysql:8.4`) khởi tạo database `cohortprep`, tài khoản ứng dụng riêng và gắn named volume `mysql_data` vào `/var/lib/mysql`.
 2. Health check xác nhận tài khoản ứng dụng kết nối được tới MySQL trước khi `backend` khởi động.
-3. `backend` chạy migration Flyway từ `V1` đến `V16`, kiểm tra schema bằng Hibernate `ddl-auto=validate` và khởi tạo tài khoản quản trị mẫu nếu bật cấu hình tương ứng.
+3. `backend` chạy migration Flyway từ `V1` đến `V17`, kiểm tra schema bằng Hibernate `ddl-auto=validate` và khởi tạo tài khoản quản trị mẫu nếu bật cấu hình tương ứng.
 4. `frontend` (Nginx) phục vụ giao diện React và chuyển tiếp `/api/*` sang `backend:8080`.
 
 ### Bước 3: Mở giao diện và kiểm tra
@@ -248,17 +248,38 @@ Vào [Kho đề lớp](http://localhost:3000/question-bank?tab=classes) rồi ch
 
 Các yêu cầu POST và PUT cần CSRF. Khi rời lớp, người học mất quyền truy cập đề và kết quả của lớp đến khi tham gia lại. Giải tán lớp xóa các câu đóng góp, báo lỗi, đề và lượt làm thuộc lớp đó.
 
-### Duyệt câu hỏi và xử lý báo lỗi (T15, T16)
+### Chia sẻ cả đề cá nhân lên cộng đồng
 
-- **Quản trị viên** vào [Duyệt câu hỏi](http://localhost:3000/admin/review), tìm theo lớp, môn, chương hoặc câu hỏi. Đối chiếu đáp án, lời giải và nguồn trước khi công bố hoặc gửi góp ý bắt buộc. Câu gửi lại phải qua duyệt lần nữa.
-- **Thành viên lớp** chọn **Báo lỗi câu hỏi** khi luyện tập hoặc xem kết quả, ghi lý do rồi gửi. Mỗi người có thể báo một lần trên mỗi phiên bản câu hỏi. Đề cá nhân không chia sẻ với quản trị viên qua chức năng này.
-- **Quản trị viên** vào [Xử lý báo lỗi](http://localhost:3000/admin/reports) để xem các phản hồi cùng câu. Chọn giữ nguyên, sửa hoặc ẩn để chuyển các báo lỗi đã xem sang **Đã xử lý**. Nếu phát sinh báo lỗi mới trước khi xác nhận, trang yêu cầu tải lại danh sách.
-- Khi câu được sửa hoặc ẩn, đề cũ có câu đó không còn nhận lượt làm mới hay nộp tiếp. Người học mở lại kho đề lớp để chọn bản hiện có. Lịch sử giữ nguyên nội dung, lời giải và điểm lúc nộp.
+1. Vào [Kho đề cá nhân](http://localhost:3000/question-bank), chọn **Gửi lên cộng đồng**. Đọc lại tên đề, toàn bộ câu hỏi, phương án, đáp án, lời giải và trích dẫn trước khi xác nhận. Hãy kiểm tra trích dẫn có chứa thông tin riêng tư hay không.
+2. Ứng dụng tạo một bản gửi riêng. Quản trị viên xem bản gửi và tên hiển thị của tác giả. Bài giảng gốc và lịch sử làm bài vẫn riêng tư. Mỗi đề cá nhân chỉ được gửi một lần. Không thể gửi lại bản luyện tập lấy từ kho lớp hoặc kho cộng đồng.
+3. Theo dõi [Đề đã gửi](http://localhost:3000/question-bank?tab=community&mine=1). Khi có góp ý, chọn **Sửa và gửi lại** để sửa bản gửi, giữ nguyên trích dẫn và số câu. Đề cá nhân ban đầu vẫn giữ nguyên.
+4. Khi quản trị viên duyệt cả đề, mọi học viên đã đăng nhập có thể tìm kiếm, xem đáp án, làm bài và làm lại trong [Kho đề cộng đồng](http://localhost:3000/question-bank?tab=community). Danh sách chung chỉ hiện tên đề, số câu và ngày công bố.
 
-| API dưới `/api/v1/admin/bank` | Quyền ADMIN |
+| API dưới `/api/v1/community` | Quyền học viên đã đăng nhập |
+|---|---|
+| `POST /submissions` | Gửi `quizId` của đề cá nhân thuộc người gửi và `confirmed: true`. |
+| `GET /submissions`, `PUT /submissions/{id}` | Xem trạng thái các đề của mình, gửi lại bản cần sửa với `revision`, `title` và `draft.questions`. |
+| `GET /sets`, `GET /sets/{id}` | Tìm theo `search`, phân trang bằng `page` từ 0, xem nội dung đề đã công bố. |
+| `POST /sets/{id}/open` | Mở bản luyện tập riêng theo học viên và phiên bản đề để dùng API luyện tập. |
+| `POST /quizzes/{quizId}/questions/{index}/reports` | Gửi `reason` cho câu trong bản luyện tập cộng đồng, vị trí từ 0. |
+
+### Duyệt và xử lý báo lỗi (T15, T16)
+
+| Kho | Người duyệt | Phạm vi và nơi thao tác |
+|---|---|---|
+| Lớp riêng tư | Trưởng nhóm (chủ lớp, `OWNER`) | Chọn lớp trong [Kho đề lớp](http://localhost:3000/question-bank?tab=classes), vào **Duyệt câu hỏi** hoặc **Xử lý báo lỗi**. Duyệt từng câu trong lớp của mình. |
+| Cộng đồng | Quản trị viên (`ADMIN`) | [Duyệt đề cộng đồng](http://localhost:3000/admin/review) theo cả đề cá nhân đã gửi, [xử lý báo lỗi](http://localhost:3000/admin/reports) theo từng câu cộng đồng. |
+
+V17 giữ nguyên phạm vi của các câu đã có trong lớp. Quyền quản trị không cho phép đọc kho lớp, hàng chờ và báo lỗi nội bộ. Khi yêu cầu chỉnh sửa phải ghi góp ý. Bản gửi lại cần được duyệt lần nữa.
+
+Người học chọn **Báo lỗi câu hỏi** khi làm bài hoặc xem kết quả, mỗi người một lần cho mỗi phiên bản câu. Người phụ trách giữ nguyên, sửa hoặc ẩn câu sau khi xem các báo lỗi. Nếu có phản hồi mới, cần tải lại danh sách trước khi xác nhận. Khi một câu bị sửa hoặc ẩn, hãy mở lại đề từ kho tương ứng. Bản cũ không nhận lượt làm mới hay nộp tiếp. Lịch sử giữ nguyên nội dung, lời giải và điểm lúc nộp.
+
+Các đường dẫn dưới đây dùng tiền tố `/api/v1/cohorts/{cohortId}/bank` cho chủ lớp và `/api/v1/admin/bank` cho quản trị viên. Các yêu cầu thay đổi dữ liệu cần CSRF.
+
+| API | Chức năng |
 |---|---|
 | `GET /review` | Lọc theo `status` và `search`. Các danh sách quản trị dùng `page` từ 0, 12 mục mỗi trang. |
-| `POST /review/{id}` | Gửi `revision`, `decision` là `PUBLISH` hoặc `REQUEST_CHANGES` kèm `feedback` khi yêu cầu sửa. |
+| `POST /review/{id}` | Dùng ID câu hỏi trong lớp hoặc ID cả đề cộng đồng. Gửi `revision`, `decision` là `PUBLISH` hoặc `REQUEST_CHANGES` kèm `feedback` khi yêu cầu sửa. |
 | `GET /reports`, `GET /reports/history` | Danh sách câu đang bị báo lỗi và lịch sử phản hồi đã xử lý. |
 | `POST /reports/{id}` | Xử lý theo ID câu hỏi, gửi `revision`, `latestReportId`, `resolution` là `KEEP`, `EDIT` hoặc `HIDE`. Khi sửa, gửi thêm `question`. |
 
@@ -282,4 +303,4 @@ Mỗi ngày theo giờ Việt Nam được tính một lần khi lưu bài học
 
 Giao diện chuẩn lấy mẫu từ Google Stitch (project **Trợ lý ôn thi AI**). Kiến trúc service/module hiện tại tiếp tục mở rộng tuần tự theo lộ trình sản phẩm:
 
-**Duyệt đóng góp và báo lỗi câu hỏi → thi thử bấm giờ → sổ câu sai → ôn tập chung realtime**
+**Thi thử bấm giờ → sổ câu sai → ôn tập chung realtime**

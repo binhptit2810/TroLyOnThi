@@ -5,6 +5,8 @@ import { ApiError } from '../../../shared/api/httpClient';
 import { ErrorAlert } from '../../../shared/components/Alerts';
 import { LoadingState } from '../../../shared/components/States';
 import { QuizLibrary } from '../../quizzes/QuizLibrary';
+import { ModerationPage } from '../../admin/pages/ModerationPage';
+import { CommunityBank } from '../../quizzes/CommunityBank';
 import { QuizLoader } from '../../quizzes/QuizLoader';
 import { ContributionDialog } from '../ContributionDialog';
 import { loadBank, loadContributions, openSet, type Bank, type Receipt } from '../api/bankApi';
@@ -21,6 +23,7 @@ export function CohortBankPage() {
   const { cohorts, loading, error, loadCohorts } = useStudentCohorts();
   const selected = cohorts.find(item => String(item.id) === id);
 
+  if (id === null && params.get('tab') === 'community') return <CommunityBank />;
   if (id === null && params.get('tab') !== 'classes') return <QuizLibrary />;
   if (loading) return <LoadingState label="Đang kiểm tra lớp học phần…" />;
   if (error) return <ErrorAlert message={error} action={
@@ -55,27 +58,35 @@ export function CohortBankPage() {
       <Users size={30} /><h2>Bạn chưa tham gia lớp học phần nào</h2>
       <Link to="/study-together" className="btn btn-primary">Tạo hoặc tham gia lớp</Link>
     </div>}
-    {selected && <ClassBank key={selected.id} id={selected.id} />}
+    {selected && <ClassBank key={selected.id} id={selected.id} owner={selected.memberRole === 'OWNER'} />}
   </div>;
 }
 
-function ClassBank({ id }: { id: number }) {
+function ClassBank({ id, owner }: { id: number; owner: boolean }) {
   const [chapter, setChapter] = useState('');
-  const [mine, setMine] = useState(false);
+  const [tab, setTab] = useState<'sets' | 'mine' | 'review' | 'reports'>('sets');
   const [editing, setEditing] = useState<Receipt | 'new'>();
   const [revision, setRevision] = useState(0);
   const list = useCallback((signal: AbortSignal) => loadBank(id, chapter, signal), [id, chapter]);
   const receipts = useCallback((signal: AbortSignal) => loadContributions(id, signal), [id]);
 
   return <>
+    <p className="bank-private"><strong>Lớp riêng tư</strong> · Chỉ thành viên lớp xem được đề đã duyệt.
+      Trưởng nhóm duyệt câu hỏi và xử lý báo lỗi.</p>
     <div className="quiz-row">
       <div className="bank-tabs" role="group" aria-label="Nội dung kho đề">
-        <button aria-pressed={!mine} onClick={() => setMine(false)}>Đề đã duyệt</button>
-        <button aria-pressed={mine} onClick={() => setMine(true)}>Câu đã gửi</button>
+        <button aria-pressed={tab === 'sets'} onClick={() => setTab('sets')}>Đề đã duyệt</button>
+        <button aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>Câu đã gửi</button>
+        {owner && <>
+          <button aria-pressed={tab === 'review'} onClick={() => setTab('review')}>Duyệt câu hỏi</button>
+          <button aria-pressed={tab === 'reports'} onClick={() => setTab('reports')}>Xử lý báo lỗi</button>
+        </>}
       </div>
       <button className="btn btn-primary" onClick={() => setEditing('new')}><FilePlus2 size={17} /> Đóng góp câu hỏi</button>
     </div>
-    {mine ? <QuizLoader key={'mine-' + revision} load={receipts}>{items =>
+    {owner && (tab === 'review' || tab === 'reports') ?
+      <ModerationPage key={tab} cohortId={id} reports={tab === 'reports'} /> :
+      tab === 'mine' ? <QuizLoader key={'mine-' + revision} load={receipts}>{items =>
       <section className="card quiz-panel">
         <h2><ClipboardList size={20} /> Câu hỏi của bạn <span className="pill pill-blue">{items.length}</span></h2>
         {items.length ? items.map(item => <ReceiptRow key={item.id} item={item} onEdit={() => setEditing(item)} />)
@@ -91,14 +102,14 @@ function ClassBank({ id }: { id: number }) {
     </div>
     {editing && <ContributionDialog cohortId={id} chapter={chapter} revision={editing === 'new' ? undefined : editing}
       onClose={() => setEditing(undefined)}
-      onSent={() => { setEditing(undefined); setMine(true); setRevision(n => n + 1); }} />}
+      onSent={() => { setEditing(undefined); setTab('mine'); setRevision(n => n + 1); }} />}
   </>;
 }
 
 function ReceiptRow({ item, onEdit }: { item: Receipt; onEdit: () => void }) {
   return <article className="bank-row">
     <div><strong>{item.prompt}</strong><small>{item.chapter} · {new Date(item.submittedAt).toLocaleDateString('vi-VN')}</small>
-      {item.feedback && <p className="bank-feedback"><strong>Góp ý của quản trị viên</strong><br />{item.feedback}</p>}
+      {item.feedback && <p className="bank-feedback"><strong>Góp ý của trưởng nhóm</strong><br />{item.feedback}</p>}
     </div>
     <span className={'bank-status bank-status-' + item.status}>{statuses[item.status]}</span>
     {item.editable && <button className="btn btn-secondary btn-sm" onClick={onEdit}>Sửa và gửi lại</button>}

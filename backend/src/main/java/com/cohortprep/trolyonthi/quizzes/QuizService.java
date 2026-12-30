@@ -128,12 +128,12 @@ public class QuizService {
 
     @Transactional(readOnly = true)
     public List<QuizDto.Summary> list(Long user) {
-        return repository.findAllByOwnerIdAndBankCohortIdIsNullOrderByIdDesc(user).stream().map(PersonalQuiz::summary).toList();
+        return repository.personalLibrary(user).stream().map(PersonalQuiz::summary).toList();
     }
 
     @Transactional(readOnly = true)
     public QuizDto.Detail detail(Long user, Long id) {
-        return repository.findByIdAndOwnerIdAndBankCohortIdIsNull(id, user)
+        return repository.personalSource(id, user)
                 .orElseThrow(() -> new ResourceNotFoundException("QUIZ_NOT_FOUND", "Không tìm thấy bộ đề.")).detail();
     }
 }

@@ -46,7 +46,8 @@ function PracticeForm({ data }: { data: Practice }) {
         <div><h1 className="page-title">{quiz.title}</h1>
           <p className="page-subtitle">{quiz.sourceName} · {quiz.count} câu trắc nghiệm</p>
         </div>
-        <Link to={quiz.bankCohortId ? '/question-bank?cohortId=' + quiz.bankCohortId : '/question-bank'}
+        <Link to={quiz.community ? '/question-bank?tab=community' :
+          quiz.bankCohortId ? '/question-bank?cohortId=' + quiz.bankCohortId : '/question-bank'}
           className="btn btn-secondary btn-sm">Về kho đề</Link>
       </header>
       <div className="practice-layout">
@@ -67,7 +68,7 @@ function PracticeForm({ data }: { data: Practice }) {
               </label>
             ))}
           </fieldset>
-          {quiz.bankCohortId && <ReportQuestion cohortId={quiz.bankCohortId} quizId={quiz.id}
+          {(quiz.bankCohortId || quiz.community) && <ReportQuestion cohortId={quiz.bankCohortId ?? null} quizId={quiz.id}
             index={index} state={data.questionStates[index]} />}
           <div className="quiz-row">
             <button className="btn btn-secondary btn-sm" disabled={!index} onClick={() => setIndex(index - 1)}>

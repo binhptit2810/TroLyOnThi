@@ -143,19 +143,19 @@ class CohortBankService {
 
     @Transactional
     public void report(Long user, Long cohortId, Long quizId, int index, BankDto.Report data) {
-        requireMember(user, cohortId, true);
+        if (cohortId != null) requireMember(user, cohortId, true);
         var quiz = quizzes.findByIdAndOwnerId(quizId, user)
-                .filter(q -> cohortId.equals(q.summary().bankCohortId()))
-                .orElseThrow(() -> new ResourceNotFoundException("QUIZ_NOT_FOUND", "Không tìm thấy đề của lớp."));
+                .filter(q -> cohortId == null ? q.summary().community() : cohortId.equals(q.summary().bankCohortId()))
+                .orElseThrow(() -> new ResourceNotFoundException("QUIZ_NOT_FOUND", "Không tìm thấy đề trong kho này."));
         var ids = BankDto.questionIds(quiz.bankSetKey());
         if (index < 0 || index >= ids.size() || QuizService.clean(data.reason()).isEmpty()) {
             throw new BadRequestException("INVALID_REPORT", "Hãy chọn câu hỏi và nhập lý do báo lỗi.");
         }
         var question = questions.findLockedById(ids.get(index))
-                .filter(q -> q.inCohort(cohortId) && q.inState("PUBLISHED")
+                .filter(q -> (cohortId == null ? q.inCommunity() : q.inCohort(cohortId)) && q.inState("PUBLISHED")
                         && q.key().equals(quiz.bankSetKey().split("-")[index]))
                 .orElseThrow(() -> new ConflictException("QUESTION_CHANGED",
-                        "Câu này đã được sửa hoặc ẩn. Hãy mở bản mới trong kho đề lớp."));
+                        "Câu này đã được sửa hoặc ẩn. Hãy mở bản mới trong kho đề."));
         if (reports.existsByQuestionIdAndRevisionAndReporterId(question.id(), question.revision(), user)) {
             throw new ConflictException("ALREADY_REPORTED", "Bạn đã báo lỗi cho phiên bản này của câu hỏi.");
         }

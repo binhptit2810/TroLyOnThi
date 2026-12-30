@@ -9,9 +9,9 @@ export interface Item {
   subject: string;
   chapter: string;
   author: string;
-  origin: Receipt['origin'];
+  origin: Receipt['origin'] | 'PERSONAL';
   submittedAt: string;
-  question: Question;
+  questions: Question[];
   reports: { id: number; reason: string; createdAt: string }[];
 }
 
@@ -28,18 +28,19 @@ export interface Handled {
   resolvedAt: string;
 }
 
-const base = '/api/v1/admin/bank';
-export const reviewQueue = (page: number, status: Receipt['status'], search: string, signal: AbortSignal) =>
-  apiRequest<Page<Item>>(base + '/review?' + new URLSearchParams({ page: String(page), status, search }), { signal });
-export const reportsQueue = (page: number, signal: AbortSignal) =>
-  apiRequest<Page<Item>>(base + '/reports?page=' + page, { signal });
-export const reportHistory = (page: number, signal: AbortSignal) =>
-  apiRequest<Page<Handled>>(base + '/reports/history?page=' + page, { signal });
-export const review = (item: Item, decision: Decision, feedback?: string) =>
-  apiRequest<void>(base + '/review/' + item.id, {
+const base = (cohortId: number | undefined) => cohortId === undefined
+  ? '/api/v1/admin/bank' : '/api/v1/cohorts/' + cohortId + '/bank';
+export const reviewQueue = (cohortId: number | undefined, page: number, status: Receipt['status'], search: string, signal: AbortSignal) =>
+  apiRequest<Page<Item>>(base(cohortId) + '/review?' + new URLSearchParams({ page: String(page), status, search }), { signal });
+export const reportsQueue = (cohortId: number | undefined, page: number, signal: AbortSignal) =>
+  apiRequest<Page<Item>>(base(cohortId) + '/reports?page=' + page, { signal });
+export const reportHistory = (cohortId: number | undefined, page: number, signal: AbortSignal) =>
+  apiRequest<Page<Handled>>(base(cohortId) + '/reports/history?page=' + page, { signal });
+export const review = (cohortId: number | undefined, item: Item, decision: Decision, feedback?: string) =>
+  apiRequest<void>(base(cohortId) + '/review/' + item.id, {
     method: 'POST', body: { decision, revision: item.revision, feedback },
   });
-export const resolve = (item: Item, resolution: Resolution, question?: Question) =>
-  apiRequest<void>(base + '/reports/' + item.id, {
+export const resolve = (cohortId: number | undefined, item: Item, resolution: Resolution, question?: Question) =>
+  apiRequest<void>(base(cohortId) + '/reports/' + item.id, {
     method: 'POST', body: { resolution, revision: item.revision, latestReportId: item.reports[0].id, question },
   });

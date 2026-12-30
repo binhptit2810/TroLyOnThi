@@ -13,7 +13,7 @@ import { useAuth } from '../../features/auth/context/AuthContext';
 const ADMIN_NAV = [
   { to: '/admin', label: 'Tổng quan', icon: LayoutGrid, end: true },
   { to: '/admin/users', label: 'Người dùng', icon: Users, end: false },
-  { to: '/admin/review', label: 'Duyệt câu hỏi', icon: FileCheck2, end: false },
+  { to: '/admin/review', label: 'Duyệt đề cộng đồng', icon: FileCheck2, end: false },
   { to: '/admin/reports', label: 'Xử lý báo lỗi', icon: Flag, end: false },
 ] as const;
 

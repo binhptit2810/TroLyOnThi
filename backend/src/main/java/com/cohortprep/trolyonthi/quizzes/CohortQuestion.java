@@ -11,8 +11,10 @@ import java.util.List;
 class CohortQuestion {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @Column(name = "cohort_id", nullable = false)
+    @Column(name = "cohort_id")
     private Long cohortId;
+    @Column(name = "community_id")
+    private Long communityId;
     @Column(name = "author_id", nullable = false)
     private Long authorId;
     @ManyToOne(fetch = FetchType.LAZY)
@@ -21,7 +23,7 @@ class CohortQuestion {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "author_id", insertable = false, updatable = false)
     private User author;
-    @Column(name = "chapter_name", length = 120)
+    @Column(name = "chapter_name", length = 180)
     private String chapter;
     @Column(length = 24)
     private String status;
@@ -55,6 +57,23 @@ class CohortQuestion {
 
     protected CohortQuestion() {}
 
+    static CohortQuestion shared(Long communityId, Long author, String title, QuizDto.Question question) {
+        var item = new CohortQuestion();
+        item.communityId = communityId;
+        item.authorId = author;
+        item.origin = "AI";
+        item.chapter = title;
+        item.status = "PENDING";
+        item.submittedAt = Instant.now();
+        item.updateContent(question);
+        return item;
+    }
+
+    @PrePersist @PreUpdate
+    private void checkScope() {
+        if ((cohortId == null) == (communityId == null)) throw new IllegalStateException("Invalid question scope");
+    }
+
     CohortQuestion(Long cohortId, Long authorId, String chapter, BankDto.Contribution data) {
         this.cohortId = cohortId;
         this.authorId = authorId;
@@ -81,9 +100,11 @@ class CohortQuestion {
     String key() { return BankDto.key(id, revision); }
     String prompt() { return prompt; }
     String chapter() { return chapter; }
-    String cohortName() { return cohort.getName(); }
+    Long communityId() { return communityId; }
+    String cohortName() { return communityId == null ? cohort.getName() : "Cộng đồng"; }
     boolean inState(String expected) { return expected.equals(status); }
-    boolean inCohort(Long id) { return cohortId.equals(id); }
+    boolean inCohort(Long id) { return id != null && id.equals(cohortId) && communityId == null; }
+    boolean inCommunity() { return cohortId == null && communityId != null; }
     boolean byAuthor(Long user) { return authorId.equals(user); }
     boolean fromLecture() { return "AI".equals(origin); }
 
@@ -113,8 +134,8 @@ class CohortQuestion {
     void hide() { status = "HIDDEN"; }
 
     ModerationDto.Item moderation(List<ModerationDto.Issue> reports) {
-        return new ModerationDto.Item(id, revision, cohort.getName(), cohort.getSubjectName(), chapter,
-                author.getDisplayName(), origin, submittedAt, snapshot(), reports);
+        return new ModerationDto.Item(id, revision, cohortName(), inCommunity() ? "Đề cộng đồng" : cohort.getSubjectName(),
+                chapter, author.getDisplayName(), origin, submittedAt, List.of(snapshot()), reports);
     }
 
     BankDto.Receipt receipt() {

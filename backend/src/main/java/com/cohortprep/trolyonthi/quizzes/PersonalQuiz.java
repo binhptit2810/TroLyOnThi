@@ -44,6 +44,12 @@ class PersonalQuiz {
         return quiz;
     }
 
+    static PersonalQuiz forCommunity(Long owner, String title, String key, List<QuizDto.Question> items) {
+        var quiz = new PersonalQuiz(owner, "Kho đề cộng đồng", title, items);
+        quiz.bankSetKey = key;
+        return quiz;
+    }
+
     private PersonalQuiz(Long ownerId, String sourceName, String title, List<QuizDto.Question> items) {
         this.ownerId = ownerId;
         this.title = title.strip();
@@ -57,7 +63,8 @@ class PersonalQuiz {
     }
 
     QuizDto.Summary summary() {
-        return new QuizDto.Summary(id, title, sourceName, createdAt, questionCount, bankCohortId);
+        return new QuizDto.Summary(id, title, sourceName, createdAt, questionCount, bankCohortId,
+                bankCohortId == null && bankSetKey != null);
     }
 
     String bankSetKey() {

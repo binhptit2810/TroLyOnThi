@@ -6,13 +6,13 @@
 
 ## 1. Thông tin phiên gần nhất
 
-- **Bàn giao gần nhất** — 30/12/2026, đã kiểm tra T13–T14 và làm sớm T15–T16 theo xác nhận của người dùng. Xem mục 40 trở đi.
-- **Docker hiện tại** — `localhost:3000` đã áp dụng V16. Không dùng dữ liệu thử trên DB chính. Giữ `APP_CLOUDINARY_ENABLED=true`, `APP_CLOUDINARY_MIGRATE_EXISTING=false`.
+- **Bàn giao gần nhất** — 30/12/2026, người dùng đã chốt tách duyệt trong lớp và duyệt cả đề cộng đồng. Mục 43 trở đi thay thế quyền duyệt mô tả ở mục 40–42.
+- **Docker hiện tại** — `localhost:3000` đã áp dụng V17. Không dùng dữ liệu thử trên DB chính. Giữ `APP_CLOUDINARY_ENABLED=true`, `APP_CLOUDINARY_MIGRATE_EXISTING=false`.
 - **Thiết kế đã duyệt** — Dùng bộ **Học vui V3** trên [Stitch Trợ lý ôn thi AI](https://stitch.withgoogle.com/projects/3867180787174139674) làm tham chiếu. Đã xác minh Canvas còn 23 màn hình V3 và 1 bảng Design System. Đã gỡ có thể hoàn tác 23 bản gốc và 3 phương án thử, giữ tệp nguồn trên Stitch.
-- **Git** — `master` ở `77097e4` ngày 29/12. Chưa commit T13–T16, T38 và phần bổ sung T42. Giữ các thay đổi trước phiên khi tiếp tục.
+- **Git** — Nhánh `master` ngày 30/12 có hai mốc. `42df4c6` lưu T13–T16, T38 và phần bổ sung T42 trước khi đổi quyền duyệt. Commit tiếp theo chứa V17 và phần tách kho mô tả ở mục 45. Mẫu cũ `docs/design/` vẫn giữ cục bộ.
 - **Specification & Implementation Plan liên quan:**
   - Kiến trúc nền & hướng dẫn chạy: `README.md`, `compose.yaml`, `.env.example`
-  - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V16`
+  - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V17`
   - Backlog 30 tính năng (`F01–F30`) và 44 task (`T01–T44`) trên Google Sheet `1TT9LfiCjl84Y1X7ChczwClmUBtPZI0DlMf6r-pjXS_A`
   - Giao diện tham chiếu: Google Stitch project **"Trợ lý ôn thi AI"**
 
@@ -406,3 +406,22 @@ Mục 10 là lịch sử trước khi triển khai hai task này. Tìm theo mã 
 - Bản cuối đạt 41/41 Maven Java 21 H2, typecheck, build, git diff --check. Chưa có script lint frontend. Vite cảnh báo JS 839,55 kB. Docker MySQL 8.4 riêng đã thử đủ KEEP, EDIT, HIDE qua API. Trình duyệt kiểm tra lại hai lượt cùng 10/10, lời giải khác nhau, chỉ bản mới có Làm lại, nút Đã báo lỗi giữ đúng trạng thái. Đã dọn `cp-moderate30`.
 - Docker chính V15 → V16, API và DB UP, frontend mới ở cổng 3000. Hai API quản trị trả 401 khi chưa đăng nhập. Không dùng tài khoản thật để thử và không tạo dữ liệu mẫu trên DB chính.
 - **Anti đồng bộ Sheet** — T13/F09, T14/F10, T15/F11, T16/F21 thành Hoàn thành. Ghi nhật ký ngày 30/12 cho duyệt, góp ý, gửi lại, xử lý báo lỗi và giữ kết quả cũ. T15–T16 làm trước hạn 31/12. Đối chiếu T38 và nhật ký T42 theo mục 36–39, không cộng trùng T42. Chưa sửa Sheet, commit hay push.
+
+## 43. 30/12 · Mốc trước khi tách kho đề
+
+- Đã kiểm tra và commit `42df4c6`. Người dùng thay đổi T13–T16. Chủ lớp duyệt câu và xử lý báo lỗi trong lớp riêng. Admin chỉ duyệt cả đề do chủ đề cá nhân chủ động gửi lên cộng đồng. Mọi học viên đã đăng nhập được xem và làm đề sau khi công bố.
+- V17 giữ nguyên lớp của tất cả câu cũ. Backend tách API duyệt theo lớp với kiểm tra OWNER, thống kê và báo lỗi admin chỉ lấy dữ liệu cộng đồng. Kiểm thử H2 41/41, MySQL 8.4 tạm khởi động thành công V17. Đang nối giao diện và thử luồng thật.
+
+## 44. 30/12 · Kiểm tra kho lớp riêng và kho cộng đồng
+
+- Docker riêng `cp-private30` dùng MySQL 8.4 tạm. Đã thử hai lớp, hai học viên và admin. Chủ lớp duyệt và đọc báo lỗi nội bộ. Thành viên thường không có nút duyệt. Admin không thấy nội dung lớp trong hàng chờ, thống kê duyệt, báo lỗi hay lịch sử xử lý.
+- Trình duyệt đã thử xem trước, xác nhận chia sẻ cả đề 2 câu, kiểm tra kho chung trống trước duyệt, admin công bố, học viên khác xem đáp án, làm bài 10/10 và báo lỗi. Hộp chia sẻ và trang duyệt không tràn ngang tại 375, 390, 768, 1024, 1280, 1366, 1440 và 1920 px.
+- API sau khi rời lớp trả 403 cho kho lớp và 404 cho đề, kết quả cũ. Lịch sử riêng không còn lượt của lớp. Vẫn xem được đề cộng đồng, làm lại và xem điểm. Đã xử lý riêng hai báo lỗi, lịch sử mỗi bên chỉ có đúng một mục.
+
+## 45. 30/12 · Bàn giao T13–T16 sau thay đổi quyền
+
+- Xem README phần Kho đề lớp, Chia sẻ cả đề và Duyệt. `/question-bank?tab=classes` cho thành viên, chỉ chủ lớp có Duyệt câu hỏi và Xử lý báo lỗi. API dưới `/api/v1/cohorts/{cohortId}/bank`. `/question-bank` gửi bản sao đề cá nhân sau khi xác nhận, `/question-bank?tab=community&mine=1` xem góp ý và gửi lại. Admin chỉ duyệt cả đề cộng đồng ở `/admin/review` và nhận báo lỗi cộng đồng ở `/admin/reports`. Học viên xem và làm tại `/question-bank?tab=community`.
+- V17 thêm `community_quizzes`. Mỗi câu chỉ thuộc một lớp hoặc một bản gửi cộng đồng. Đề luyện có `bank_set_key` và `bank_cohort_id` trống là bản luyện cộng đồng, không được gửi lại. Không tự công khai dữ liệu lớp. MySQL riêng đã thử ẩn lần lượt 2 câu, đề công bố biến mất khi hết câu, giữ bản gốc, kho lớp và điểm cũ. Đã dọn `cp-private30`.
+- Bản cuối bổ sung kiểm tra trùng câu khi gửi lại, đọc báo lỗi mới sau khi khóa câu, nhãn lọc theo loại kho và trạng thái tải/lỗi khi chia sẻ. Java 21 H2 đạt 41/41, typecheck và build đạt, Vite cảnh báo JS 851,03 kB. Không có script lint. Luồng trình duyệt ở mục 44 chạy trước các tinh chỉnh cuối.
+- Docker chính áp dụng V16 → V17. Backend và MySQL UP, giao diện mới tải tại cổng 3000. Sáu API kho lớp, cộng đồng, quản trị trả 401 khi chưa đăng nhập. Không tạo dữ liệu hoặc đăng nhập tài khoản thật trên DB chính.
+- **Anti đồng bộ Sheet** — Bổ sung thay đổi phạm vi T13–T16 vào nhật ký 30/12, tránh tính trùng task. Giữ duyệt và báo lỗi nội bộ cho chủ lớp, thêm chia sẻ cả đề cá nhân do admin duyệt cho học viên đăng nhập. Chưa thay đổi Sheet.

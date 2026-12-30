@@ -8,8 +8,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 interface QuizRepository extends JpaRepository<PersonalQuiz, Long> {
-    List<PersonalQuiz> findAllByOwnerIdAndBankCohortIdIsNullOrderByIdDesc(Long ownerId);
-    Optional<PersonalQuiz> findByIdAndOwnerIdAndBankCohortIdIsNull(Long id, Long ownerId);
+    @Query("select q from PersonalQuiz q where q.ownerId = :ownerId and q.bankCohortId is null and q.bankSetKey is null order by q.id desc")
+    List<PersonalQuiz> personalLibrary(Long ownerId);
+    @Query("select q from PersonalQuiz q where q.id = :id and q.ownerId = :ownerId and q.bankCohortId is null and q.bankSetKey is null")
+    Optional<PersonalQuiz> personalSource(Long id, Long ownerId);
     Optional<PersonalQuiz> findByOwnerIdAndBankCohortIdAndBankSetKey(Long ownerId, Long cohortId, String key);
 
     String ACCESSIBLE = """

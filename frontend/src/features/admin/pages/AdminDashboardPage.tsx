@@ -105,7 +105,7 @@ export function AdminDashboardPage() {
             </article>
 
             <article className="admin-kpi-card">
-              <span className="admin-kpi-label">Báo lỗi đang chờ xử lý</span>
+              <span className="admin-kpi-label">Báo lỗi cộng đồng chờ xử lý</span>
               <span className="admin-kpi-value danger">{overview.moderation.reports}</span>
               <Link to="/admin/reports" className="admin-kpi-sub">
                 Xem báo lỗi →
@@ -114,11 +114,11 @@ export function AdminDashboardPage() {
           </section>
 
           <Link to="/admin/review" className="btn btn-secondary">
-            <FileCheck2 size={18} /> {overview.moderation.pending} câu hỏi chờ duyệt
+            <FileCheck2 size={18} /> {overview.moderation.pending} đề cộng đồng chờ duyệt
           </Link>
           <section className="admin-table-card" aria-label="Câu hỏi được báo lỗi gần đây">
             <div className="admin-table-head">
-              <h2 className="admin-table-title">Câu hỏi được báo lỗi gần đây</h2>
+              <h2 className="admin-table-title">Báo lỗi gần đây trong kho cộng đồng</h2>
               <Link
                 to="/admin/reports"
                 style={{ fontSize: 14, fontWeight: 600, color: '#2563eb' }}

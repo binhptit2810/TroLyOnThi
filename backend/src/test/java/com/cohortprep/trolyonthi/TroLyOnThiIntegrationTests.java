@@ -915,6 +915,8 @@ class TroLyOnThiIntegrationTests {
 
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM cohort_questions WHERE cohort_id = ?", Integer.class, cohortId)).isZero();
+        mockMvc.perform(get("/api/v1/community/sets").session(sessionA))
+                .andExpect(jsonPath("$.items[0].count").value(2));
         // 3. Admin Users API: student blocked, admin lists & locks/unlocks Student A
         mockMvc.perform(get("/api/v1/admin/users").session(sessionA))
                 .andExpect(status().isForbidden());
@@ -1570,21 +1572,28 @@ class TroLyOnThiIntegrationTests {
         String open = bank + "/sets/" + key;
         mockMvc.perform(post(open).session(member).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token()))
                 .andExpect(status().isNotFound());
-        String review = "/api/v1/admin/bank/review";
+        String review = bank + "/review";
         mockMvc.perform(get(review).session(member)).andExpect(status().isForbidden());
-        var queue = mockMvc.perform(get(review).session(admin).param("search", "cơ sở dữ liệu"))
+        mockMvc.perform(get(review).session(admin)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/bank/review").session(admin))
+                .andExpect(jsonPath("$.total").value(0));
+        mockMvc.perform(get("/api/v1/admin/overview").session(admin))
+                .andExpect(jsonPath("$.moderation.pending").value(0));
+        var queue = mockMvc.perform(get(review).session(owner).param("search", "cơ sở dữ liệu"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
-                .andExpect(jsonPath("$.items[0].question.correctIndex").value(0))
+                .andExpect(jsonPath("$.items[0].questions[0].correctIndex").value(0))
                 .andExpect(jsonPath("$.items[1].origin").value("AI"))
-                .andExpect(jsonPath("$.items[1].question.quote").value(quote)).andReturn();
+                .andExpect(jsonPath("$.items[1].questions[0].quote").value(quote)).andReturn();
         long aiId = objectMapper.readTree(queue.getResponse().getContentAsString()).at("/items/1/id").asLong();
         var publish = Map.of("decision", "PUBLISH", "revision", 0);
+        sendJson(review + "/" + key, admin, adminCsrf, publish).andExpect(status().isForbidden());
+        sendJson("/api/v1/admin/bank/review/" + key, admin, adminCsrf, publish).andExpect(status().isNotFound());
         sendJson(review + "/" + key, member, csrf, publish).andExpect(status().isForbidden());
-        mockMvc.perform(post(review + "/" + key).session(admin).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post(review + "/" + key).session(owner).contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsBytes(publish))).andExpect(status().isForbidden());
-        sendJson(review + "/" + aiId, admin, adminCsrf, Map.of("decision", "REQUEST_CHANGES", "revision", 0,
+        sendJson(review + "/" + aiId, owner, ownerCsrf, Map.of("decision", "REQUEST_CHANGES", "revision", 0,
                 "feedback", "  ")).andExpect(status().isBadRequest());
-        sendJson(review + "/" + aiId, admin, adminCsrf, Map.of("decision", "REQUEST_CHANGES", "revision", 0,
+        sendJson(review + "/" + aiId, owner, ownerCsrf, Map.of("decision", "REQUEST_CHANGES", "revision", 0,
                 "feedback", "Sửa lời giải")).andExpect(status().isNoContent());
         mockMvc.perform(get(submit).session(member)).andExpect(jsonPath("$[0].feedback").value("Sửa lời giải"))
                 .andExpect(jsonPath("$[0].status").value("NEEDS_REVISION"));
@@ -1598,9 +1607,9 @@ class TroLyOnThiIntegrationTests {
                 .header("X-XSRF-TOKEN", csrf.token()).contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsBytes(revised))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING")).andExpect(jsonPath("$.revision").value(1));
-        sendJson(review + "/" + aiId, admin, adminCsrf, publish).andExpect(status().isConflict());
-        sendJson(review + "/" + key, admin, adminCsrf, publish).andExpect(status().isNoContent());
-        sendJson(review + "/" + key, admin, adminCsrf, publish).andExpect(status().isConflict());
+        sendJson(review + "/" + aiId, owner, ownerCsrf, publish).andExpect(status().isConflict());
+        sendJson(review + "/" + key, owner, ownerCsrf, publish).andExpect(status().isNoContent());
+        sendJson(review + "/" + key, owner, ownerCsrf, publish).andExpect(status().isConflict());
         mockMvc.perform(get(bank).session(owner).param("chapter", "Khác")).andExpect(jsonPath("$.sets.length()").value(0));
         mockMvc.perform(get(bank).session(owner).param("chapter", "cơ sở dữ liệu"))
                 .andExpect(jsonPath("$.sets[0].key").value(key)).andExpect(jsonPath("$.sets[0].count").value(1));
@@ -1609,6 +1618,8 @@ class TroLyOnThiIntegrationTests {
         long id = objectMapper.readTree(started.getResponse().getContentAsString()).get("id").asLong();
         mockMvc.perform(post(open).session(member).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token()))
                 .andExpect(jsonPath("$.id").value((int) id));
+        sendJson("/api/v1/community/submissions", member, csrf, Map.of("quizId", id, "confirmed", true))
+                .andExpect(status().isNotFound());
         String quiz = "/api/v1/quizzes/" + id;
         mockMvc.perform(get("/api/v1/quizzes").session(member)).andExpect(jsonPath("$.length()").value(0));
         mockMvc.perform(get(quiz).session(member)).andExpect(status().isNotFound());
@@ -1621,7 +1632,7 @@ class TroLyOnThiIntegrationTests {
                 .content(objectMapper.writeValueAsString(Map.of("submissionId", token, "answers", List.of(0)))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.correctCount").value(1));
         mockMvc.perform(get("/api/v1/quizzes/attempts").session(member)).andExpect(jsonPath("$.length()").value(1));
-        String reports = "/api/v1/admin/bank/reports";
+        String reports = bank + "/reports";
         String issue = bank + "/quizzes/" + id + "/questions/0/reports";
         var reason = Map.of("reason", "Kiểm tra lại đáp án và lời giải");
         mockMvc.perform(get(reports).session(member)).andExpect(status().isForbidden());
@@ -1631,7 +1642,7 @@ class TroLyOnThiIntegrationTests {
         mockMvc.perform(get(quiz + "/practice").session(member))
                 .andExpect(jsonPath("$.questionStates[0]").value("REPORTED"));
         sendJson(issue, member, csrf, reason).andExpect(status().isConflict());
-        long first = firstReport(admin, reports, 1);
+        long first = firstReport(owner, reports, 1);
         var other = sendJson(open, owner, ownerCsrf, Map.of()).andExpect(status().isOk()).andReturn();
         long otherId = objectMapper.readTree(other.getResponse().getContentAsString()).get("id").asLong();
         mockMvc.perform(get("/api/v1/quizzes/" + otherId + "/practice").session(owner))
@@ -1639,20 +1650,26 @@ class TroLyOnThiIntegrationTests {
         sendJson(bank + "/quizzes/" + otherId + "/questions/0/reports", owner, ownerCsrf, reason)
                 .andExpect(status().isCreated());
         String resolve = reports + "/" + key;
-        sendJson(resolve, admin, adminCsrf, Map.of("resolution", "HIDE", "revision", 0, "latestReportId", first))
+        sendJson(resolve, owner, ownerCsrf, Map.of("resolution", "HIDE", "revision", 0, "latestReportId", first))
                 .andExpect(status().isConflict());
-        long latest = firstReport(admin, reports, 2);
+        long latest = firstReport(owner, reports, 2);
         mockMvc.perform(get("/api/v1/admin/overview").session(admin))
-                .andExpect(jsonPath("$.moderation.reports").value(2));
+                .andExpect(jsonPath("$.moderation.reports").value(0));
+        mockMvc.perform(get("/api/v1/admin/bank/reports").session(admin)).andExpect(jsonPath("$.total").value(0));
+        mockMvc.perform(get(reports).session(admin)).andExpect(status().isForbidden());
+        sendJson("/api/v1/admin/bank/reports/" + key, admin, adminCsrf, Map.of("resolution", "HIDE",
+                "revision", 0, "latestReportId", latest)).andExpect(status().isNotFound());
         var corrected = (com.fasterxml.jackson.databind.node.ObjectNode) objectMapper.readTree(body).get("question");
         corrected.put("correctIndex", 1);
         corrected.putArray("options").add("Vẽ hình").add("Truy vấn").add("Ghi âm").add("Nén tệp");
         var edit = Map.of("resolution", "EDIT", "revision", 0, "latestReportId", latest, "question", corrected);
-        sendJson(resolve, admin, adminCsrf, edit).andExpect(status().isNoContent());
-        sendJson(resolve, admin, adminCsrf, edit).andExpect(status().isConflict());
-        mockMvc.perform(get(reports + "/history").session(admin)).andExpect(jsonPath("$.total").value(2))
+        sendJson(resolve, owner, ownerCsrf, edit).andExpect(status().isNoContent());
+        sendJson(resolve, owner, ownerCsrf, edit).andExpect(status().isConflict());
+        mockMvc.perform(get(reports + "/history").session(owner)).andExpect(jsonPath("$.total").value(2))
                 .andExpect(jsonPath("$.items[0].resolution").value("EDIT"));
-        mockMvc.perform(get(reports).session(admin)).andExpect(jsonPath("$.total").value(0));
+        mockMvc.perform(get(reports).session(owner)).andExpect(jsonPath("$.total").value(0));
+        mockMvc.perform(get("/api/v1/admin/bank/reports/history").session(admin))
+                .andExpect(jsonPath("$.total").value(0));
         mockMvc.perform(get(quiz + "/practice").session(member)).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("BANK_SET_WITHDRAWN"));
         sendJson(quiz + "/attempts", member, csrf, Map.of("submissionId", java.util.UUID.randomUUID(),
@@ -1674,12 +1691,97 @@ class TroLyOnThiIntegrationTests {
                 java.util.UUID.randomUUID(), "answers", List.of(1))).andExpect(jsonPath("$.correctCount").value(1));
         sendJson(bank + "/quizzes/" + newId + "/questions/0/reports", member, csrf, reason)
                 .andExpect(status().isCreated());
-        sendJson(resolve, admin, adminCsrf, Map.of("resolution", "HIDE", "revision", 1,
-                "latestReportId", firstReport(admin, reports, 1))).andExpect(status().isNoContent());
+        sendJson(resolve, owner, ownerCsrf, Map.of("resolution", "HIDE", "revision", 1,
+                "latestReportId", firstReport(owner, reports, 1))).andExpect(status().isNoContent());
         mockMvc.perform(get(bank).session(owner)).andExpect(jsonPath("$.sets.length()").value(0));
         mockMvc.perform(get("/api/v1/quizzes/" + newId + "/practice").session(member))
                 .andExpect(jsonPath("$.code").value("BANK_SET_WITHDRAWN"));
+        var second = aiQuestion.deepCopy();
+        second.put("prompt", "Từ khóa nào dùng để đọc dữ liệu?");
+        var saved = sendJson("/api/v1/quizzes", member, csrf, Map.of("title", "Ôn tập SQL",
+                "courseId", courseId, "chapterId", lessonId, "draft", Map.of("questions", List.of(aiQuestion, second))))
+                .andExpect(status().isCreated()).andReturn();
+        long personalId = objectMapper.readTree(saved.getResponse().getContentAsString()).get("id").asLong();
+        verifyCommunity(personalId, owner, ownerCsrf, member, csrf, admin, adminCsrf, bank);
         return newId;
+    }
+
+    private void verifyCommunity(long source, MockHttpSession learner, CsrfContext learnerCsrf,
+            MockHttpSession author, CsrfContext csrf, MockHttpSession admin, CsrfContext adminCsrf, String privateBank)
+            throws Exception {
+        String community = "/api/v1/community";
+        String share = community + "/submissions";
+        String sets = community + "/sets";
+        String adminBank = "/api/v1/admin/bank";
+        var request = Map.of("quizId", source, "confirmed", true);
+        mockMvc.perform(get(sets)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(sets).session(admin)).andExpect(status().isForbidden());
+        sendJson(share, author, csrf, Map.of("quizId", source)).andExpect(status().isBadRequest());
+        sendJson(share, learner, learnerCsrf, request).andExpect(status().isNotFound());
+        sendJson(share, author, csrf, Map.of("quizId", source, "confirmed", false)).andExpect(status().isBadRequest());
+        var receipt = sendJson(share, author, csrf, request).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING")).andReturn();
+        long set = objectMapper.readTree(receipt.getResponse().getContentAsString()).get("id").asLong();
+        sendJson(share, author, csrf, request).andExpect(status().isConflict());
+        mockMvc.perform(get(share).session(learner)).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get(sets).session(learner)).andExpect(jsonPath("$.total").value(0));
+        String open = sets + "/" + set + "/open";
+        mockMvc.perform(get(sets + "/" + set).session(learner)).andExpect(status().isNotFound());
+        sendJson(open, learner, learnerCsrf, Map.of()).andExpect(status().isNotFound());
+        mockMvc.perform(get(adminBank + "/review").session(admin))
+                .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.items[0].questions.length()").value(2));
+        String review = adminBank + "/review/" + set;
+        var publish = Map.of("decision", "PUBLISH", "revision", 0);
+        sendJson(review, learner, learnerCsrf, publish).andExpect(status().isForbidden());
+        sendJson(review, admin, adminCsrf, Map.of("decision", "REQUEST_CHANGES",
+                "revision", 0, "feedback", "Sửa lại tiêu đề")).andExpect(status().isNoContent());
+        var mine = mockMvc.perform(get(share).session(author)).andExpect(jsonPath("$[0].feedback").value("Sửa lại tiêu đề"))
+                .andReturn();
+        var edited = objectMapper.readTree(mine.getResponse().getContentAsString()).at("/0/editable");
+        var duplicate = Map.of("revision", 0, "title", "SQL căn bản",
+                "draft", Map.of("questions", List.of(edited.get(0), edited.get(0))));
+        mockMvc.perform(put(share + "/" + set).session(author).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(duplicate)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("DUPLICATE_QUESTION"));
+        var revision = Map.of("revision", 0, "title", "SQL căn bản", "draft", Map.of("questions", edited));
+        mockMvc.perform(put(share + "/" + set).session(author).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(revision)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PENDING"));
+        sendJson(review, admin, adminCsrf, publish).andExpect(status().isConflict());
+        sendJson(review, admin, adminCsrf, Map.of("decision", "PUBLISH", "revision", 1))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(sets).session(learner)).andExpect(jsonPath("$.items[0].count").value(2))
+                .andExpect(jsonPath("$.items[0].title").value("SQL căn bản"))
+                .andExpect(jsonPath("$.items[0].quizId").doesNotExist());
+        mockMvc.perform(get(sets + "/" + set).session(learner)).andExpect(jsonPath("$.length()").value(2));
+        mockMvc.perform(get("/api/v1/quizzes/" + source).session(author))
+                .andExpect(jsonPath("$.quiz.title").value("Ôn tập SQL"));
+        mockMvc.perform(get("/api/v1/quizzes/" + source).session(learner)).andExpect(status().isNotFound());
+        mockMvc.perform(get(privateBank).session(learner)).andExpect(jsonPath("$.sets.length()").value(0));
+        var copy = sendJson(open, learner, learnerCsrf, Map.of()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.community").value(true)).andReturn();
+        long id = objectMapper.readTree(copy.getResponse().getContentAsString()).get("id").asLong();
+        sendJson(share, learner, learnerCsrf, Map.of("quizId", id, "confirmed", true)).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/v1/quizzes").session(learner)).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/api/v1/quizzes/" + id + "/practice").session(learner))
+                .andExpect(jsonPath("$.questions[0].correctIndex").doesNotExist());
+        sendJson("/api/v1/quizzes/" + id + "/attempts", learner, learnerCsrf,
+                Map.of("submissionId", java.util.UUID.randomUUID(), "answers", List.of(0, 0)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.correctCount").value(2));
+        String path = "/quizzes/" + id + "/questions/0/reports";
+        var reason = Map.of("reason", "Xem lại ví dụ");
+        sendJson(privateBank + path, learner, learnerCsrf, reason).andExpect(status().isNotFound());
+        sendJson(community + path, learner, learnerCsrf, reason).andExpect(status().isCreated());
+        mockMvc.perform(get(privateBank + "/reports").session(learner)).andExpect(jsonPath("$.total").value(0));
+        var issue = mockMvc.perform(get(adminBank + "/reports").session(admin)).andExpect(jsonPath("$.total").value(1))
+                .andReturn();
+        var item = objectMapper.readTree(issue.getResponse().getContentAsString()).at("/items/0");
+        var answer = Map.of("resolution", "KEEP", "revision", item.get("revision").asInt(),
+                "latestReportId", item.at("/reports/0/id").asLong());
+        sendJson(privateBank + "/reports/" + item.get("id"), learner, learnerCsrf, answer)
+                .andExpect(status().isNotFound());
+        sendJson(adminBank + "/reports/" + item.get("id"), admin, adminCsrf, answer).andExpect(status().isNoContent());
+        mockMvc.perform(get(adminBank + "/reports/history").session(admin)).andExpect(jsonPath("$.total").value(1));
     }
 
     private long firstReport(MockHttpSession admin, String reports, int count) throws Exception {

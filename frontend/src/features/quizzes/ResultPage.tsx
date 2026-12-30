@@ -27,6 +27,7 @@ function Review({ data }: { data: Result }) {
           <p className="page-subtitle">Kết quả · {formatAttemptDate(attempt.submittedAt)}</p>
         </div>
         <div className="quiz-actions">
+          {quiz.community && <Link to="/question-bank?tab=community" className="btn btn-secondary btn-sm">Kho đề cộng đồng</Link>}
           {quiz.bankCohortId && <Link to={'/question-bank?cohortId=' + quiz.bankCohortId}
             className="btn btn-secondary btn-sm">Kho đề lớp</Link>}
           <Link to="/history" className="btn btn-secondary btn-sm">Lịch sử</Link>
@@ -34,7 +35,7 @@ function Review({ data }: { data: Result }) {
         </div>
       </header>
       {!attempt.canRetry && <p className="quiz-notice">Đề này đã thay đổi. Điểm và lời giải bên dưới được giữ theo lúc nộp bài.
-        Hãy vào Kho đề lớp để chọn đề hiện có.</p>}
+        Hãy vào kho đề để chọn đề hiện có.</p>}
       <div className="quiz-grid">
         <section className="card quiz-panel practice-progress">
           <h2>Điểm của bạn</h2>
@@ -53,8 +54,8 @@ function Review({ data }: { data: Result }) {
           </div>
         </section>
         <div className="section-stack">
-          <QuestionReview number={index + 1} question={questions[index]} selected={answers[index]} reference={!!quiz.bankCohortId} />
-          {quiz.bankCohortId && <ReportQuestion cohortId={quiz.bankCohortId} quizId={quiz.id}
+          <QuestionReview number={index + 1} question={questions[index]} selected={answers[index]} reference={!!quiz.bankCohortId || quiz.community} />
+          {(quiz.bankCohortId || quiz.community) && <ReportQuestion cohortId={quiz.bankCohortId ?? null} quizId={quiz.id}
             index={index} state={data.questionStates[index]} />}
         </div>
       </div>

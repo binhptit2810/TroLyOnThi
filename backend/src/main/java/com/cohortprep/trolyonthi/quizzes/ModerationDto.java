@@ -16,7 +16,7 @@ public final class ModerationDto {
                           @NotNull @Positive Long latestReportId, @Valid QuizDto.Question question) {}
     public record Issue(Long id, String reason, Instant createdAt) {}
     public record Item(Long id, int revision, String cohort, String subject, String chapter,
-                       String author, String origin, Instant submittedAt, QuizDto.Question question,
+                       String author, String origin, Instant submittedAt, List<QuizDto.Question> questions,
                        List<Issue> reports) {}
     public record Queue(List<Item> items, long total, int pages) {}
     public record Handled(Long id, String cohort, String chapter, String prompt, String reason,

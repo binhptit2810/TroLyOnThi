@@ -19,23 +19,25 @@ const messages = {
   EDIT: 'Đã lưu bản sửa và xử lý báo lỗi.',
 };
 
-export function ModerationDetail({ item, reports, status, pending, onDone }: {
-  item: Item; reports: boolean; status: string; pending: boolean; onDone: () => void;
+export function ModerationDetail({ item, reports, status, pending, cohortId, onDone }: {
+  cohortId?: number; item: Item; reports: boolean; status: string; pending: boolean; onDone: () => void;
 }) {
   const [action, setAction] = useState<Decision | Resolution>();
   const notify = useToast();
   const close = () => setAction(undefined);
+  const community = cohortId === undefined;
   const count = item.reports.length;
   const descriptions = {
-    PUBLISH: 'Câu hỏi sẽ xuất hiện trong kho đề của “' + item.cohort + '”, chương “' + item.chapter + '”.',
-    REQUEST_CHANGES: 'Người đóng góp sẽ thấy góp ý trong mục Câu đã gửi và có thể sửa rồi gửi lại.',
+    PUBLISH: community ? 'Công bố toàn bộ ' + item.questions.length + ' câu của “' + item.chapter
+      + '” cho mọi học viên đã đăng nhập, gồm đáp án, lời giải và trích dẫn.' : 'Câu hỏi sẽ xuất hiện trong kho đề của “' + item.cohort + '”, chương “' + item.chapter + '”.',
+    REQUEST_CHANGES: community ? 'Tác giả sẽ nhận góp ý ở mục Đề đã gửi và có thể gửi lại cả đề.' : 'Người đóng góp sẽ thấy góp ý trong mục Câu đã gửi và có thể sửa rồi gửi lại.',
     KEEP: 'Xác nhận đã xem ' + count + ' báo lỗi. Câu hỏi sẽ tiếp tục xuất hiện trong kho đề.',
-    HIDE: 'Câu này sẽ ngừng xuất hiện trong kho lớp. ' + count + ' báo lỗi sẽ được đánh dấu đã xử lý. Điểm cũ được giữ nguyên.',
+    HIDE: 'Câu này sẽ ngừng xuất hiện trong kho đề. ' + count + ' báo lỗi sẽ được đánh dấu đã xử lý. Điểm cũ được giữ nguyên.',
   };
   return <section className="card quiz-panel">
     <div className="quiz-row">
       <span className="pill pill-blue">{reports ? 'Chờ xử lý' : status}</span>
-      <small>{item.origin === 'AI' ? 'Từ nháp AI' : 'Tự soạn'} · {formatAttemptDate(item.submittedAt)}</small>
+      <small>{community ? 'Đề cá nhân' : item.origin === 'AI' ? 'Từ nháp AI' : 'Tự soạn'} · {formatAttemptDate(item.submittedAt)}</small>
     </div>
     <div><h2>{item.cohort} · {item.chapter}</h2>
       <small>{item.subject} · Người gửi {item.author}</small>
@@ -46,7 +48,8 @@ export function ModerationDetail({ item, reports, status, pending, onDone }: {
         <p>{issue.reason}</p><small>{formatAttemptDate(issue.createdAt)}</small>
       </div>)}
     </div>}
-    <QuestionReview question={item.question} number={item.id} reference />
+    {item.questions.map((question, i) =>
+      <QuestionReview key={i} question={question} number={community && !reports ? i + 1 : item.id} reference />)}
     {reports ? <div className="quiz-actions">
       <button className="btn btn-primary" onClick={() => setAction('EDIT')}><Pencil size={16} /> Sửa câu hỏi</button>
       <button className="btn btn-danger-outline" onClick={() => setAction('HIDE')}><EyeOff size={16} /> Ẩn câu hỏi</button>
@@ -55,16 +58,16 @@ export function ModerationDetail({ item, reports, status, pending, onDone }: {
       <button className="btn btn-secondary" onClick={() => setAction('REQUEST_CHANGES')}><Send size={16} /> Yêu cầu chỉnh sửa</button>
       <button className="btn btn-primary" onClick={() => setAction('PUBLISH')}><Check size={16} /> Duyệt và công bố</button>
     </div>}
-    {action === 'EDIT' ? <EditDialog item={item} onClose={close} onDone={onDone} /> :
+    {action === 'EDIT' ? <EditDialog cohortId={cohortId} item={item} onClose={close} onDone={onDone} /> :
       action && <ConfirmDialog title={actions[action] + '?'} danger={action === 'HIDE'}
         confirmLabel={action === 'REQUEST_CHANGES' ? 'Gửi góp ý' : actions[action]} description={descriptions[action]}
         onClose={close} onConfirm={async form => {
           if (action === 'PUBLISH' || action === 'REQUEST_CHANGES') {
-            await review(item, action, form.get('feedback')?.toString().trim());
+            await review(cohortId, item, action, form.get('feedback')?.toString().trim());
           } else {
-            await resolve(item, action);
+            await resolve(cohortId, item, action);
           }
-          notify(messages[action]);
+          notify(community && action === 'PUBLISH' ? 'Đã công bố cả đề trong kho cộng đồng.' : messages[action]);
           onDone();
         }}>
         {action === 'REQUEST_CHANGES' && <label className="form-field">
@@ -76,9 +79,9 @@ export function ModerationDetail({ item, reports, status, pending, onDone }: {
   </section>;
 }
 
-function EditDialog({ item, onClose, onDone }: { item: Item; onClose: () => void; onDone: () => void }) {
+function EditDialog({ item, cohortId, onClose, onDone }: { cohortId?: number; item: Item; onClose: () => void; onDone: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [question, setQuestion] = useState(item.question);
+  const [question, setQuestion] = useState(item.questions[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const notify = useToast();
@@ -96,7 +99,7 @@ function EditDialog({ item, onClose, onDone }: { item: Item; onClose: () => void
       setBusy(true);
       setError('');
       try {
-        await resolve(item, 'EDIT', question);
+        await resolve(cohortId, item, 'EDIT', question);
         notify(messages.EDIT);
         onDone();
       } catch (err) {
@@ -105,7 +108,7 @@ function EditDialog({ item, onClose, onDone }: { item: Item; onClose: () => void
       }
     }}>
       <header className="quiz-row">
-        <h2 id="edit-question">Sửa câu hỏi của lớp</h2>
+        <h2 id="edit-question">{cohortId ? 'Sửa câu hỏi của lớp' : 'Sửa câu hỏi cộng đồng'}</h2>
         <button type="button" className="bank-close" disabled={busy} aria-label="Đóng" onClick={onClose}><X size={18} /></button>
       </header>
       <div className="bank-body">
@@ -118,7 +121,7 @@ function EditDialog({ item, onClose, onDone }: { item: Item; onClose: () => void
         <small>Bản sửa áp dụng cho lượt làm mới. Điểm cũ được giữ nguyên. {item.reports.length} báo lỗi sẽ được đánh dấu đã xử lý.</small>
         <div className="quiz-actions">
           <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Hủy</button>
-          <button className="btn btn-primary" disabled={busy || question === item.question}>{busy ? 'Đang lưu…' : 'Lưu và xử lý'}</button>
+          <button className="btn btn-primary" disabled={busy || question === item.questions[0]}>{busy ? 'Đang lưu…' : 'Lưu và xử lý'}</button>
         </div>
       </footer>
     </form>

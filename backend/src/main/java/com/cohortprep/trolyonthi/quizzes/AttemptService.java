@@ -102,7 +102,7 @@ public class AttemptService {
     // Old links and an in-progress submission must respect subsequent moderation.
     private void requirePublished(PersonalQuiz quiz) {
         var cohort = quiz.summary().bankCohortId();
-        if (cohort == null) return;
+        if (quiz.bankSetKey() == null) return;
         var ids = BankDto.questionIds(quiz.bankSetKey());
         var published = bank.findByCohortIdAndStatusAndIdInOrderById(cohort, "PUBLISHED", ids);
         if (!BankDto.matches(published, quiz.bankSetKey())) throw withdrawn();
@@ -110,7 +110,7 @@ public class AttemptService {
 
     private ResourceNotFoundException withdrawn() {
         return new ResourceNotFoundException("BANK_SET_WITHDRAWN",
-                "Bộ đề có câu đã được sửa hoặc ẩn. Vui lòng chọn lại đề trong kho lớp.");
+                "Bộ đề có câu đã được sửa hoặc ẩn. Vui lòng chọn lại đề trong kho.");
     }
 
     private ResourceNotFoundException notFound() {

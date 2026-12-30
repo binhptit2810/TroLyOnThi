@@ -42,8 +42,8 @@ export const reviseContribution = (id: number, item: Receipt, chapter: string, q
   apiRequest<Receipt>(bank(id) + '/contributions/' + item.id, {
     method: 'PUT', body: { revision: item.revision, chapter, question },
   });
-export const reportQuestion = (id: number, quizId: number, index: number, reason: string) =>
-  apiRequest<void>(bank(id) + '/quizzes/' + quizId + '/questions/' + index + '/reports', {
+export const reportQuestion = (id: number | null, quizId: number, index: number, reason: string) =>
+  apiRequest<void>((id === null ? '/api/v1/community' : bank(id)) + '/quizzes/' + quizId + '/questions/' + index + '/reports', {
     method: 'POST', body: { reason },
   });
 export const openSet = (id: number, key: string) =>

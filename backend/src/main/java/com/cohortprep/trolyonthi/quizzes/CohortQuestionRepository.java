@@ -44,24 +44,30 @@ interface CohortQuestionRepository extends JpaRepository<CohortQuestion, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<CohortQuestion> findLockedById(Long id);
 
-    long countByStatus(String status);
+    List<CohortQuestion> findByCommunityIdInAndCohortIdIsNullOrderById(List<Long> ids);
+    List<CohortQuestion> findByCommunityIdAndCohortIdIsNullAndStatusOrderById(Long id, String status);
+    long countByCommunityIdAndStatus(Long id, String status);
 
     @EntityGraph(attributePaths = {"cohort", "author"})
     @Query("""
-            select q from CohortQuestion q join q.cohort c where q.status = :status
+            select q from CohortQuestion q join q.cohort c where q.cohortId = :cohortId
+            and q.communityId is null and q.status = :status
             and (locate(lower(:search), lower(c.name)) > 0 or locate(lower(:search), lower(q.chapter)) > 0
             or locate(lower(:search), lower(c.subjectName)) > 0 or locate(lower(:search), lower(q.prompt)) > 0)
             order by q.submittedAt, q.id
             """)
-    Page<CohortQuestion> reviewQueue(String status, String search, Pageable pageable);
+    Page<CohortQuestion> reviewQueue(Long cohortId, String status, String search, Pageable pageable);
 
     @EntityGraph(attributePaths = {"cohort", "author"})
     @Query("""
-            select q from CohortQuestion q where exists (
+            select q from CohortQuestion q where
+            ((q.cohortId = :cohortId and q.communityId is null)
+                or (:cohortId is null and q.cohortId is null and q.communityId is not null))
+            and exists (
                 select r.id from QuestionReport r where r.question = q and r.resolvedAt is null)
             order by q.id desc
             """)
-    Page<CohortQuestion> reported(Pageable pageable);
+    Page<CohortQuestion> reported(Long cohortId, Pageable pageable);
 
     @Query("""
             select q from CohortQuestion q where q.cohortId = :cohortId and q.authorId = :authorId
