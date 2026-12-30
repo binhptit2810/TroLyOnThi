@@ -9,13 +9,13 @@ import org.springframework.data.jpa.repository.Query;
 
 interface QuestionReportRepository extends JpaRepository<QuestionReport, Long> {
     boolean existsByQuestionIdAndRevisionAndReporterId(Long questionId, int revision, Long reporterId);
-    @Query("select count(r) from QuestionReport r where r.question.cohortId is null and r.question.communityId is not null and r.resolvedAt is null")
+    @Query("select count(r) from QuestionReport r where r.question.cohortId is null and r.question.communityId is not null and r.question.status = 'PUBLISHED' and r.resolvedAt is null")
     long countCommunityOpen();
 
     List<QuestionReport> findByQuestionIdInAndResolvedAtIsNullOrderByIdDesc(List<Long> ids);
 
     @EntityGraph(attributePaths = "question")
-    @Query("select r from QuestionReport r where r.question.cohortId is null and r.question.communityId is not null and r.resolvedAt is null order by r.id desc")
+    @Query("select r from QuestionReport r where r.question.cohortId is null and r.question.communityId is not null and r.question.status = 'PUBLISHED' and r.resolvedAt is null order by r.id desc")
     List<QuestionReport> recentCommunity(Pageable pageable);
 
     @EntityGraph(attributePaths = {"question", "question.cohort"})

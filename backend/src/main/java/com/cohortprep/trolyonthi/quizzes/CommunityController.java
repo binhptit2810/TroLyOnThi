@@ -46,6 +46,12 @@ public class CommunityController {
         return community.share(user.getId(), data);
     }
 
+    @DeleteMapping("/submissions/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void withdraw(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long id) {
+        community.withdraw(user.getId(), id);
+    }
+
     @PutMapping("/submissions/{id}")
     public CommunityDto.Submission revise(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long id,
                                           @Valid @RequestBody CommunityDto.Revision data) {

@@ -12,9 +12,29 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/quizzes")
 public class QuizController {
     private final QuizService service;
+    private final PersonalQuizService personal;
 
-    public QuizController(QuizService service) {
+    public QuizController(QuizService service, PersonalQuizService personal) {
         this.service = service;
+        this.personal = personal;
+    }
+
+    @PostMapping("/manual")
+    @ResponseStatus(HttpStatus.CREATED)
+    public QuizDto.Summary manual(@AuthenticationPrincipal UserPrincipal user, @Valid @RequestBody QuizDto.Edit data) {
+        return personal.create(user.getId(), data);
+    }
+
+    @PutMapping("/{id}")
+    public QuizDto.Summary edit(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long id,
+                                @Valid @RequestBody QuizDto.Edit data) {
+        return personal.edit(user.getId(), id, data);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal UserPrincipal user, @PathVariable Long id) {
+        personal.delete(user.getId(), id);
     }
 
     @GetMapping("/models")

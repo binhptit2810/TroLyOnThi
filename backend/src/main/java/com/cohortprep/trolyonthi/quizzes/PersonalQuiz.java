@@ -13,6 +13,11 @@ class PersonalQuiz {
     private Long ownerId;
     @Column(name = "chapter_id")
     private Long chapterId;
+    @Column(name = "course_id")
+    private Long courseId;
+    @Column(name = "original_id")
+    private Long originalId;
+    private boolean retired;
     @Column(name = "bank_cohort_id")
     private Long bankCohortId;
     @Column(name = "bank_set_key", length = 320)
@@ -34,7 +39,27 @@ class PersonalQuiz {
     PersonalQuiz(Long ownerId, String sourceName, QuizDto.Save data) {
         this(ownerId, sourceName, data.title(), data.draft().questions());
         chapterId = data.chapterId();
+        courseId = data.courseId();
     }
+
+    static PersonalQuiz manual(Long user, QuizDto.Edit data, List<QuizDto.Question> questions) {
+        var quiz = new PersonalQuiz(user, "Tự soạn", data.title(), questions);
+        quiz.courseId = data.courseId();
+        return quiz;
+    }
+
+    PersonalQuiz replace(String title, List<QuizDto.Question> questions) {
+        var next = new PersonalQuiz(ownerId, sourceName, title, questions);
+        next.originalId = originalId();
+        next.courseId = courseId;
+        next.chapterId = chapterId;
+        retire();
+        return next;
+    }
+
+    Long originalId() { return originalId == null ? id : originalId; }
+    boolean retired() { return retired; }
+    void retire() { retired = true; }
 
     static PersonalQuiz forCohort(Long owner, Long cohortId, String cohortName, BankDto.SetInfo set,
                                   List<QuizDto.Question> items) {
@@ -64,7 +89,7 @@ class PersonalQuiz {
 
     QuizDto.Summary summary() {
         return new QuizDto.Summary(id, title, sourceName, createdAt, questionCount, bankCohortId,
-                bankCohortId == null && bankSetKey != null);
+                bankCohortId == null && bankSetKey != null, courseId);
     }
 
     String bankSetKey() {

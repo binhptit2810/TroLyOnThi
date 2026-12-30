@@ -21,6 +21,17 @@ public final class QuizDto {
     public record Save(@NotNull Long courseId, @NotNull Long chapterId,
                        @NotBlank @Size(max = 180) String title, @Valid @NotNull Draft draft) {}
     public record Summary(Long id, String title, String sourceName, Instant createdAt, int count,
-                          Long bankCohortId, boolean community) {}
+                          Long bankCohortId, boolean community, Long courseId) {}
+    public record EditQuestion(@NotBlank @Size(max = 600) String prompt,
+                               @NotNull @Size(min = 4, max = 4) List<@NotBlank @Size(max = 400) String> options,
+                               @NotNull @Min(0) @Max(3) Integer correctIndex,
+                               @Size(max = 1200) String explanation, @Size(max = 600) String quote) {
+        Question question() {
+            return new Question(prompt, options, correctIndex, explanation == null ? "" : explanation.strip(),
+                    quote == null ? "" : quote.strip());
+        }
+    }
+    public record EditDraft(@NotNull @Size(min = 1, max = 10) List<@NotNull @Valid EditQuestion> questions) {}
+    public record Edit(@Positive Long courseId, @NotBlank @Size(max = 180) String title, @Valid @NotNull EditDraft draft) {}
     public record Detail(Summary quiz, List<Question> questions) {}
 }

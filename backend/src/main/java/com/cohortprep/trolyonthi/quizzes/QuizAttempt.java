@@ -40,7 +40,7 @@ class QuizAttempt {
     AttemptDto.Summary summary(boolean canRetry) {
         var info = quiz.summary();
         double score = Math.round(correctCount * 100.0 / info.count()) / 10.0;
-        return new AttemptDto.Summary(id, info, submittedAt, correctCount, score, canRetry);
+        return new AttemptDto.Summary(id, info, submittedAt, correctCount, score, canRetry && !quiz.retired());
     }
 
     AttemptDto.Result result(List<AttemptDto.QuestionState> states) {

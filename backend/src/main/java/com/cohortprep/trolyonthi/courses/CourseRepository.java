@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface CourseRepository extends JpaRepository<Course, Long> {
+    boolean existsByIdAndOwnerId(Long id, Long ownerId);
 
     List<Course> findAllByOwnerIdOrderByCreatedAtDescIdDesc(Long ownerId);
 

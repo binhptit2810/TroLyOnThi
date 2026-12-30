@@ -12,7 +12,7 @@
 - **Git** — Nhánh `master` ngày 30/12 có hai mốc. `42df4c6` lưu T13–T16, T38 và phần bổ sung T42 trước khi đổi quyền duyệt. Commit tiếp theo chứa V17 và phần tách kho mô tả ở mục 45. Mẫu cũ `docs/design/` vẫn giữ cục bộ.
 - **Specification & Implementation Plan liên quan:**
   - Kiến trúc nền & hướng dẫn chạy: `README.md`, `compose.yaml`, `.env.example`
-  - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V17`
+  - Lược đồ DB hiện hành: `backend/src/main/resources/db/migration/V1..V18`
   - Backlog 30 tính năng (`F01–F30`) và 44 task (`T01–T44`) trên Google Sheet `1TT9LfiCjl84Y1X7ChczwClmUBtPZI0DlMf6r-pjXS_A`
   - Giao diện tham chiếu: Google Stitch project **"Trợ lý ôn thi AI"**
 
@@ -425,3 +425,8 @@ Mục 10 là lịch sử trước khi triển khai hai task này. Tìm theo mã 
 - Bản cuối bổ sung kiểm tra trùng câu khi gửi lại, đọc báo lỗi mới sau khi khóa câu, nhãn lọc theo loại kho và trạng thái tải/lỗi khi chia sẻ. Java 21 H2 đạt 41/41, typecheck và build đạt, Vite cảnh báo JS 851,03 kB. Không có script lint. Luồng trình duyệt ở mục 44 chạy trước các tinh chỉnh cuối.
 - Docker chính áp dụng V16 → V17. Backend và MySQL UP, giao diện mới tải tại cổng 3000. Sáu API kho lớp, cộng đồng, quản trị trả 401 khi chưa đăng nhập. Không tạo dữ liệu hoặc đăng nhập tài khoản thật trên DB chính.
 - **Anti đồng bộ Sheet** — Bổ sung thay đổi phạm vi T13–T16 vào nhật ký 30/12, tránh tính trùng task. Giữ duyệt và báo lỗi nội bộ cho chủ lớp, thêm chia sẻ cả đề cá nhân do admin duyệt cho học viên đăng nhập. Chưa thay đổi Sheet.
+
+## 46. 30/12 · T12, T15, T19 mở rộng kho cá nhân
+
+- V18 thêm môn, mã đề gốc và cờ ngừng sử dụng. POST /quizzes/manual, PUT và DELETE /quizzes/{id}. Sửa trả ID mới, giữ nguyên bản câu hỏi gắn với lượt cũ. Xóa khỏi thư viện không xóa lịch sử. Đề thủ công 1–10 câu, môn và lời giải tùy chọn.
+- Bản sửa chỉ thay bản công bố khi tác giả gửi lại và admin duyệt. DELETE /community/submissions/{id} gỡ bản đã gửi riêng biệt. Kiểm thử Java 21/H2 đạt 41/41, gồm kiểm tra khác chủ, điểm và đáp án sau sửa/xóa, duyệt lại và thu hồi. Chờ giao diện và MySQL. Chỉ commit cục bộ theo yêu cầu.

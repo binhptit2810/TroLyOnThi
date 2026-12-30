@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
 
 interface CommunityQuizRepository extends JpaRepository<CommunityQuiz, Long> {
     boolean existsBySourceQuizId(Long id);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<CommunityQuiz> findByOriginalIdAndStatusInOrderById(Long originalId, List<String> states);
     long countByStatus(String status);
     List<CommunityQuiz> findByOwnerIdOrderByIdDesc(Long user);
 

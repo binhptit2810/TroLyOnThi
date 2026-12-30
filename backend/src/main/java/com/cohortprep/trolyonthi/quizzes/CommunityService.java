@@ -4,7 +4,6 @@ import com.cohortprep.trolyonthi.common.BadRequestException;
 import com.cohortprep.trolyonthi.common.ConflictException;
 import com.cohortprep.trolyonthi.common.ResourceNotFoundException;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Pageable;
@@ -26,12 +25,15 @@ class CommunityService {
 
     @Transactional
     public CommunityDto.Submission share(Long user, CommunityDto.Share data) {
-        var source = quizzes.personalSource(data.quizId(), user)
+        var source = quizzes.lockPersonal(data.quizId(), user)
                 .orElseThrow(() -> new ResourceNotFoundException("QUIZ_NOT_FOUND", "Không tìm thấy đề cá nhân của bạn."));
         if (sets.existsBySourceQuizId(data.quizId())) {
             throw new ConflictException("ALREADY_SHARED", "Bạn đã gửi đề này. Hãy xem mục Đề đã gửi.");
         }
-        var set = sets.saveAndFlush(new CommunityQuiz(user, source.summary()));
+        // Only the latest submitted revision waits for review. The live edition stays readable.
+        sets.findByOriginalIdAndStatusInOrderById(source.originalId(), List.of("PENDING", "NEEDS_REVISION"))
+                .forEach(this::hide);
+        var set = sets.saveAndFlush(new CommunityQuiz(user, source.summary(), source.originalId()));
         for (var q : source.detail().questions()) {
             questions.save(CohortQuestion.shared(set.id(), user, set.title(), q));
         }
@@ -56,13 +58,9 @@ class CommunityService {
         var set = sets.findLockedById(id).filter(s -> s.ownedBy(user)).orElseThrow(this::notFound);
         if (!set.is("NEEDS_REVISION") || data.revision() != set.revision()) throw changed();
         var original = questions.findByCommunityIdInAndCohortIdIsNullOrderById(List.of(id));
-        var revised = data.draft().questions();
+        var revised = PersonalQuizService.validate(data.draft(), original.stream().map(CohortQuestion::snapshot).toList());
         if (original.size() != revised.size() || QuizService.clean(data.title()).isBlank()) {
             throw new BadRequestException("INVALID_REVISION", "Kiểm tra tên đề và số câu hỏi.");
-        }
-        if (revised.stream().map(q -> QuizService.clean(q.prompt()).toLowerCase(Locale.ROOT))
-                .distinct().count() != revised.size()) {
-            throw new BadRequestException("DUPLICATE_QUESTION", "Đề có câu hỏi bị trùng. Hãy kiểm tra lại.");
         }
         set.resubmit(data.title().strip());
         for (int i = 0; i < original.size(); i++) {
@@ -71,7 +69,6 @@ class CommunityService {
             if (!item.snapshot().quote().equals(q.quote())) {
                 throw new BadRequestException("INVALID_QUOTE", "Cần giữ nguyên trích dẫn đã xác minh.");
             }
-            CohortBankService.validateQuestion(q, QuizService.clean(q.quote()));
             item.resubmit(set.title(), q);
         }
         return set.receipt(null);
@@ -115,8 +112,24 @@ class CommunityService {
         if (!set.is("PENDING") || revision != set.revision()) throw changed();
         var items = questions.findByCommunityIdInAndCohortIdIsNullOrderById(List.of(id));
         if (items.isEmpty() || items.stream().anyMatch(q -> !q.inState("PENDING"))) throw changed();
+        if (feedback == null) {
+            sets.findByOriginalIdAndStatusInOrderById(set.originalId(), List.of("PUBLISHED"))
+                    .forEach(this::hide);
+        }
         set.review(admin, feedback);
         items.forEach(q -> q.review(admin, feedback));
+    }
+
+    @Transactional
+    public void withdraw(Long user, Long id) {
+        var set = sets.findLockedById(id).filter(s -> s.ownedBy(user)).orElseThrow(this::notFound);
+        if (!set.is("HIDDEN")) hide(set);
+    }
+
+    private void hide(CommunityQuiz set) {
+        set.hide();
+        questions.findByCommunityIdInAndCohortIdIsNullOrderById(List.of(set.id()))
+                .forEach(CohortQuestion::hide);
     }
 
     private ConflictException changed() {

@@ -12,6 +12,8 @@ class CommunityQuiz {
     private Long id;
     @Column(name = "source_quiz_id")
     private Long sourceQuizId;
+    @Column(name = "original_id")
+    private Long originalId;
     @Column(name = "owner_id")
     private Long ownerId;
     @ManyToOne(fetch = FetchType.LAZY)
@@ -33,7 +35,8 @@ class CommunityQuiz {
 
     protected CommunityQuiz() {}
 
-    CommunityQuiz(Long user, QuizDto.Summary source) {
+    CommunityQuiz(Long user, QuizDto.Summary source, Long originalId) {
+        this.originalId = originalId;
         ownerId = user;
         sourceQuizId = source.id();
         title = source.title();
@@ -42,6 +45,7 @@ class CommunityQuiz {
     }
 
     Long id() { return id; }
+    Long originalId() { return originalId; }
     String title() { return title; }
     boolean ownedBy(Long user) { return ownerId.equals(user); }
     boolean is(String state) { return status.equals(state); }

@@ -63,7 +63,7 @@ interface CohortQuestionRepository extends JpaRepository<CohortQuestion, Long> {
             select q from CohortQuestion q where
             ((q.cohortId = :cohortId and q.communityId is null)
                 or (:cohortId is null and q.cohortId is null and q.communityId is not null))
-            and exists (
+            and q.status = 'PUBLISHED' and exists (
                 select r.id from QuestionReport r where r.question = q and r.resolvedAt is null)
             order by q.id desc
             """)
