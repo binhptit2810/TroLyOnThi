@@ -21,15 +21,21 @@ public class QuizService {
     private final ChapterService chapters;
     private final QuizRepository repository;
     private final QuizAiClient ai;
+    private final AiQuota quota;
     private final Semaphore slots = new Semaphore(4);
     private final Set<Long> pending = new HashSet<>();
     private final Map<Long, Integer> attempts = new HashMap<>();
     private long window;
 
-    QuizService(ChapterService chapters, QuizRepository repository, QuizAiClient ai) {
+    QuizService(ChapterService chapters, QuizRepository repository, QuizAiClient ai, AiQuota quota) {
+        this.quota = quota;
         this.chapters = chapters;
         this.repository = repository;
         this.ai = ai;
+    }
+
+    public AiQuota.Balance balance(Long user) {
+        return quota.balance(user);
     }
 
     public List<QuizDto.Model> models() {
@@ -52,6 +58,7 @@ public class QuizService {
             throw new BadRequestException("SOURCE_CHANGED", "Nguồn không còn phù hợp. Vui lòng tải lại bài học.");
         }
         return withAiSlot(user, () -> {
+            quota.reserve(user);
             var draft = ai.generate(data);
             validate(draft, data.source());
             return draft;
@@ -63,7 +70,9 @@ public class QuizService {
         int limit = Math.min(5000, model.maxChars());
         return withAiSlot(user, () -> {
             if (data.studyCourseId() == null) {
-                return ai.chat(data, LessonExcerpt.select(context, data, limit), titles);
+                var selected = LessonExcerpt.select(context, data, limit);
+                quota.reserve(user);
+                return ai.chat(data, selected, titles);
             }
             var search = new CourseExcerpt(data);
             chapters.readStudyLessons(user, data.studyCourseId(), search::read);
@@ -71,6 +80,7 @@ public class QuizService {
             if (excerpt.passages().isEmpty()) {
                 return "Môn này chưa có bài nào lưu nội dung văn bản. Hãy lưu nội dung ít nhất một bài rồi hỏi lại nhé.";
             }
+            quota.reserve(user);
             return ai.chat(data, excerpt, titles);
         });
     }

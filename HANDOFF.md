@@ -1,5 +1,9 @@
 # HANDOFF.md — Tài liệu bàn giao công việc giữa Antigravity & OpenAI Codex
 
+## 30/12/2026 · F04, F20 · Hạn mức và kiểm tra quyền
+- V21 đếm chung chat và tạo đề theo ngày Việt Nam, APP_AI_DAILY_LIMIT=50. Tính khi chuyển sang nhà cung cấp, gồm lỗi. Giữ giới hạn phút. UI hiển thị số còn lại.
+- jsoup theo đồng ý của chủ dự án. Lọc định dạng khi đọc/ghi. Rà route ID và bổ sung test truy cập chéo môn/buổi/bài. H2 45/45, typecheck và build đạt.
+
 ## 30/12/2026 · F01, F02, F17, F18 · Bảo vệ phiên và OTP
 - V20 thu hồi phiên sau giao dịch đổi mật khẩu, đặt lại hoặc khóa. Đổi mật khẩu giữ phiên hiện tại. Guard kiểm tra phiên cả trên /auth/me.
 - OTP gộp hạn mức gửi và nhập theo IP, email. Nginx ghi đè IP, backend trực tiếp bỏ qua forwarded. Profile prod/production từ chối khởi động khi tắt xác minh hoặc thiếu Brevo. Java 21/H2 đạt 43/43.

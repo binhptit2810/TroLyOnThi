@@ -22,7 +22,7 @@ public record ChapterLectureResponse(
         boolean autoSaved
 ) {
     public static ChapterLectureResponse from(Chapter chapter) {
-        String content = chapter.getLectureContent() == null ? "" : chapter.getLectureContent();
+        String content = java.util.Objects.requireNonNullElse(LectureHtmlSanitizer.sanitize(chapter.getLectureContent()), "");
         boolean hasLecture = LectureHtmlSanitizer.hasMeaningfulContent(content);
         String plain = LectureHtmlSanitizer.extractPlainText(content);
         int charCount = plain.length();

@@ -37,6 +37,11 @@ public class QuizController {
         personal.delete(user.getId(), id);
     }
 
+    @GetMapping("/quota")
+    public AiQuota.Balance quota(@AuthenticationPrincipal UserPrincipal user) {
+        return service.balance(user.getId());
+    }
+
     @GetMapping("/models")
     public List<QuizDto.Model> models() {
         return service.models();

@@ -1,3 +1,4 @@
+import { QuotaBalance, refreshQuota } from '../quizzes/QuotaBalance';
 import { ArrowUpRight, BookOpen, ChevronRight, Minus, Send, Settings, Trash2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useMatch } from 'react-router-dom';
@@ -138,6 +139,7 @@ export function PetChat({ pet, open, style, edit, close, thinking }: Props) {
       if (!lookup) setQuestion(text);
       setError(err instanceof ApiError ? err.message : 'Không nhận được trả lời. Vui lòng thử lại.');
     } finally {
+      if (!lookup) refreshQuota();
       if (!controller.signal.aborted) {
         request.current = null;
         setPending('');
@@ -204,6 +206,7 @@ export function PetChat({ pet, open, style, edit, close, thinking }: Props) {
         <div className="pet-line"><small>{loadError ? 'Chưa tải được mô hình.' : 'Chưa có mô hình AI khả dụng.'}</small>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRetry(v => v + 1)}>Thử lại</button>
         </div> : <>
+        {open && <QuotaBalance />}
         <select aria-label="Mô hình AI" value={model} disabled={!!pending}
           onChange={e => { setModel(e.target.value); clear(); }}>
           {!model && <option value="">Chọn mô hình AI</option>}

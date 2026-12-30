@@ -1,6 +1,9 @@
 package com.cohortprep.trolyonthi.courses;
 
 import java.util.regex.Pattern;
+import org.jsoup.Jsoup;
+import org.jsoup.safety.Cleaner;
+import org.jsoup.safety.Safelist;
 
 /**
  * Làm sạch HTML bài giảng ở phía server (defense-in-depth chống XSS) và hỗ trợ trích văn bản thuần
@@ -8,21 +11,21 @@ import java.util.regex.Pattern;
  */
 public final class LectureHtmlSanitizer {
 
-    private static final Pattern DANGEROUS_BLOCK_TAGS = Pattern.compile(
-            "(?is)<(script|style|iframe|object|embed|form|svg|math|noscript)\\b[^>]*>.*?</\\1>"
-    );
-    private static final Pattern DANGEROUS_SINGLE_TAGS = Pattern.compile(
-            "(?is)<(script|style|iframe|object|embed|form|svg|link|meta|base)\\b[^>]*/?>"
-    );
-    private static final Pattern EVENT_HANDLER_ATTR = Pattern.compile(
-            "(?i)\\s+on[a-z]+\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)"
-    );
-    private static final Pattern DANGEROUS_URI = Pattern.compile(
-            "(?i)(javascript|vbscript)\\s*:"
-    );
-    private static final Pattern DATA_HTML_URI = Pattern.compile(
-            "(?i)data\\s*:\\s*text/html"
-    );
+    private static final Cleaner CLEANER = new Cleaner(new Safelist()
+            .addTags("p", "br", "div", "span", "h1", "h2", "h3", "h4", "strong", "b", "em", "i",
+                    "u", "s", "strike", "sub", "sup", "mark", "code", "pre", "blockquote", "ul", "ol",
+                    "li", "hr", "table", "thead", "tbody", "tr", "th", "td", "img", "a", "font",
+                    "figure", "figcaption")
+            .addAttributes(":all", "style")
+            .addAttributes("a", "href").addProtocols("a", "href", "http", "https")
+            .addAttributes("font", "color", "size")
+            .addAttributes("img", "src", "alt"));
+    private static final Pattern STYLE = Pattern.compile(
+            "(?i)(font-size|color|background-color|text-align|font-weight|font-style|text-decoration)\\s*:\\s*"
+            + "([a-z0-9#.% -]{1,60}|rgba?\\([0-9.,% ]{1,60}\\))");
+    private static final Pattern IMAGE = Pattern.compile(
+            "(?i)/api/v1/courses/[0-9]+/chapters/[0-9]+/lecture/images/[0-9]+|https?://[^\\s]+"
+            + "|data:image/(png|jpe?g|gif|webp);base64,[a-z0-9+/]+=*");
     private static final Pattern IMG_TAG = Pattern.compile("(?i)<img\\b[^>]*>");
     private static final Pattern HTML_TAG = Pattern.compile("(?s)<[^>]+>");
 
@@ -33,13 +36,22 @@ public final class LectureHtmlSanitizer {
         if (rawContent == null) {
             return null;
         }
-        String cleaned = rawContent;
-        cleaned = DANGEROUS_BLOCK_TAGS.matcher(cleaned).replaceAll("");
-        cleaned = DANGEROUS_SINGLE_TAGS.matcher(cleaned).replaceAll("");
-        cleaned = EVENT_HANDLER_ATTR.matcher(cleaned).replaceAll("");
-        cleaned = DANGEROUS_URI.matcher(cleaned).replaceAll("");
-        cleaned = DATA_HTML_URI.matcher(cleaned).replaceAll("");
-        cleaned = cleaned.trim();
+        if (!rawContent.contains("<")) return rawContent.isBlank() ? null : rawContent.trim();
+        var input = Jsoup.parseBodyFragment(rawContent);
+        input.select("script,style,iframe,object,embed,form,svg,math,noscript,template").remove();
+        var doc = CLEANER.clean(input);
+        doc.outputSettings().prettyPrint(false);
+        for (var img : doc.select("img")) {
+            if (!IMAGE.matcher(img.attr("src")).matches()) img.remove();
+        }
+        for (var node : doc.select("[style]")) {
+            String css = java.util.Arrays.stream(node.attr("style").split(";")).map(String::strip)
+                    .filter(value -> STYLE.matcher(value).matches())
+                    .collect(java.util.stream.Collectors.joining("; "));
+            if (css.isEmpty()) node.removeAttr("style");
+            else node.attr("style", css);
+        }
+        String cleaned = doc.body().html().trim();
 
         if (!hasMeaningfulContent(cleaned)) {
             return null;

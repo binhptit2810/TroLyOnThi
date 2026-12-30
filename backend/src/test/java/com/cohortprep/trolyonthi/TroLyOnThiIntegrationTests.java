@@ -1373,7 +1373,7 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(status().isCreated()).andReturn();
         long abandonedId = objectMapper.readTree(abandoned.getResponse().getContentAsString()).get("id").asLong();
         long savedId = objectMapper.readTree(imgRes.getResponse().getContentAsString()).get("id").asLong();
-        String richText = "<p>A &amp; B &lt; C</p><img src='" + imgUrl + "'>";
+        String richText = "<p>A &amp; B &lt; C</p><img src=\"" + imgUrl + "\">";
         mockMvc.perform(put("/api/v1/courses/{courseId}/chapters/{chapterId}/lecture", courseId, chapterId)
                         .session(ownerSession).cookie(ownerCsrf.cookie())
                         .header("X-XSRF-TOKEN", ownerCsrf.token()).contentType(MediaType.APPLICATION_JSON)
@@ -1814,6 +1814,8 @@ class TroLyOnThiIntegrationTests {
 
     private void verifyDraftsAndTrash(MockHttpSession owner, CsrfContext csrf, MockHttpSession other,
             CsrfContext peer, long courseId, long chapterId) throws Exception {
+        mockMvc.perform(get("/api/v1/quizzes/quota").session(owner))
+                .andExpect(jsonPath("$.limit").value(50)).andExpect(jsonPath("$.remaining").value(50));
         var courses = "/api/v1/courses/";
         var course = courses + courseId;
         var trash = courses + "trash";
@@ -1822,6 +1824,18 @@ class TroLyOnThiIntegrationTests {
         var lessons = course + "/chapters";
         long lesson = responseId(sendJson(lessons, owner, csrf, Map.of("name", "Bài tạm")).andReturn());
         var path = lessons + "/" + lesson;
+        for (String resource : List.of(course, lessons, path + "/lecture")) {
+            mockMvc.perform(get(resource).session(other)).andExpect(status().isForbidden());
+        }
+        for (String resource : List.of(course, course + "/sessions/" + sessionId, path)) {
+            mockMvc.perform(delete(resource).session(other).cookie(peer.cookie()).header("X-XSRF-TOKEN", peer.token()))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(patch(resource).session(other).cookie(peer.cookie()).header("X-XSRF-TOKEN", peer.token())
+                    .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(Map.of("name", "Khác"))))
+                    .andExpect(status().isForbidden());
+        }
+        sendJson(course + "/sessions", other, peer, Map.of("name", "Buổi khác")).andExpect(status().isForbidden());
+        sendJson(lessons, other, peer, Map.of("name", "Bài khác")).andExpect(status().isForbidden());
         var lecture = path + "/lecture";
         var draft = Map.of("version", 0, "lectureContent", "Bản mới", "autoSave", true);
         mockMvc.perform(put(lecture).session(owner).cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token())

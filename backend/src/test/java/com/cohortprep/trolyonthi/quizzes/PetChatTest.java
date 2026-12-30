@@ -42,7 +42,7 @@ class PetChatTest {
         try {
             var url = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
             var client = new QuizAiClient(mapper, mock(Validator.class), "test", "gsk_test", "xai-test", url, url, url);
-            var service = new QuizService(null, null, client);
+            var service = new QuizService(null, null, client, mock(AiQuota.class));
             for (var model : client.models()) {
                 var chat = new PetDto.Chat(model.id(), "Ví dụ?", 1L, 2L,
                         List.of(new PetDto.Turn("Câu trước", "Trả lời trước")), null);

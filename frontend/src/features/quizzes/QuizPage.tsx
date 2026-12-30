@@ -1,3 +1,4 @@
+import { QuotaBalance, refreshQuota } from './QuotaBalance';
 import { PlayLink } from './QuizLibrary';
 import { ContributionDialog } from '../cohorts/ContributionDialog';
 import { BookOpen, ChevronLeft, ChevronRight, Save, Send, Sparkles } from 'lucide-react';
@@ -163,7 +164,7 @@ export function QuizPage() {
         setError(message(err));
       }
       setFailed(!stale);
-    } finally { setBusy(false); }
+    } finally { setBusy(false); refreshQuota(); }
   }
 
   async function save() {
@@ -218,6 +219,7 @@ export function QuizPage() {
           <p className="page-subtitle">{opened ? opened.sourceName + ' · Đề cá nhân'
             : editing ? 'Kiểm tra đáp án và đối chiếu trích dẫn trước khi lưu. AI có thể trả lời sai.'
             : 'Chọn bài giảng, tạo câu hỏi và lưu bộ đề của riêng bạn.'}</p>
+          {!opened && <QuotaBalance />}
         </div>
         {opened && <div className="quiz-actions">
           <Link className="btn btn-secondary btn-sm" to="/question-bank">Kho đề cá nhân</Link>

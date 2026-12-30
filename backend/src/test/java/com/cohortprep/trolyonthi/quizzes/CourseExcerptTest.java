@@ -65,7 +65,7 @@ class CourseExcerptTest {
     void emptyCourseDoesNotCallProviderAndOnlySelectedCourseIsRead() {
         var client = mock(QuizAiClient.class);
         var chapters = mock(ChapterService.class);
-        var service = new QuizService(chapters, null, client);
+        var service = new QuizService(chapters, null, client, mock(AiQuota.class));
         when(client.requireModel("test")).thenReturn(new QuizDto.Model("test", "Test", true, 5000));
         doAnswer(call -> {
             Consumer<StudyLesson> read = call.getArgument(2);
