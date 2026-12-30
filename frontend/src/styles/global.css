@@ -3146,6 +3146,16 @@ a.admin-kpi-sub { color: var(--blue-700); }
 .library-dialog .panel-head-actions { justify-content: flex-end; }
 .library-dialog summary { font-size: 14px; cursor: pointer; color: var(--blue-700); margin-bottom: 8px; }
 .library-dialog select { font: inherit; width: 100%; }
+.library-dialog .trash-entry {
+  display: grid;
+  justify-items: start;
+  overflow-wrap: anywhere;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid #ced8eb;
+}
+.trash-entry small { color: #475675; font-size: 14px; }
+.library .study-heading .panel-head-actions { flex-wrap: wrap; }
 @media (min-width: 1024px) and (max-height: 820px) {
   .library-index a { padding-block: 6px; }
   .library-index nav { gap: 6px; }

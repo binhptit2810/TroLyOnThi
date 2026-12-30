@@ -3,7 +3,9 @@
 ## 30/12/2026 · T08/F20, F06, F03 · Tự lưu và thùng rác (API)
 - Flyway V19. PUT practice lưu câu hiện tại và lựa chọn theo đề cá nhân, nộp xóa nháp cùng giao dịch. PUT lecture bắt buộc version, autoSave không ghi chuỗi. Bản cũ trả 409.
 - GET /api/v1/courses/trash, POST /api/v1/courses/trash/{kind}/{id}/restore. Ẩn cả cây khỏi JPA và AI, giữ mục đã xóa riêng. Dọn hàng giờ sau 30 ngày.
-- Java 21/H2 đạt 41/41, gồm kiểm tra ghi muộn, tab cũ, chuỗi, quyền, khôi phục và hết hạn. Tiếp theo kiểm tra giao diện và MySQL.
+- Java 21/H2 đạt 41/41, gồm kiểm tra ghi muộn, tab cũ, chuỗi, quyền, khôi phục, hết hạn và giữ ảnh được bài trong thùng rác tham chiếu.
+- Giao diện tự lưu bài giảng sau 900 ms, giữ con trỏ, báo xung đột và giữ văn bản để sao chép. Đề lưu tuần tự khi đổi câu hoặc đáp án. Thùng rác ở Môn học. Typecheck và build đạt, Vite cảnh báo gói JS lớn.
+- MySQL 8.4 riêng đạt đăng nhập phiên mới, chuỗi 0, nguồn AI trả 404 khi xóa, khôi phục theo cây và nộp xóa nháp. Chromium đóng hẳn rồi đăng nhập mới vẫn giữ câu và đáp án, bài giảng, báo xung đột hai tab và khôi phục 2 buổi/2 bài. Docker localhost:3000 đã áp dụng V19.
 
 > **Quy tắc cập nhật:** Cập nhật tệp này sau **mỗi task nhỏ hoặc checkpoint quan trọng** (không đợi hoàn thành cả tính năng). Tuyệt đối **không** ghi mật khẩu, API key, Client Secret hay dữ liệu nhạy cảm vào đây.
 

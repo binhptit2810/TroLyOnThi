@@ -37,7 +37,7 @@ export function CourseDialog(props: Props) {
   return (
     <ConfirmDialog
       title={title + '?'}
-      description={<>Bạn muốn xóa <strong>“{target.name}”</strong>? {target.warning} Thao tác này không thể hoàn tác.</>}
+      description={<>Bạn muốn xóa <strong>“{target.name}”</strong>? {target.warning} Bạn có thể khôi phục từ thùng rác trong 30 ngày.</>}
       confirmLabel={title}
       onClose={onClose}
       onConfirm={() => onSubmit(target.name ?? '', target.sessionId ?? 0)}

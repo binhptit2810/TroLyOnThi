@@ -8,6 +8,7 @@ import { ErrorAlert } from '../../../shared/components/Alerts';
 import { EmptyState, LoadingState } from '../../../shared/components/States';
 import { useToast } from '../../../shared/components/ToastProvider';
 import * as api from '../api/coursesApi';
+import { TrashDialog } from '../components/TrashDialog';
 import { CourseDialog, type Target } from '../components/CourseDialog';
 import type { Chapter, CourseDetail, CourseSummary } from '../types';
 
@@ -69,6 +70,7 @@ export function CoursesPage() {
   const picker = useRef<HTMLButtonElement>(null);
   const indexPanel = useRef<HTMLElement>(null);
   const [query, setQuery] = useState('');
+  const [trashOpen, setTrashOpen] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
   const [closed, setClosed] = useState<number[]>([]);
   const id = courseId ? Number(courseId) : courses?.[0]?.id;
@@ -175,7 +177,7 @@ export function CoursesPage() {
     } else {
       throw new Error();
     }
-    notify('Đã ' + ({ create: 'tạo', edit: 'cập nhật', delete: 'xóa' })[action] + ' ' + editLabels[kind] + '.');
+    notify('Đã ' + ({ create: 'tạo', edit: 'cập nhật', delete: 'chuyển vào thùng rác' })[action] + ' ' + editLabels[kind] + '.');
     refresh();
   }
 
@@ -209,7 +211,10 @@ export function CoursesPage() {
           <h1 className="page-title">Môn học và bài giảng</h1>
           <p className="page-subtitle">Chọn một bài học để đọc, lưu bài giảng hoặc tạo đề bằng AI.</p>
         </div>
-        <button className="btn btn-primary" onClick={newCourse}><Plus size={18} /> Thêm môn học</button>
+        <div className="panel-head-actions">
+          <button className="btn btn-secondary" onClick={() => setTrashOpen(true)}><Trash2 size={18} /> Thùng rác</button>
+          <button className="btn btn-primary" onClick={newCourse}><Plus size={18} /> Thêm môn học</button>
+        </div>
       </header>
       {listError && <ErrorAlert message={listError} action={retry} />}
       {!courses ? !listError && <LoadingState label="Đang tải môn học…" /> : courses.length === 0 ? (
@@ -253,7 +258,7 @@ export function CoursesPage() {
                   </div>
                   <div className="library-row">
                     <Tools open={setTarget} item={{ kind: 'course', id: course.id, name: course.name,
-                      warning: `Toàn bộ ${course.sessions.length} buổi, ${course.chapters.length} bài học và tài liệu trong môn sẽ bị xóa.` }} />
+                      warning: `Toàn bộ ${course.sessions.length} buổi, ${course.chapters.length} bài học và tài liệu trong môn sẽ vào thùng rác.` }} />
                     <button className="btn btn-primary" onClick={newSession}><Plus size={17} /> Thêm buổi học</button>
                   </div>
                 </header>
@@ -289,7 +294,7 @@ export function CoursesPage() {
                           {!keyword && <ChevronDown size={17} />}
                         </button>
                         <Tools open={setTarget} item={{ kind: 'session', id: group.id, name: group.name,
-                          warning: lessons.length ? `Cả ${lessons.length} bài học và tài liệu trong buổi sẽ bị xóa.` : '' }} />
+                          warning: lessons.length ? `Cả ${lessons.length} bài học và tài liệu trong buổi sẽ vào thùng rác.` : '' }} />
                       </div>
                       <div className="session-fold" id={'lessons-' + group.id} inert={!expanded}>
                         <div className="library-list">
@@ -309,7 +314,7 @@ export function CoursesPage() {
                                 </ArrowUpRight>
                               </Link>
                               <Tools open={setTarget} item={{ kind: 'lesson', id: lesson.id, sessionId: group.id,
-                                name: lesson.name, warning: 'Nội dung và ảnh của bài cũng sẽ bị xóa.' }} />
+                                name: lesson.name, warning: 'Nội dung và ảnh của bài cũng sẽ vào thùng rác.' }} />
                             </div>
                           ))}
                           <button className="library-add" aria-label={'Thêm bài học vào ' + group.name}
@@ -326,6 +331,15 @@ export function CoursesPage() {
           </section>
         </div>
       )}
+      {trashOpen && <TrashDialog onClose={() => setTrashOpen(false)} onRestore={id => {
+        setSubject('');
+        setQuery('');
+        setClosed([]);
+        setPicking(false);
+        navigate('/courses/' + id, { replace: true });
+        refresh();
+        notify('Đã khôi phục nội dung.');
+      }} />}
       {target && <CourseDialog target={target} sessions={course?.sessions ?? []} onClose={() => setTarget(null)} onSubmit={save} />}
     </div>
   );

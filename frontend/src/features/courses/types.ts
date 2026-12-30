@@ -25,7 +25,19 @@ export interface Chapter {
   updatedAt: string;
 }
 
+export interface TrashItem {
+  kind: 'COURSE' | 'SESSION' | 'CHAPTER';
+  id: number;
+  courseId: number;
+  name: string;
+  parent: string;
+  expiresAt: string;
+  blocked: boolean;
+}
+
 export interface ChapterLecture {
+  version: number;
+  autoSaved: boolean;
   sessionId: number;
   sessionName: string;
   id: number;

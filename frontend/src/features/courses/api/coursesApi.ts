@@ -2,6 +2,7 @@ import { apiRequest } from '../../../shared/api/httpClient';
 import type {
   Chapter,
   ChapterLecture,
+  TrashItem,
   CourseDetail,
   CourseSession,
   CourseSummary,
@@ -95,10 +96,12 @@ export function updateChapterLecture(
   courseId: number,
   chapterId: number,
   lectureContent: string,
+  version: number,
+  autoSave: boolean,
 ): Promise<ChapterLecture> {
   return apiRequest<ChapterLecture>(`/api/v1/courses/${courseId}/chapters/${chapterId}/lecture`, {
     method: 'PUT',
-    body: { lectureContent },
+    body: { lectureContent, version, autoSave },
   });
 }
 
@@ -147,3 +150,8 @@ export function extractLectureDocument(
     },
   );
 }
+export const listTrash = (signal: AbortSignal) =>
+  apiRequest<TrashItem[]>('/api/v1/courses/trash', { signal });
+
+export const restoreItem = ({ kind, id }: TrashItem) =>
+  apiRequest<void>(`/api/v1/courses/trash/${kind}/${id}/restore`, { method: 'POST' });

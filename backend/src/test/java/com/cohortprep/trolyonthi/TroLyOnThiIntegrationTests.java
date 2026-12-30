@@ -1385,6 +1385,14 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.charCount").value(0))
                 .andExpect(jsonPath("$.lectureUpdatedAt").doesNotExist());
 
+        String lessons = "/api/v1/courses/" + courseId + "/chapters";
+        long copyId = responseId(sendJson(lessons, ownerSession, ownerCsrf, Map.of("name", "Bản sao ảnh")).andReturn());
+        jdbc.update("update chapters set lecture_content=? where id=?", richText, copyId);
+        mockMvc.perform(delete(lessons + "/" + copyId).session(ownerSession).cookie(ownerCsrf.cookie())
+                .header("X-XSRF-TOKEN", ownerCsrf.token())).andExpect(status().isNoContent());
+        lectureImages.deleteUnusedBefore(Instant.now().plusSeconds(60));
+        assertThat(lectureImages.existsById(savedId)).isTrue();
+        jdbc.update("delete from chapters where id=?", copyId);
         lectureImages.deleteUnusedBefore(Instant.now().plusSeconds(60));
         assertThat(lectureImages.existsById(savedId)).isFalse();
 

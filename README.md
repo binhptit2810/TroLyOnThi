@@ -91,7 +91,7 @@ docker compose up --build -d
 Luồng khởi động tự động:
 1. Container `mysql` (`mysql:8.4`) khởi tạo database `cohortprep`, tài khoản ứng dụng riêng và gắn named volume `mysql_data` vào `/var/lib/mysql`.
 2. Health check xác nhận tài khoản ứng dụng kết nối được tới MySQL trước khi `backend` khởi động.
-3. `backend` chạy migration Flyway từ `V1` đến `V18`, kiểm tra schema bằng Hibernate `ddl-auto=validate` và khởi tạo tài khoản quản trị mẫu nếu bật cấu hình tương ứng.
+3. `backend` chạy migration Flyway từ `V1` đến `V19`, kiểm tra schema bằng Hibernate `ddl-auto=validate` và khởi tạo tài khoản quản trị mẫu nếu bật cấu hình tương ứng.
 4. `frontend` (Nginx) phục vụ giao diện React và chuyển tiếp `/api/*` sang `backend:8080`.
 
 ### Bước 3: Mở giao diện và kiểm tra
@@ -177,12 +177,15 @@ npm run build
   - `POST /api/v1/courses` — tạo môn mới
   - `GET /api/v1/courses/{courseId}` — chi tiết môn kèm danh sách chương theo thứ tự
   - `PATCH /api/v1/courses/{courseId}` — đổi tên môn
-  - `DELETE /api/v1/courses/{courseId}` — xóa môn cùng toàn bộ chương thuộc môn
+  - `DELETE /api/v1/courses/{courseId}` — chuyển môn và các buổi, bài đang hoạt động vào thùng rác
+  - `GET /api/v1/courses/trash` — các mục của tài khoản còn trong hạn 30 ngày. AI không thể dùng nội dung đã xóa làm nguồn. Tác vụ hàng giờ xóa hẳn mục hết hạn.
+  - `POST /api/v1/courses/trash/{kind}/{id}/restore` — khôi phục COURSE, SESSION hoặc CHAPTER cùng nội dung đã xóa trong lần đó. Khôi phục mục cha trước nếu mục con bị xóa riêng.
 - **Chương học (`/api/v1/courses/{courseId}/chapters`):**
   - `GET /api/v1/courses/{courseId}/chapters` — danh sách chương trong môn
   - `POST /api/v1/courses/{courseId}/chapters` — thêm chương mới (tự nối tiếp vị trí hoặc chỉ định duy nhất trong môn)
   - `PATCH /api/v1/courses/{courseId}/chapters/{chapterId}` — đổi tên chương
-  - `DELETE /api/v1/courses/{courseId}/chapters/{chapterId}` — xóa chương
+  - `DELETE /api/v1/courses/{courseId}/chapters/{chapterId}` — chuyển bài vào thùng rác
+  - `PUT /api/v1/courses/{courseId}/chapters/{chapterId}/lecture` — gửi lectureContent và version vừa đọc. Trình soạn thảo tự lưu vào bài sau 900 ms ngừng nhập với autoSave bật, không tính chuỗi. Khi nhận 409, sao chép phần đang soạn rồi tải lại để đối chiếu.
 - **Lớp học phần (`/api/v1/cohorts`):**
   - `GET /api/v1/cohorts` — danh sách lớp học phần mà sinh viên đã tạo hoặc tham gia
   - `POST /api/v1/cohorts` — tạo lớp học phần mới và tự sinh mã tham gia 6 ký tự
@@ -225,13 +228,14 @@ Flyway V9 giữ nguyên ID bài và các liên kết cũ, gom chương có sẵn
 
 ### Luyện lại đề cá nhân (T17, T19)
 
-Vào [Kho đề](http://localhost:3000/question-bank) → **Làm bài**. Bạn cũng có thể bắt đầu ngay sau khi lưu đề ở trang Tạo đề AI. Mỗi câu chọn một đáp án, có thể đổi, bỏ chọn và chuyển câu. Chỉ khi xác nhận nộp, máy chủ mới chấm và lưu lượt. Câu bỏ trống không có điểm. Điểm thang 10 được làm tròn tới một chữ số thập phân. Rời trang trước khi nộp sẽ mất lựa chọn.
+Vào [Kho đề](http://localhost:3000/question-bank) → **Làm bài**. Đợi báo **Đã lưu trên máy chủ** trước khi đóng. Mở lại cùng đề để tiếp tục từ câu đang làm. Khi nộp, máy chủ chấm điểm, ghi lịch sử và xóa bản nháp. Câu bỏ trống không có điểm. Điểm thang 10 được làm tròn tới một chữ số thập phân.
 
 [Lịch sử](http://localhost:3000/history) mở từng lượt để xem lựa chọn, đáp án đúng, lời giải và trích dẫn. **Làm lại** giữ nguyên đề và thứ tự câu, bắt đầu với lựa chọn trống, không gọi AI.
 
 | API dưới `/api/v1/quizzes` | Chức năng |
 |---|---|
-| `GET /{quizId}/practice` | Trả mã lượt, câu hỏi và lựa chọn, không kèm đáp án hoặc lời giải. |
+| `GET /{quizId}/practice` | Trả mã lượt, câu hỏi, lựa chọn và bản nháp nếu có. |
+| `PUT /{quizId}/practice` | Lưu submissionId, currentIndex từ 0 và answers với -1 cho câu bỏ trống. Không tính chuỗi. |
 | `POST /{quizId}/attempts` | Nhận `submissionId` và `answers` theo thứ tự, 0–3 là A–D, -1 là bỏ trống. Cần CSRF. Gửi lại mã đã nộp trả về lượt cũ. |
 | `GET /attempts`, `GET /attempts/{id}` | Lịch sử cá nhân và kết quả chi tiết của người sở hữu bộ đề. |
 

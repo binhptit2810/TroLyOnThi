@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, Check, Send } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { Link, useBeforeUnload, useBlocker, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { ConfirmDialog } from '../../shared/components/ConfirmDialog';
-import { loadPractice, submitPractice, type Practice } from './attemptApi';
+import { loadPractice, savePractice, submitPractice, type Practice } from './attemptApi';
 import { QuizLoader } from './QuizLoader';
 import { ReportQuestion } from './ReportQuestion';
 
@@ -14,8 +14,8 @@ export function PracticePage() {
 
 function PracticeForm({ data }: { data: Practice }) {
   const { quiz, questions } = data;
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<number[]>(() => questions.map(() => -1));
+  const [index, setIndex] = useState(data.draft?.currentIndex ?? 0);
+  const [answers, setAnswers] = useState<number[]>(() => data.draft?.answers ?? questions.map(() => -1));
   const [confirm, setConfirm] = useState(false);
   const [logout, setLogout] = useState<(() => void) | null>(null);
   const { beforeLogout } = useOutletContext<{ beforeLogout: RefObject<((proceed: () => void) => void) | null> }>();
@@ -24,17 +24,40 @@ function PracticeForm({ data }: { data: Practice }) {
   const answered = answers.filter(a => a >= 0).length;
   const remaining = questions.length - answered;
   const question = questions[index];
-  const blocker = useBlocker(() => answered > 0 && !submitted.current);
+  const [saved, setSaved] = useState({ index, answers });
+  const [saveError, setSaveError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const queue = useRef(Promise.resolve());
+  const pending = saved.index !== index || saved.answers !== answers;
+
+  useEffect(() => {
+    if (!pending) return;
+    let stale = false;
+    setSaveError('');
+    // Serialize writes so that navigating quickly never reverses their order.
+    queue.current = queue.current.then(async () => {
+      if (stale || submitted.current) return;
+      try {
+        await savePractice(data, index, answers);
+        setSaved({ index, answers });
+      } catch (error) {
+        if (!stale) setSaveError(error instanceof Error ? error.message : 'Không thể lưu bài.');
+      }
+    });
+    return () => { stale = true; };
+  }, [data, index, answers, pending, retry]);
+
+  const blocker = useBlocker(() => pending && !submitted.current);
   useBeforeUnload(useCallback(event => {
-    if (answered && !submitted.current) {
+    if (pending && !submitted.current) {
       event.preventDefault();
       event.returnValue = true;
     }
-  }, [answered]));
+  }, [pending]));
   useEffect(() => {
-    beforeLogout.current = answered ? proceed => setLogout(() => proceed) : null;
+    beforeLogout.current = pending ? proceed => setLogout(() => proceed) : null;
     return () => { beforeLogout.current = null; };
-  }, [answered, beforeLogout]);
+  }, [pending, beforeLogout]);
 
   function choose(answer: number) {
     setAnswers(prev => prev.map((value, i) => i === index ? answer : value));
@@ -83,6 +106,11 @@ function PracticeForm({ data }: { data: Practice }) {
         </section>
         <aside className="card quiz-panel practice-progress">
           <h2>Tiến độ</h2>
+          <div role="status">
+            {pending ? saveError ? <><p>{saveError}</p>
+              <button className="btn btn-secondary btn-sm" onClick={() => setRetry(n => n + 1)}>Thử lưu lại</button></>
+              : 'Đang lưu…' : data.draft || answered || index ? 'Đã lưu trên máy chủ' : 'Tự lưu khi làm bài'}
+          </div>
           <div>
             <div className="quiz-row"><strong>{answered}/{questions.length} đã chọn</strong><small>Còn {remaining} câu</small></div>
             <progress value={answered} max={questions.length} aria-label="Số câu đã chọn" />
@@ -108,7 +136,7 @@ function PracticeForm({ data }: { data: Practice }) {
           navigate('/history/' + attempt.id, { replace: true });
         }} />}
       {(logout || blocker.state === 'blocked') && <ConfirmDialog title="Rời bài đang làm?"
-        description="Các lựa chọn chưa nộp sẽ bị mất. Bạn vẫn có thể làm lại đề từ đầu."
+        description={pending ? 'Thay đổi chưa lưu có thể bị mất nếu rời ngay.' : 'Đã lưu bài. Bạn có thể tiếp tục sau.'}
         confirmLabel="Rời bài" onClose={() => { setLogout(null); blocker.reset?.(); }}
         onConfirm={async () => {
           submitted.current = true;

@@ -16,16 +16,18 @@ public interface LectureImageRepository extends JpaRepository<LectureImage, Long
     // Chỉ so khớp theo đường dẫn, không tải MEDIUMBLOB vào JVM.
     @Transactional
     @Modifying
-    @Query("""
-            delete from LectureImage i
-            where i.createdAt < :cutoff
-              and i.chapter.id in (select c.id from Chapter c where c.updatedAt < :cutoff)
+    // A trashed lesson can be the last reference to another lesson's image.
+    // Bypass the active-only Chapter filter here, never in study or AI queries.
+    @Query(value = """
+            delete from lecture_images
+            where created_at < :cutoff
+              and chapter_id in (select id from chapters where deleted_at is null and updated_at < :cutoff)
               and not exists (
-                  select ref.id from Chapter ref
-                  where ref.lectureContent is not null
-                    and function('regexp_like', ref.lectureContent,
-                        concat('/lecture/images/', cast(i.id as string), '([^0-9]|$)')) = true
+                  select 1 from chapters ref
+                  where ref.lecture_content is not null
+                    and regexp_like(ref.lecture_content,
+                        concat('/lecture/images/', lecture_images.id, '([^0-9]|$)'))
               )
-            """)
+            """, nativeQuery = true)
     int deleteUnusedBefore(@Param("cutoff") Instant cutoff);
 }

@@ -98,6 +98,11 @@ function formatVietnameseDateTime(iso: string | null): string | null {
 }
 
 export function ChapterLecturePage() {
+  const { courseId, chapterId } = useParams();
+  return <LectureEditor key={courseId + '/' + chapterId} />;
+}
+
+function LectureEditor() {
   const { courseId: rawCourseId, chapterId: rawChapterId } = useParams();
   const navigate = useNavigate();
   const notify = useToast();
@@ -112,6 +117,10 @@ export function ChapterLecturePage() {
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
   }, [rawChapterId]);
 
+  const initialHtml = useRef('');
+  const [autoSaving, setAutoSaving] = useState(false);
+  const [conflict, setConflict] = useState('');
+  const [autoError, setAutoError] = useState('');
   const editorRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const docInputRef = useRef<HTMLInputElement | null>(null);
@@ -150,6 +159,7 @@ export function ChapterLecturePage() {
       try {
         const data = await getChapterLecture(courseId, chapterId, signal);
         const normalized = normalizeInitialLectureHtml(data.lectureContent);
+        initialHtml.current = normalized;
         setLecture(data);
         setSavedHtml(normalized);
         setCurrentHtml(normalized);
@@ -178,37 +188,46 @@ export function ChapterLecturePage() {
 
   // Nạp HTML ban đầu vào vùng contentEditable sau khi tải xong
   useEffect(() => {
-    if (!loading && lecture && editorRef.current) {
-      editorRef.current.innerHTML = savedHtml;
+    if (!loading && editorRef.current) {
+      editorRef.current.innerHTML = initialHtml.current;
     }
-  }, [loading, lecture, savedHtml]);
+  }, [loading]);
 
   const stats = useMemo(() => extractLectureStats(currentHtml), [currentHtml]);
   const isOverLimit = currentHtml.length > MAX_HTML_CHARS;
-  const busy = saving || convertingImages > 0 || extractingDoc;
+  const busy = saving || autoSaving || convertingImages > 0 || extractingDoc;
   const isDirty = sanitizeLectureHtml(currentHtml) !== sanitizeLectureHtml(savedHtml);
   const formattedUpdatedAt = formatVietnameseDateTime(lecture?.lectureUpdatedAt ?? null);
 
-  const handleSave = useCallback(async () => {
-    if (!courseId || !chapterId || busy || loading) return false;
+  const canSave = !conflict && (isDirty || lecture?.autoSaved);
+  const handleSave = useCallback(async (autoSave = false) => {
+    if (!courseId || !chapterId || !lecture || conflict || busy || loading) return false;
     setSaveError(null);
 
-    const cleaned = sanitizeLectureHtml(editorRef.current?.innerHTML ?? currentHtml);
+    setAutoError('');
+    const snapshot = editorRef.current?.innerHTML ?? currentHtml;
+    const cleaned = sanitizeLectureHtml(snapshot);
     if (cleaned.length > MAX_HTML_CHARS) {
       setSaveError('Nội dung bài giảng vượt quá giới hạn lưu trữ (500.000 ký tự HTML).');
       return false;
     }
 
-    setSaving(true);
+    if (autoSave) setAutoSaving(true);
+    else setSaving(true);
     try {
       // Ghi rõ dạng HTML cho cả dòng văn bản đơn, kể cả khi có ký tự đặc biệt.
       const html = cleaned && !cleaned.includes('<') && cleaned.length + 7 <= MAX_HTML_CHARS
         ? `<p>${cleaned}</p>`
         : cleaned;
-      const updated = await updateChapterLecture(courseId, chapterId, html);
-      if (updated.hasLecture && isDirty) window.dispatchEvent(new Event('study-completed'));
-      const normalized = normalizeInitialLectureHtml(updated.lectureContent);
+      const updated = await updateChapterLecture(courseId, chapterId, html, lecture.version, autoSave);
       setLecture(updated);
+      if (autoSave) {
+        // Acknowledge only what was sent. Keep the selection and any newer input intact.
+        setSavedHtml(snapshot);
+        return true;
+      }
+      if (updated.hasLecture && (isDirty || lecture.autoSaved)) window.dispatchEvent(new Event('study-completed'));
+      const normalized = normalizeInitialLectureHtml(updated.lectureContent);
       setSavedHtml(normalized);
       setCurrentHtml(normalized);
       if (editorRef.current) {
@@ -221,30 +240,41 @@ export function ChapterLecturePage() {
       );
       return true;
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (err instanceof ApiError && err.status === 409) {
+        setConflict(err.message);
+      } else if (autoSave) {
+        setAutoError('Chưa tự lưu được. Hãy kiểm tra kết nối và nhấn Lưu để thử lại.');
+      } else if (err instanceof ApiError) {
         setSaveError(err.fieldErrors.lectureContent ?? err.message);
       } else {
         setSaveError('Không thể lưu nội dung bài giảng. Vui lòng thử lại.');
       }
       return false;
     } finally {
+      setAutoSaving(false);
       setSaving(false);
     }
-  }, [courseId, chapterId, busy, loading, currentHtml, isDirty, notify]);
+  }, [courseId, chapterId, busy, loading, currentHtml, isDirty, notify, lecture, conflict]);
+
+  useEffect(() => {
+    if (!isDirty || busy || isOverLimit || loading || conflict || autoError || pendingExtraction || saveError) return;
+    const timer = window.setTimeout(() => void handleSave(true), 900);
+    return () => window.clearTimeout(timer);
+  }, [isDirty, busy, isOverLimit, loading, conflict, autoError, pendingExtraction, saveError, handleSave]);
 
   // Hỗ trợ phím tắt Ctrl+S / Cmd+S để lưu nhanh
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
-        if (isDirty && !saving && !loading && convertingImages === 0) {
+        if (canSave && !saving && !loading && convertingImages === 0) {
           void handleSave();
         }
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleSave, isDirty, saving, loading, convertingImages]);
+  }, [handleSave, canSave, saving, loading, convertingImages]);
 
   function runCommand(command: string, value?: string) {
     editorRef.current?.focus();
@@ -533,8 +563,8 @@ export function ChapterLecturePage() {
     <div className="section-stack lecture-page-stack">
       <LectureExitDialog
         dirty={isDirty || busy || pendingExtraction !== null}
-        canSave={isDirty && !busy && !isOverLimit && !pendingExtraction}
-        saving={saving}
+        canSave={!!canSave && !busy && !isOverLimit && !pendingExtraction}
+        saving={saving || autoSaving}
         onSave={handleSave}
       />
       <div className="lecture-page-header">
@@ -571,10 +601,14 @@ export function ChapterLecturePage() {
               <span className="spinner spinner-sm" aria-hidden="true" />
               <span>Đang chuyển đổi {convertingImages} ảnh...</span>
             </span>
+          ) : saving || autoSaving ? (
+            <span className="pill pill-blue" role="status">Đang lưu…</span>
+          ) : conflict ? (
+            <span className="pill pill-neutral" role="alert">Xung đột phiên bản</span>
           ) : isDirty ? (
             <span className="pill pill-blue">Có thay đổi chưa lưu</span>
-          ) : stats.hasContent ? (
-            <span className="pill pill-green">
+          ) : stats.hasContent || lecture?.autoSaved ? (
+            <span className="pill pill-green" role="status">
               <Check size={13} />
               <span>Đã lưu</span>
             </span>
@@ -594,7 +628,7 @@ export function ChapterLecturePage() {
             type="button"
             className="btn btn-primary"
             onClick={() => void handleSave()}
-            disabled={busy || loading || isOverLimit || !isDirty}
+            disabled={busy || loading || isOverLimit || !canSave}
           >
             {saving ? (
               <>
@@ -629,6 +663,9 @@ export function ChapterLecturePage() {
         />
       ) : (
         <div className="lecture-editor-card">
+          {(conflict || autoError) && (
+            <div className="lecture-error-wrap"><ErrorAlert message={conflict || autoError} /></div>
+          )}
           {saveError ? (
             <div className="lecture-error-wrap">
               <ErrorAlert message={saveError} />
