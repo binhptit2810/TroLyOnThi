@@ -102,6 +102,9 @@ class CloudinaryImageStorageTests {
         db.update("update lecture_image_objects set created_at = ?", Instant.now().minusSeconds(172800));
         jobs.removeUnlinkedObjects();
         verify(cloudinary, times(2)).delete(anyString());
+        db.update("update lecture_image_objects set deletion_requested=true,created_at=CURRENT_TIMESTAMP");
+        jobs.removeUnlinkedObjects();
+        verify(cloudinary, times(2)).delete(anyString());
         db.update("delete from chapters where id=903");
         doThrow(new ImageStorageException()).doNothing().when(cloudinary).delete(anyString());
         jobs.removeUnlinkedObjects();

@@ -11,7 +11,11 @@ public final class QuizDto {
     public record Model(String id, String label, boolean available, int maxChars) {}
     public record Generate(@NotNull Long courseId, @NotNull Long chapterId,
                            @NotBlank String model, @NotNull Integer count,
-                           @NotBlank @Size(max = 24000) String source) {}
+                           @NotBlank @Size(max = 24000) String source, String consentVersion) {
+        public Generate(Long courseId, Long chapterId, String model, Integer count, String source) {
+            this(courseId, chapterId, model, count, source, null);
+        }
+    }
     public record Question(@NotBlank @Size(max = 600) String prompt,
                            @NotNull @Size(min = 4, max = 4) List<@NotBlank @Size(max = 400) String> options,
                            @NotNull @Min(0) @Max(3) Integer correctIndex,

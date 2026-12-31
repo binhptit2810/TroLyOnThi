@@ -34,6 +34,12 @@ public class AiQuota {
         return new Balance(limit, Math.max(0, limit - used), today);
     }
 
+    @Transactional
+    public void reserve(long user, String model, String once) {
+        com.cohortprep.trolyonthi.account.AiConsent.require(db, user, model, once);
+        reserve(user);
+    }
+
     // One committed reservation per provider request, including timeouts. No lock during network I/O.
     @Transactional
     public void reserve(long user) {

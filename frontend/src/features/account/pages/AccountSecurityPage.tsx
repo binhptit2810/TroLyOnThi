@@ -1,3 +1,4 @@
+import { PrivacySection } from '../PrivacySection';
 import { PetAccountCard } from '../../pets/PetProvider';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { useToast } from '../../../shared/components/ToastProvider';
@@ -31,7 +32,7 @@ import {
 
 export function AccountSecurityPage() {
   const notify = useToast();
-  const { refreshUser } = useAuth();
+  const { refreshUser, user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [methods, setMethods] = useState<AccountAuthMethods | null>(null);
@@ -513,6 +514,7 @@ export function AccountSecurityPage() {
           </form>
         </section>
       </div>
+      {user?.role === 'STUDENT' && <PrivacySection hasPassword={methods.hasPassword} />}
     </div>
   );
 }

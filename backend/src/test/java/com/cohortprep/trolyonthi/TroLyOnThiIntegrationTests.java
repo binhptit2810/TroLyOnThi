@@ -2017,4 +2017,146 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.pet.edge").value("top")).andExpect(jsonPath("$.pet.percent").value(25));
         mockMvc.perform(get(pet).session(owner)).andExpect(jsonPath("$.pet").doesNotExist());
     }
+
+    @Autowired
+    private com.cohortprep.trolyonthi.quizzes.AiQuota privacyQuota;
+
+    private record Student(long id, MockHttpSession session, CsrfContext csrf) {}
+
+    private Student privacyStudent(String email, String secret) throws Exception {
+        var token = fetchCsrf();
+        mockMvc.perform(post("/api/v1/auth/register").cookie(token.cookie()).header("X-XSRF-TOKEN", token.token())
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(Map.of(
+                        "email", email, "displayName", "Sinh viên riêng tư", "password", secret,
+                        "policyVersion", com.cohortprep.trolyonthi.account.Acceptance.VERSION))))
+                .andExpect(status().isCreated());
+        var result = verifyStudentEmail(email, token);
+        return new Student(userRepository.findByEmail(email).orElseThrow().getId(),
+                (MockHttpSession) result.getRequest().getSession(false), extractUpdatedCsrf(result, token));
+    }
+
+    @Test
+    void consentExportAndAnonymousDeletion() throws Exception {
+        String secret = "Aa1!" + java.util.UUID.randomUUID();
+        String email = "private.owner@example.org";
+        var student = privacyStudent(email, secret);
+        var other = privacyStudent("private.member@example.org", secret);
+        var session = student.session();
+        var csrf = student.csrf();
+        long id = student.id();
+        String url = "/api/v1/account/privacy";
+        mockMvc.perform(get(url).session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.acceptance.acceptedAt").exists())
+                .andExpect(jsonPath("$.allowed").isEmpty());
+
+        String model = "gemini-3.1-flash-lite";
+        int before = privacyQuota.balance(id).remaining();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> privacyQuota.reserve(id, model, null))
+                .isInstanceOf(com.cohortprep.trolyonthi.common.BadRequestException.class);
+        assertThat(privacyQuota.balance(id).remaining()).isEqualTo(before);
+        privacyQuota.reserve(id, model, "ai-1");
+        sendJson(url + "/ai", session, csrf, Map.of("provider", "Google Gemini", "version", "ai-1"))
+                .andExpect(status().isOk());
+        privacyQuota.reserve(id, model, null);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> privacyQuota.reserve(id, "grok-4.7", null))
+                .isInstanceOf(com.cohortprep.trolyonthi.common.BadRequestException.class);
+        mockMvc.perform(delete(url + "/ai").param("provider", "Google Gemini").session(session)
+                .cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token())).andExpect(status().isOk());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> privacyQuota.reserve(id, model, null))
+                .isInstanceOf(com.cohortprep.trolyonthi.common.BadRequestException.class);
+
+        jdbc.update("INSERT INTO cohorts(owner_id,name,subject_name,join_code) VALUES(?,'Lớp','Toán','PRIVACY')", id);
+        long group = jdbc.queryForObject("SELECT id FROM cohorts WHERE join_code='PRIVACY'", Long.class);
+        jdbc.update("INSERT INTO cohort_members(cohort_id,user_id,member_role) VALUES(?,?,'OWNER'),(?,?,'MEMBER')",
+                group, id, group, other.id());
+        var body = Map.of("confirm", true, "password", secret);
+        sendJson(url + "/delete", session, csrf, body).andExpect(status().isConflict());
+        String move = url + "/cohorts/" + group + "/transfer?next=" + other.id();
+        sendJson(move, other.session(), other.csrf(), Map.of()).andExpect(status().isBadRequest());
+        sendJson(move, session, csrf, Map.of()).andExpect(status().isOk());
+        sendJson(url + "/delete", session, csrf, Map.of("confirm", true, "password", "x")).andExpect(status().isBadRequest());
+
+        String insert = "INSERT INTO personal_quizzes(owner_id,title,source_name,question_count,created_at,bank_set_key) VALUES(?,?,'Toán',1,CURRENT_TIMESTAMP,?)";
+        jdbc.update(insert, id, "Riêng", null);
+        long source = jdbc.queryForObject("SELECT id FROM personal_quizzes WHERE owner_id=?", Long.class, id);
+        jdbc.update("INSERT INTO community_quizzes(source_quiz_id,original_id,owner_id,title,status,submitted_at) VALUES(?,?,?,'Toán','PUBLISHED',CURRENT_TIMESTAMP)", source, source, id);
+        long shared = jdbc.queryForObject("SELECT id FROM community_quizzes WHERE owner_id=?", Long.class, id);
+        String question = """
+                INSERT INTO cohort_questions(author_id,cohort_id,community_id,status,chapter_name,origin,prompt,
+                option_a,option_b,option_c,option_d,correct_index,explanation,source_quote,submitted_at)
+                VALUES(?,?,?,?,'Toán','MANUAL',?,'A','B','C','D',0,'Vì A','Trích nguồn riêng',CURRENT_TIMESTAMP)
+                """;
+        jdbc.update(question, id, null, shared, "PUBLISHED", "Câu chung");
+        jdbc.update(question, id, group, null, "PUBLISHED", "Câu lớp");
+        jdbc.update(question, id, group, null, "PENDING", "Chờ duyệt");
+        jdbc.update(question, id, group, null, "PUBLISHED", email);
+        long item = jdbc.queryForObject("SELECT id FROM cohort_questions WHERE cohort_id=? AND prompt='Câu lớp'", Long.class, group);
+        jdbc.update("INSERT INTO question_reports(question_id,reporter_id,revision,reason,created_at) VALUES(?,?,0,?,CURRENT_TIMESTAMP)", item, id, email);
+        jdbc.update(question, other.id(), group, null, "PUBLISHED", "Câu độc lập");
+        long second = jdbc.queryForObject("SELECT id FROM cohort_questions WHERE author_id=?", Long.class, other.id());
+        jdbc.update(insert, other.id(), "Bản ôn của bạn", item + ".0-" + second);
+        long copy = jdbc.queryForObject("SELECT id FROM personal_quizzes WHERE owner_id=?", Long.class, other.id());
+        jdbc.update("""
+                INSERT INTO quiz_questions(quiz_id,position_index,prompt,option_a,option_b,option_c,option_d,correct_index,explanation,source_quote)
+                VALUES(?,0,'Câu lớp','A','B','C','D',0,'Vì A','Trích nguồn riêng')
+                """, copy);
+        jdbc.update("""
+                INSERT INTO quiz_questions(quiz_id,position_index,prompt,option_a,option_b,option_c,option_d,correct_index,explanation,source_quote)
+                VALUES(?,1,'Câu độc lập','A','B','C','D',0,'Vì A','Giữ nguyên')
+                """, copy);
+        jdbc.update("INSERT INTO quiz_attempts(quiz_id,submission_id,correct_count,submitted_at) VALUES(?,'privacy',1,CURRENT_TIMESTAMP)", copy);
+        byte[] file = mockMvc.perform(get(url + "/export").session(session)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        var contents = new StringBuilder();
+        try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(file))) {
+            while (zip.getNextEntry() != null) contents.append(new String(zip.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
+        }
+        assertThat(contents.toString()).contains(email, "Câu lớp").doesNotContain("Bản ôn của bạn", "private.member@", "password_hash", "PASSWORD_HASH", "PRIVACY");
+        sendJson(url + "/delete", session, csrf, body).andExpect(status().isOk());
+        assertThat(userRepository.findByEmail(email)).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT owner_id FROM cohorts WHERE id=?", Long.class, group)).isEqualTo(other.id());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM community_quizzes WHERE id=? AND owner_id IS NULL AND source_quiz_id IS NULL AND original_id IS NULL AND status='PUBLISHED'", Integer.class, shared)).isOne();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cohort_questions WHERE cohort_id=? AND author_id IS NULL AND source_quote='Trích dẫn đã được gỡ' AND status='PUBLISHED'", Integer.class, group)).isOne();
+        assertThat(jdbc.queryForObject("SELECT prompt FROM cohort_questions WHERE cohort_id=? AND status='PENDING'", String.class, group)).isEqualTo("…");
+        assertThat(jdbc.queryForObject("SELECT reason FROM question_reports WHERE question_id=? AND reporter_id IS NULL", String.class, item)).isEqualTo("…");
+        assertThat(jdbc.queryForList("SELECT source_quote FROM quiz_questions WHERE quiz_id=? ORDER BY position_index", String.class, copy))
+                .containsExactly("", "Giữ nguyên");
+        assertThat(jdbc.queryForObject("SELECT correct_count FROM quiz_attempts WHERE quiz_id=?", Integer.class, copy)).isOne();
+        jdbc.update("DELETE FROM community_quizzes WHERE id=?", shared);
+        jdbc.update("DELETE FROM users WHERE id=?", other.id());
+    }
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private com.cohortprep.trolyonthi.auth.oauth.GoogleIdTokenVerifier googleVerifier;
+
+    @Test
+    void googleRegistrationRequiresConsentAndDeletionRequiresPurposeBoundCode() throws Exception {
+        String email = "privacy.google@example.org";
+        var csrf = fetchCsrf();
+        String identity = java.util.UUID.randomUUID().toString();
+        org.mockito.Mockito.when(googleVerifier.verify(identity, null)).thenReturn(
+                new com.cohortprep.trolyonthi.auth.oauth.GoogleIdentityClaims("privacy-sub", email, true, "Người học", null, null));
+        String google = "/api/v1/auth/oauth/google/";
+        mockMvc.perform(post(google + "register").cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CONSENT_REQUIRED"));
+        mockMvc.perform(post(google + "token").cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(Map.of("idToken", identity))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CONSENT_REQUIRED"));
+        assertThat(userRepository.findByEmail(email)).isEmpty();
+        var created = mockMvc.perform(post(google + "token").cookie(csrf.cookie()).header("X-XSRF-TOKEN", csrf.token())
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(Map.of(
+                        "idToken", identity, "policyVersion", com.cohortprep.trolyonthi.account.Acceptance.VERSION))))
+                .andExpect(status().isOk()).andReturn();
+        var account = userRepository.findByEmail(email).orElseThrow();
+        assertThat(account.acceptance().acceptedAt()).isNotNull();
+        var student = new Student(account.getId(), (MockHttpSession) created.getRequest().getSession(false),
+                extractUpdatedCsrf(created, csrf));
+        String url = "/api/v1/account/privacy/delete";
+        sendJson(url, student.session(), student.csrf(), Map.of("confirm", true)).andExpect(status().isBadRequest());
+        sendJson(url + "/otp", student.session(), student.csrf(), Map.of()).andExpect(status().isOk());
+        var code = capturingEmailSender.getLastOtp(email, OtpPurpose.DELETE_ACCOUNT);
+        sendJson(url, student.session(), student.csrf(), Map.of("confirm", true, "otp", code)).andExpect(status().isOk());
+        assertThat(userRepository.findByEmail(email)).isEmpty();
+    }
 }

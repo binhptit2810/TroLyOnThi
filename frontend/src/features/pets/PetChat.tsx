@@ -1,3 +1,4 @@
+import { aiPermission } from '../account/aiConsent';
 import { QuotaBalance, refreshQuota } from '../quizzes/QuotaBalance';
 import { ArrowUpRight, BookOpen, ChevronRight, Minus, Send, Settings, Trash2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
@@ -126,7 +127,13 @@ export function PetChat({ pet, open, style, edit, close, thinking }: Props) {
       const source = active ? { studyCourseId: active.id } : !lookup && attach && lecture ? {
         courseId: Number(lecture.params.courseId), chapterId: Number(lecture.params.chapterId),
       } : undefined;
-      const reply = await ask(lookup ? 'local' : model || 'local', text, lookup ? [] : turns, controller.signal, source);
+      const selected = lookup ? 'local' : model || 'local';
+      const permission = await aiPermission(selected, controller.signal);
+      if (!permission) {
+        if (!controller.signal.aborted) setQuestion(text);
+        return;
+      }
+      const reply = await ask(selected, text, lookup ? [] : turns, controller.signal, source, permission.consentVersion);
       if (controller.signal.aborted) return;
       const next = reply.studyCourse ?? null;
       const changed = lookup || next?.id !== course?.id;

@@ -58,7 +58,7 @@ public class QuizService {
             throw new BadRequestException("SOURCE_CHANGED", "Nguồn không còn phù hợp. Vui lòng tải lại bài học.");
         }
         return withAiSlot(user, () -> {
-            quota.reserve(user);
+            quota.reserve(user, data.model(), data.consentVersion());
             var draft = ai.generate(data);
             validate(draft, data.source());
             return draft;
@@ -71,7 +71,7 @@ public class QuizService {
         return withAiSlot(user, () -> {
             if (data.studyCourseId() == null) {
                 var selected = LessonExcerpt.select(context, data, limit);
-                quota.reserve(user);
+                quota.reserve(user, data.model(), data.consentVersion());
                 return ai.chat(data, selected, titles);
             }
             var search = new CourseExcerpt(data);
@@ -80,7 +80,7 @@ public class QuizService {
             if (excerpt.passages().isEmpty()) {
                 return "Môn này chưa có bài nào lưu nội dung văn bản. Hãy lưu nội dung ít nhất một bài rồi hỏi lại nhé.";
             }
-            quota.reserve(user);
+            quota.reserve(user, data.model(), data.consentVersion());
             return ai.chat(data, excerpt, titles);
         });
     }

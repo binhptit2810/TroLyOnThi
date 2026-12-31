@@ -112,7 +112,7 @@ class CommunityService {
         if (!set.is("PENDING") || revision != set.revision()) throw changed();
         var items = questions.findByCommunityIdInAndCohortIdIsNullOrderById(List.of(id));
         if (items.isEmpty() || items.stream().anyMatch(q -> !q.inState("PENDING"))) throw changed();
-        if (feedback == null) {
+        if (feedback == null && set.originalId() != null) {
             sets.findByOriginalIdAndStatusInOrderById(set.originalId(), List.of("PUBLISHED"))
                     .forEach(this::hide);
         }

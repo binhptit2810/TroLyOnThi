@@ -100,7 +100,7 @@ public class CohortService {
 
     @Transactional
     public void leaveCohort(Long userId, Long cohortId) {
-        CohortMember membership = cohortMemberRepository.findByCohortIdAndUserId(cohortId, userId)
+        CohortMember membership = cohortMemberRepository.findLockedByCohortIdAndUserId(cohortId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "COHORT_MEMBERSHIP_NOT_FOUND",
                         "Bạn chưa tham gia lớp học phần này."

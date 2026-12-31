@@ -43,7 +43,7 @@ export const getQuiz = (id: number, signal?: AbortSignal) =>
   apiRequest<{ quiz: QuizSummary; questions: Question[] }>(base + '/' + id, { signal });
 export const getSource = ({ courseId, chapterId }: Selection, signal: AbortSignal) =>
   apiRequest<{ text: string }>(base + '/source?courseId=' + courseId + '&chapterId=' + chapterId, { signal });
-export const generate = (body: Selection & { source: string; count: number; model: string }) =>
+export const generate = (body: Selection & { source: string; consentVersion?: string; count: number; model: string }) =>
   apiRequest<{ questions: Question[] }>(base + '/generate', { method: 'POST', body });
 export const saveQuiz = (selection: Selection, title: string, questions: Question[]) =>
   apiRequest<QuizSummary>(base, { method: 'POST', body: { ...selection, title, draft: { questions } } });

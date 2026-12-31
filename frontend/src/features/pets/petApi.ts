@@ -30,9 +30,9 @@ export const getProfile = (signal: AbortSignal) => apiRequest<Profile>(base, { s
 export const savePet = (pet: Pet) => apiRequest<Profile>(base, { method: 'PUT', body: pet });
 export const skipPet = () => apiRequest<Profile>(base + '/skip', { method: 'POST' });
 export const ask = (model: string, question: string, history: Turn[], signal: AbortSignal,
-  source?: { courseId: number; chapterId: number } | { studyCourseId: number }) =>
+  source?: { courseId: number; chapterId: number } | { studyCourseId: number }, consentVersion?: string) =>
   apiRequest<Reply>(base + '/chat', {
     method: 'POST', signal, body: {
-      model, question, history: history.slice(-3).map(({ question, answer }) => ({ question, answer })), ...source,
+      model, question, consentVersion, history: history.slice(-3).map(({ question, answer }) => ({ question, answer })), ...source,
     },
   });

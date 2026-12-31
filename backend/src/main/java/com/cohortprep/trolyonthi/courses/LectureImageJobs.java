@@ -53,9 +53,9 @@ class LectureImageJobs {
         if (!cloudinary.enabled()) return;
         var keys = db.queryForList("""
                 select o.object_key from lecture_image_objects o
-                where o.storage_location = ? and o.created_at < ?
+                where o.storage_location = ? and (o.deletion_requested = true or o.created_at < ?)
                   and not exists (select 1 from lecture_images i where i.object_key = o.object_key)
-                order by o.created_at limit 100
+                order by o.deletion_requested desc, o.created_at limit 100
                 """, String.class, cloudinary.location(), Instant.now().minus(Duration.ofDays(1)));
         for (String key : keys) {
             try {

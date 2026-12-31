@@ -1,3 +1,4 @@
+import { aiPermission } from '../account/aiConsent';
 import { QuotaBalance, refreshQuota } from './QuotaBalance';
 import { PlayLink } from './QuizLibrary';
 import { ContributionDialog } from '../cohorts/ContributionDialog';
@@ -149,7 +150,9 @@ export function QuizPage() {
     setBusy(true);
     setError('');
     try {
-      const result = await generate({ courseId, chapterId, source, model: model.id, count });
+      const permission = await aiPermission(model.id);
+      if (!permission) return;
+      const result = await generate({ ...permission, courseId, chapterId, source, model: model.id, count });
       setTitle(('Ôn tập · ' + chapter?.name).slice(0, 180));
       setQuestions(result.questions);
       setIndex(0);

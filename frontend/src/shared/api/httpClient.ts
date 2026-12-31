@@ -56,6 +56,7 @@ async function ensureCsrfToken(): Promise<string | null> {
 }
 
 export interface RequestOptions {
+  downloadZip?: boolean;
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
@@ -130,5 +131,9 @@ export async function apiRequest<T>(url: string, options: RequestOptions = {}): 
     });
   }
 
+  if (options.downloadZip) {
+    if (!contentType.includes('application/zip')) throw new Error('Tệp tải không hợp lệ.');
+    return await response.blob() as T;
+  }
   return data as T;
 }

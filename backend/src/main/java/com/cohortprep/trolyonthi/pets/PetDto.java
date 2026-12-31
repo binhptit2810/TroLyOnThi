@@ -25,7 +25,11 @@ public final class PetDto {
                        @NotBlank @Size(max = 1000) String question,
                        @Positive Long courseId, @Positive Long chapterId,
                        @NotNull @Size(max = 3) List<@NotNull @Valid Turn> history,
-                       @Positive Long studyCourseId) {}
+                       @Positive Long studyCourseId, String consentVersion) {
+        public Chat(String model, String question, Long courseId, Long chapterId, List<Turn> history, Long studyCourseId) {
+            this(model, question, courseId, chapterId, history, studyCourseId, null);
+        }
+    }
 
     public record StudyLink(Long courseId, Long chapterId, String title, String detail) {}
 

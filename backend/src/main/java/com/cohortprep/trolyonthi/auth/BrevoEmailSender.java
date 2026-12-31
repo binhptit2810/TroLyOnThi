@@ -116,6 +116,7 @@ public class BrevoEmailSender implements EmailSender {
         return switch (purpose) {
             case VERIFY_EMAIL -> "[Trợ lý ôn thi] Mã OTP xác thực tài khoản của bạn";
             case RESET_PASSWORD -> "[Trợ lý ôn thi] Mã OTP đặt lại mật khẩu";
+            case DELETE_ACCOUNT -> "Xác nhận xóa vĩnh viễn tài khoản Trợ lý ôn thi";
             case SET_PASSWORD -> "[Trợ lý ôn thi] Mã OTP xác nhận thiết lập mật khẩu";
         };
     }
@@ -124,6 +125,7 @@ public class BrevoEmailSender implements EmailSender {
         String actionText = switch (purpose) {
             case VERIFY_EMAIL -> "xác thực địa chỉ email và kích hoạt tài khoản Trợ lý ôn thi";
             case RESET_PASSWORD -> "đặt lại mật khẩu tài khoản Trợ lý ôn thi";
+            case DELETE_ACCOUNT -> "Xác nhận xóa vĩnh viễn tài khoản Trợ lý ôn thi";
             case SET_PASSWORD -> "xác minh quyền sở hữu và thiết lập mật khẩu đăng nhập cho tài khoản Trợ lý ôn thi";
         };
         return """
@@ -144,11 +146,13 @@ public class BrevoEmailSender implements EmailSender {
         String heading = switch (purpose) {
             case VERIFY_EMAIL -> "Xác thực địa chỉ email";
             case RESET_PASSWORD -> "Đặt lại mật khẩu tài khoản";
+            case DELETE_ACCOUNT -> "Xác nhận xóa vĩnh viễn tài khoản Trợ lý ôn thi";
             case SET_PASSWORD -> "Xác nhận thiết lập mật khẩu";
         };
         String intro = switch (purpose) {
             case VERIFY_EMAIL -> "Cảm ơn bạn đã đăng ký tài khoản tại <strong>Trợ lý ôn thi</strong>. Vui lòng nhập mã OTP 6 chữ số bên dưới để kích hoạt tài khoản:";
             case RESET_PASSWORD -> "Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản <strong>Trợ lý ôn thi</strong> của bạn. Hãy nhập mã OTP 6 chữ số bên dưới để tiếp tục:";
+            case DELETE_ACCOUNT -> "Xác nhận xóa vĩnh viễn tài khoản Trợ lý ôn thi";
             case SET_PASSWORD -> "Bạn đang yêu cầu thiết lập mật khẩu đăng nhập cho tài khoản <strong>Trợ lý ôn thi</strong> đã liên kết Google. Nhập mã OTP 6 chữ số bên dưới để xác nhận:";
         };
 
