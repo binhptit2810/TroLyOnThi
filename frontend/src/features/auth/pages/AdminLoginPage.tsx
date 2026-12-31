@@ -1,3 +1,4 @@
+import { AdminEnrollment } from '../components/AdminEnrollment';
 import { beginAdminLogin } from '../api/authApi';
 import type { AdminChallenge } from '../types';
 import { useToast } from '../../../shared/components/ToastProvider';
@@ -76,7 +77,7 @@ export function AdminLoginPage() {
 
   return (
     <div className="admin-auth-shell">
-      <div className="admin-auth-column">
+      <div className={challenge?.setupKey ? 'admin-auth-column is-enrolling' : 'admin-auth-column'}>
         <div className="admin-auth-brand-wrap">
           <span className="admin-portal-pill">
             <Lock size={12} />
@@ -113,17 +114,10 @@ export function AdminLoginPage() {
               {formError ? <ErrorAlert message={formError} /> : null}
 
               {challenge ? <>
-                {challenge.setupKey && <section className="admin-enrollment">
-                  <strong>Thiết lập xác thực trong 5 phút</strong>
-                  <p>Trong ứng dụng xác thực, chọn nhập khóa thủ công theo thời gian cho {email}.</p>
-                  <code>{challenge.setupKey}</code>
-                  <strong>8 mã dự phòng dùng một lần</strong>
-                  <p>Lưu riêng các mã này ở nơi an toàn. Bạn chỉ thấy chúng trong lần thiết lập này.</p>
-                  <div>{challenge.backupCodes.map(value => <code key={value}>{value}</code>)}</div>
-                  <label><input type="checkbox" checked={kept} onChange={e => setKept(e.target.checked)} /> Tôi đã lưu các mã dự phòng</label>
-                </section>}
+                {challenge.setupKey && <AdminEnrollment email={email} setupKey={challenge.setupKey}
+                  backupCodes={challenge.backupCodes} kept={kept} onKeptChange={setKept} />}
                 <label className="form-field">
-                  <span className="form-label">{challenge.setupKey ? 'Mã 6 số từ ứng dụng' : 'Mã xác thực hoặc mã dự phòng'}</span>
+                  <span className="form-label">{challenge.setupKey ? '3. Nhập mã 6 số từ ứng dụng' : 'Mã xác thực hoặc mã dự phòng'}</span>
                   <input className="form-input" autoComplete="one-time-code" autoCapitalize="none"
                     spellCheck={false} maxLength={32} value={code} autoFocus={!challenge.setupKey}
                     onChange={e => setCode(e.target.value)} disabled={submitting} />

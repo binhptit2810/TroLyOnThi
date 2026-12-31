@@ -3382,8 +3382,18 @@ html:has(dialog[open]) { overflow: hidden; }
 .admin-enrollment { display: grid; gap: 12px; font-size: 14px; overflow-wrap: anywhere; }
 .admin-enrollment p { margin: 0; }
 .admin-enrollment code { user-select: all; font-size: 14px; color: #1b387e; }
-.admin-enrollment > code { padding: 12px; border-radius: 12px; background: #edf2ff; }
-.admin-enrollment > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(176px,1fr)); gap: 8px; }
+.admin-auth-column.is-enrolling { max-width: 820px; }
+.admin-enrollment-steps { display: grid; gap: 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-enrollment-steps section { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.admin-enrollment-steps h2 { margin: 0; font-size: 16px; }
+.admin-setup-qr { display: block; justify-self: center; max-width: 100%; height: auto; background: white; }
+.admin-setup-key { padding: 12px; border-radius: 12px; background: #edf2ff; }
+.admin-enrollment small { font-size: 13px; color: #455473; }
+.admin-backup-list { display: grid; gap: 10px; padding: 16px; background: #f4f7ff; border-radius: 12px; }
+@media (max-width: 740px) {
+  .admin-enrollment-steps { grid-template-columns: minmax(0, 1fr); }
+  .admin-auth-column.is-enrolling { max-width: 460px; }
+}
 
 .legal-page { max-width: 760px; margin: 32px auto; padding: 24px; line-height: 1.65; color: #18284e; background: white; border: 2px solid; border-radius: 20px; }
 .legal-page strong { background: #ffe577; padding: 4px; }
