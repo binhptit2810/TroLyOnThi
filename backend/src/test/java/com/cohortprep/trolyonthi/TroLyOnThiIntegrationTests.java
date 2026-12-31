@@ -128,7 +128,7 @@ class TroLyOnThiIntegrationTests {
         var publicPaths = java.util.Set.of("health", "auth/csrf", "auth/register", "auth/login",
                 "auth/admin/challenge", "auth/admin/login", "auth/logout", "auth/verify-email", "auth/resend-otp",
                 "auth/forgot-password", "auth/reset-password", "auth/oauth/providers", "auth/oauth/google/authorize",
-                "auth/oauth/google/callback", "auth/oauth/google/token", "auth/oauth/google/link-challenge/{token}",
+                "auth/oauth/google/register", "auth/oauth/google/callback", "auth/oauth/google/token", "auth/oauth/google/link-challenge/{token}",
                 "auth/oauth/google/link/confirm");
         int checked = 0;
         for (var route : registry.getHandlerMethods().keySet()) {
@@ -196,6 +196,7 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Người dùng thiếu CSRF",
                                   "email": "nocsrf@example.com",
                                   "password": "Password123!"
@@ -258,6 +259,12 @@ class TroLyOnThiIntegrationTests {
         CsrfContext csrf = fetchCsrf();
         String email = "otp.flow@student.edu.vn";
 
+        var missing = fetchCsrf();
+        mockMvc.perform(post("/api/v1/auth/register").cookie(missing.cookie()).header("X-XSRF-TOKEN", missing.token())
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(Map.of(
+                        "email", "no-consent@example.test", "displayName", "Test", "password", java.util.UUID.randomUUID()))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CONSENT_REQUIRED"));
+        assertThat(pendingRegistrationRepository.findByEmail("no-consent@example.test")).isEmpty();
         // 1. Register stores ONLY a pending registration (NO row in users table yet!) and dispatches OTP
         mockMvc.perform(post("/api/v1/auth/register")
                         .cookie(csrf.cookie())
@@ -265,6 +272,7 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Nguyễn Quang Huy",
                                   "email": "otp.flow@student.edu.vn",
                                   "password": "OldPassword123!"
@@ -332,7 +340,7 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.emailVerified").value(true))
                 .andReturn();
 
-        assertThat(userRepository.findByEmail(email)).isPresent();
+        assertThat(userRepository.findByEmail(email).orElseThrow().acceptance().acceptedAt()).isNotNull();
         assertThat(pendingRegistrationRepository.findByEmail(email)).isEmpty();
 
         MockHttpSession verifiedSession = (MockHttpSession) verifyRes.getRequest().getSession(false);
@@ -442,6 +450,7 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Nguyễn Minh Anh",
                                   "email": "  Minh.Anh@Student.Edu.VN  ",
                                   "password": "StudentPassword123!"
@@ -463,6 +472,7 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Đăng ký lại ngay",
                                   "email": "minh.anh@student.edu.vn",
                                   "password": "StudentPassword123!"
@@ -482,6 +492,7 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Trùng Email",
                                   "email": "MINH.ANH@STUDENT.EDU.VN",
                                   "password": "StudentPassword123!"
@@ -657,6 +668,7 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Trần Bảo Long",
                                   "email": "bao.long@student.edu.vn",
                                   "password": "AnotherPassword123!"
@@ -727,6 +739,7 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Lê Thị Lan",
                                   "email": "lan.cohort@student.edu.vn",
                                   "password": "Password123!"
@@ -747,6 +760,7 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Phạm Văn Nam",
                                   "email": "nam.cohort@student.edu.vn",
                                   "password": "Password123!"
@@ -1058,6 +1072,7 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Nguyễn Hải Đăng",
                                   "email": "%s",
                                   "password": "Password123!"
@@ -1077,6 +1092,7 @@ class TroLyOnThiIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Trần Minh Quân",
                                   "email": "%s",
                                   "password": "Password123!"

@@ -49,7 +49,8 @@ public class PendingRegistrationService {
     }
 
     @Transactional
-    public PendingRegistration startOrRefresh(String rawEmail, String rawDisplayName, String encodedPassword) {
+    public PendingRegistration startOrRefresh(String rawEmail, String rawDisplayName, String encodedPassword,
+                                              com.cohortprep.trolyonthi.account.Acceptance accepted) {
         String normalizedEmail = UserService.normalizeEmail(rawEmail);
         String trimmedDisplayName = rawDisplayName.trim();
         Instant now = Instant.now();
@@ -88,6 +89,7 @@ public class PendingRegistrationService {
                     now
             );
         }
+        pending.accept(accepted);
         PendingRegistration saved = repository.saveAndFlush(pending);
 
         emailSender.sendOtpEmail(
@@ -181,6 +183,7 @@ public class PendingRegistrationService {
             );
         }
 
+        if (pending.acceptance() == null) throw com.cohortprep.trolyonthi.account.Acceptance.missing();
         User createdUser = userService.createUser(
                 pending.getEmail(),
                 pending.getDisplayName(),
@@ -188,6 +191,7 @@ public class PendingRegistrationService {
                 UserRole.STUDENT,
                 true
         );
+        createdUser.accept(pending.acceptance().requireCurrent());
         repository.delete(pending);
         repository.flush();
         return Optional.of(createdUser);

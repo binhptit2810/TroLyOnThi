@@ -23,6 +23,12 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @jakarta.persistence.Embedded
+    private com.cohortprep.trolyonthi.account.Acceptance acceptance;
+
+    public com.cohortprep.trolyonthi.account.Acceptance acceptance() { return acceptance; }
+    public void accept(com.cohortprep.trolyonthi.account.Acceptance value) { acceptance = value; }
+
     @Column(name = "email", nullable = false, unique = true, length = 255)
     private String email;
 

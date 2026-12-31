@@ -131,6 +131,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/resend-otp",
                                 "/api/v1/auth/forgot-password",
                                 "/api/v1/auth/reset-password",
+                                "/api/v1/auth/oauth/google/register",
                                 "/api/v1/auth/oauth/google/token",
                                 "/api/v1/auth/oauth/google/link/confirm",
                                 "/api/v1/auth/logout"

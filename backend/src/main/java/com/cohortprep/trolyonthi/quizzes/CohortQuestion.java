@@ -15,7 +15,7 @@ class CohortQuestion {
     private Long cohortId;
     @Column(name = "community_id")
     private Long communityId;
-    @Column(name = "author_id", nullable = false)
+    @Column(name = "author_id")
     private Long authorId;
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "cohort_id", insertable = false, updatable = false)
@@ -105,7 +105,7 @@ class CohortQuestion {
     boolean inState(String expected) { return expected.equals(status); }
     boolean inCohort(Long id) { return id != null && id.equals(cohortId) && communityId == null; }
     boolean inCommunity() { return cohortId == null && communityId != null; }
-    boolean byAuthor(Long user) { return authorId.equals(user); }
+    boolean byAuthor(Long user) { return user.equals(authorId); }
     boolean fromLecture() { return "AI".equals(origin); }
 
     void review(Long reviewer, String changes) {
@@ -135,7 +135,7 @@ class CohortQuestion {
 
     ModerationDto.Item moderation(List<ModerationDto.Issue> reports) {
         return new ModerationDto.Item(id, revision, cohortName(), inCommunity() ? "Đề cộng đồng" : cohort.getSubjectName(),
-                chapter, author.getDisplayName(), origin, submittedAt, List.of(snapshot()), reports);
+                chapter, author == null ? "Người dùng đã xóa" : author.getDisplayName(), origin, submittedAt, List.of(snapshot()), reports);
     }
 
     BankDto.Receipt receipt() {

@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 
 public record GoogleIdTokenLoginRequest(
         @NotBlank(message = "Thiếu mã xác thực Google ID Token.")
-        String idToken
+        String idToken,
+        String policyVersion
 ) {
 }

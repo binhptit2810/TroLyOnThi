@@ -7,6 +7,8 @@ export function mapOAuthErrorCode(code: string | null): OAuthBannerMessage | nul
   if (!code) return null;
 
   switch (code) {
+    case 'CONSENT_REQUIRED':
+      return { kind: 'info', text: 'Hãy đọc và đồng ý với chính sách và điều khoản trước khi đăng ký bằng Google.' };
     case 'GOOGLE_CANCELLED':
       return {
         kind: 'info',

@@ -1,5 +1,8 @@
 # HANDOFF.md — Tài liệu bàn giao công việc giữa Antigravity & OpenAI Codex
 
+## 31/12/2026 · F01/F18 · Quyền riêng tư
+- V23, bản nháp /privacy, /terms, đăng ký LOCAL/Google lưu đồng ý theo phiên bản, tài khoản cũ không hồi tố. H2 47 pass, typecheck/build đạt. Tiếp theo quyền AI, xuất và xóa theo phương án B. Chưa duyệt pháp lý.
+
 ## 30/12/2026 · F17, F18 · Xác thực hai lớp, nhật ký và kiểm tra quyền
 - V22, /admin/login yêu cầu TOTP. Lần đầu nhập khóa thủ công và lưu riêng 8 mã dự phòng trong 5 phút. Chưa thiết lập hộ Admin thật. Dev giữ khóa mã hóa trong admin_keys. Khi chạy prod cần APP_ADMIN_TOTP_KEY ổn định và Brevo, xem README 3.3.
 - Nhật ký Tổng quan Admin ghi khóa/mở khóa, duyệt/yêu cầu sửa đề và xử lý câu hỏi cộng đồng trong giao dịch. Không thu nội dung nhóm lớp. Bổ sung khóa khi xử lý OTP đồng thời, lọc kéo thả HTML.

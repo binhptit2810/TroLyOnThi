@@ -3384,3 +3384,10 @@ html:has(dialog[open]) { overflow: hidden; }
 .admin-enrollment code { user-select: all; font-size: 14px; color: #1b387e; }
 .admin-enrollment > code { padding: 12px; border-radius: 12px; background: #edf2ff; }
 .admin-enrollment > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(176px,1fr)); gap: 8px; }
+
+.legal-page { max-width: 760px; margin: 32px auto; padding: 24px; line-height: 1.65; color: #18284e; background: white; border: 2px solid; border-radius: 20px; }
+.legal-page strong { background: #ffe577; padding: 4px; }
+.legal-page h2 { margin-top: 24px; font-size: 1.2rem; }
+.policy-check { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; line-height: 1.4; }
+.policy-check input { flex: none; width: 18px; height: 18px; accent-color: #3354da; }
+.policy-check a, .legal-page a { text-decoration: underline; color: #2445bd; }

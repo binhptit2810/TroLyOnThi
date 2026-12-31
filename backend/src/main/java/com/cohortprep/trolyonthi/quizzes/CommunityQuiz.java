@@ -47,7 +47,7 @@ class CommunityQuiz {
     Long id() { return id; }
     Long originalId() { return originalId; }
     String title() { return title; }
-    boolean ownedBy(Long user) { return ownerId.equals(user); }
+    boolean ownedBy(Long user) { return user.equals(ownerId); }
     boolean is(String state) { return status.equals(state); }
     int revision() { return revision; }
     void hide() { status = "HIDDEN"; }
@@ -70,7 +70,7 @@ class CommunityQuiz {
     }
 
     ModerationDto.Item moderation(List<QuizDto.Question> questions) {
-        return new ModerationDto.Item(id, revision, "Cộng đồng", "Đề cá nhân", title, owner.getDisplayName(),
+        return new ModerationDto.Item(id, revision, "Cộng đồng", "Đề cá nhân", title, owner == null ? "Người dùng đã xóa" : owner.getDisplayName(),
                 "PERSONAL", submittedAt, questions, List.of());
     }
 

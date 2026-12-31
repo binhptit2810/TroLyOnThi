@@ -72,6 +72,7 @@ public class AuthService {
 
     @Transactional
     public UserProfileResponse register(RegisterRequest request) {
+        var accepted = com.cohortprep.trolyonthi.account.Acceptance.accept(request.policyVersion());
         userService.ensureEmailAvailableForRegistration(request.email());
         String encodedPassword = passwordEncoder.encode(request.password());
 
@@ -80,7 +81,7 @@ public class AuthService {
             PendingRegistration pending = pendingRegistrationService.startOrRefresh(
                     request.email(),
                     request.displayName(),
-                    encodedPassword
+                    encodedPassword, accepted
             );
             return UserProfileResponse.pendingRegistration(pending.getEmail(), pending.getDisplayName());
         }
@@ -92,6 +93,7 @@ public class AuthService {
                 UserRole.STUDENT,
                 true
         );
+        createdUser.accept(accepted);
         return userService.toUserProfile(createdUser);
     }
 

@@ -1,7 +1,8 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ApiError } from '../../../shared/api/httpClient';
+import { POLICY_VERSION } from '../../account/LegalPage';
+import { ApiError, apiRequest } from '../../../shared/api/httpClient';
 import { ErrorAlert, InfoAlert, WarningAlert } from '../../../shared/components/Alerts';
 import { AuthLayout } from '../../../shared/components/AuthLayout';
 import { fetchOAuthProviders } from '../api/authApi';
@@ -23,7 +24,9 @@ export function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [googleConfigured, setGoogleConfigured] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [oauthBanner, setOauthBanner] = useState<OAuthBannerMessage | null>(null);
+  const [oauthBanner, setOauthBanner] = useState<OAuthBannerMessage | null>(() =>
+    mapOAuthErrorCode(new URLSearchParams(window.location.search).get('oauthError')));
+  const [accepted, setAccepted] = useState(false);
   const [googleRegisteredWarning, setGoogleRegisteredWarning] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -37,7 +40,8 @@ export function RegisterPage() {
     return () => controller.abort();
   }, []);
 
-  function handleGoogleRegister() {
+  async function handleGoogleRegister() {
+    if (!accepted) return;
     if (googleLoading || submitting) return;
     setFormError(null);
     setGoogleRegisteredWarning(null);
@@ -46,11 +50,20 @@ export function RegisterPage() {
       return;
     }
     setGoogleLoading(true);
-    window.location.assign('/api/v1/auth/oauth/google/authorize?mode=login&redirect=%2Foverview');
+    try {
+      const { url } = await apiRequest<{ url: string }>('/api/v1/auth/oauth/google/register', {
+        method: 'POST', body: { policyVersion: POLICY_VERSION },
+      });
+      window.location.assign(url);
+    } catch (err) {
+      setGoogleLoading(false);
+      setFormError(err instanceof ApiError ? err.message : 'Không thể kết nối Google.');
+    }
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (!accepted) return;
     if (submitting || googleLoading) return;
     setFormError(null);
     setOauthBanner(null);
@@ -79,6 +92,7 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       const created = await register({
+        policyVersion: POLICY_VERSION,
         displayName: displayName.trim(),
         email: email.trim(),
         password,
@@ -130,11 +144,16 @@ export function RegisterPage() {
       }
     >
       <form className="form-stack auth-split-form" onSubmit={handleSubmit} noValidate>
+        <label className="policy-check">
+          <input type="checkbox" required checked={accepted} disabled={submitting || googleLoading}
+            onChange={event => setAccepted(event.target.checked)} />
+          <span>Tôi đồng ý với <Link to="/privacy" target="_blank">Chính sách quyền riêng tư</Link> và <Link to="/terms" target="_blank">Điều khoản sử dụng</Link>.</span>
+        </label>
         <GoogleAuthButton
           label="Đăng ký nhanh với Google"
           dividerLabel="hoặc đăng ký bằng email"
           onClick={handleGoogleRegister}
-          disabled={submitting}
+          disabled={submitting || !accepted}
           loading={googleLoading}
           configured={googleConfigured}
         />
@@ -284,7 +303,7 @@ export function RegisterPage() {
           label="Tạo tài khoản"
           loadingLabel="Đang tạo tài khoản & gửi OTP..."
           loading={submitting}
-          disabled={submitting || googleLoading}
+          disabled={submitting || googleLoading || !accepted}
         />
       </form>
     </AuthLayout>

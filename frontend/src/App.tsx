@@ -1,3 +1,4 @@
+import { LegalPage } from './features/account/LegalPage';
 import { HistoryPage } from './features/quizzes/QuizLibrary';
 import { PracticePage } from './features/quizzes/PracticePage';
 import { ResultPage } from './features/quizzes/ResultPage';
@@ -69,6 +70,8 @@ function NotFoundPage() {
 const router = createBrowserRouter(
   createRoutesFromElements(
     <>
+      <Route path="/privacy" element={<LegalPage />} />
+      <Route path="/terms" element={<LegalPage terms />} />
       <Route path="/" element={<RootRedirect />} />
 
       {/* Cổng người học */}

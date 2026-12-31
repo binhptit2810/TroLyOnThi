@@ -49,8 +49,18 @@ public class GoogleOAuthController {
             HttpServletResponse response
     ) {
         rateLimiter.checkLimit(request, "oauth_google_authorize");
-        URI targetUri = googleOAuthService.buildAuthorizationRedirect(mode, redirect, principal, response);
+        URI targetUri = googleOAuthService.buildAuthorizationRedirect(mode, redirect, principal, response, null);
         return ResponseEntity.status(HttpStatus.FOUND).location(targetUri).build();
+    }
+
+    public record Registration(String policyVersion) {}
+    public record Redirect(String url) {}
+
+    @PostMapping("/google/register")
+    public Redirect register(@RequestBody Registration body, HttpServletRequest request, HttpServletResponse response) {
+        rateLimiter.checkLimit(request, "oauth_google_authorize");
+        var accepted = com.cohortprep.trolyonthi.account.Acceptance.accept(body.policyVersion());
+        return new Redirect(googleOAuthService.buildAuthorizationRedirect("login", "/overview", null, response, accepted).toString());
     }
 
     @GetMapping("/google/callback")
@@ -81,7 +91,7 @@ public class GoogleOAuthController {
             HttpServletResponse response
     ) {
         rateLimiter.checkLimit(request, "oauth_google_token");
-        return googleOAuthService.authenticateWithIdToken(body.idToken(), request, response);
+        return googleOAuthService.authenticateWithIdToken(body.idToken(), body.policyVersion(), request, response);
     }
 
     @GetMapping("/google/link-challenge/{token}")

@@ -136,7 +136,7 @@ public class UserService {
             String rawDisplayName,
             String avatarUrl,
             boolean emailVerified,
-            String googleSub
+            String googleSub, com.cohortprep.trolyonthi.account.Acceptance accepted
     ) {
         String normalizedEmail = normalizeEmail(rawEmail);
         String displayName = (rawDisplayName == null || rawDisplayName.isBlank())
@@ -153,6 +153,7 @@ public class UserService {
                 emailVerified,
                 avatarUrl
         );
+        user.accept(accepted);
         User saved = userRepository.saveAndFlush(user);
 
         AuthProvider googleProvider = new AuthProvider(

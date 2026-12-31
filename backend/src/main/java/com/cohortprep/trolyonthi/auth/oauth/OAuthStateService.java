@@ -31,7 +31,8 @@ public class OAuthStateService {
     }
 
     @Transactional
-    public CreatedState createState(OAuthMode mode, Long initiatingUserId, String returnPath) {
+    public CreatedState createState(OAuthMode mode, Long initiatingUserId, String returnPath,
+                                    com.cohortprep.trolyonthi.account.Acceptance accepted) {
         String rawState = TokenHashUtils.generateOpaqueToken(32);
         String stateHash = TokenHashUtils.sha256Hex(rawState);
         String nonce = TokenHashUtils.generateOpaqueToken(24);
@@ -52,6 +53,7 @@ public class OAuthStateService {
                 expiresAt,
                 now
         );
+        entity.accept(accepted);
         repository.saveAndFlush(entity);
 
         return new CreatedState(rawState, stateHash, nonce, codeVerifier, codeChallenge);

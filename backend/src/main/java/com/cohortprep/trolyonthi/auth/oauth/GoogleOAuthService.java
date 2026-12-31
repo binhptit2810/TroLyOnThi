@@ -14,6 +14,7 @@ import com.cohortprep.trolyonthi.common.UnauthorizedException;
 import com.cohortprep.trolyonthi.users.User;
 import com.cohortprep.trolyonthi.users.UserProfileResponse;
 import com.cohortprep.trolyonthi.users.UserRole;
+import com.cohortprep.trolyonthi.account.Acceptance;
 import com.cohortprep.trolyonthi.users.UserService;
 import com.cohortprep.trolyonthi.users.UserStatus;
 import jakarta.servlet.http.Cookie;
@@ -89,7 +90,8 @@ public class GoogleOAuthService {
             String modeRaw,
             String requestedReturnPath,
             UserPrincipal currentPrincipal,
-            HttpServletResponse response
+            HttpServletResponse response,
+            Acceptance accepted
     ) {
         OAuthMode mode = "link".equalsIgnoreCase(modeRaw) ? OAuthMode.LINK : OAuthMode.LOGIN;
         String fallbackPath = mode == OAuthMode.LINK ? "/account" : "/login";
@@ -118,7 +120,7 @@ public class GoogleOAuthService {
                 mode == OAuthMode.LINK ? "/account" : "/overview"
         );
 
-        OAuthStateService.CreatedState state = stateService.createState(mode, initiatingUserId, safeReturnPath);
+        OAuthStateService.CreatedState state = stateService.createState(mode, initiatingUserId, safeReturnPath, accepted);
 
         ResponseCookie stateCookie = ResponseCookie.from(OAUTH_STATE_COOKIE, state.stateHash())
                 .httpOnly(true)
@@ -207,7 +209,7 @@ public class GoogleOAuthService {
                         .toUri();
             }
 
-            GoogleAuthResultResponse result = processGoogleLoginIdentity(claims, request, response);
+            GoogleAuthResultResponse result = processGoogleLoginIdentity(claims, request, response, authReq.acceptance());
             if ("LINK_REQUIRED".equals(result.status())) {
                 return UriComponentsBuilder.fromUriString(trimTrailingSlash(properties.getFrontendBaseUrl()))
                         .path("/oauth/link")
@@ -226,7 +228,7 @@ public class GoogleOAuthService {
         } catch (UnauthorizedException ex) {
             return buildFrontendErrorRedirect(fallbackPath, ex.getCode());
         } catch (BadRequestException ex) {
-            return buildFrontendErrorRedirect(fallbackPath, ex.getCode());
+            return buildFrontendErrorRedirect("CONSENT_REQUIRED".equals(ex.getCode()) ? "/register" : fallbackPath, ex.getCode());
         } catch (RuntimeException ex) {
             log.error("Unexpected failure during Google OAuth callback", ex);
             return buildFrontendErrorRedirect(fallbackPath, "GOOGLE_AUTH_FAILED");
@@ -234,12 +236,13 @@ public class GoogleOAuthService {
     }
 
     public GoogleAuthResultResponse authenticateWithIdToken(
-            String rawIdToken,
+            String rawIdToken, String policyVersion,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
         GoogleIdentityClaims claims = idTokenVerifier.verify(rawIdToken, null);
-        return processGoogleLoginIdentity(claims, httpRequest, httpResponse);
+        return processGoogleLoginIdentity(claims, httpRequest, httpResponse,
+                policyVersion == null ? null : Acceptance.accept(policyVersion));
     }
 
     public LinkChallengeInfoResponse getLinkChallengeInfo(String rawToken) {
@@ -264,7 +267,7 @@ public class GoogleOAuthService {
     private GoogleAuthResultResponse processGoogleLoginIdentity(
             GoogleIdentityClaims claims,
             HttpServletRequest httpRequest,
-            HttpServletResponse httpResponse
+            HttpServletResponse httpResponse, Acceptance accepted
     ) {
         // Trường hợp 3 & Trường hợp 7: Luôn tìm theo Google sub trước (không phụ thuộc email)
         Optional<User> existingBySub = userService.findAndRefreshUserByGoogleSub(claims.sub(), claims.email());
@@ -304,13 +307,14 @@ public class GoogleOAuthService {
             );
         }
 
+        if (accepted == null) throw Acceptance.missing();
         try {
             User createdUser = userService.createGoogleUser(
                     claims.email(),
                     claims.name(),
                     claims.picture(),
                     true,
-                    claims.sub()
+                    claims.sub(), accepted.requireCurrent()
             );
             // Xóa đăng ký chờ chưa xác thực OTP (nếu có) để chặn hoàn toàn Pre-hijacking và không để lại rác
             pendingRegistrationService.deleteIfExists(claims.email());

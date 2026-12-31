@@ -22,6 +22,12 @@ public class OAuthAuthorizationRequest {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @jakarta.persistence.Embedded
+    private com.cohortprep.trolyonthi.account.Acceptance acceptance;
+
+    public com.cohortprep.trolyonthi.account.Acceptance acceptance() { return acceptance; }
+    public void accept(com.cohortprep.trolyonthi.account.Acceptance value) { acceptance = value; }
+
     @Column(name = "state_hash", nullable = false, unique = true, length = 64)
     private String stateHash;
 

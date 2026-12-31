@@ -266,6 +266,7 @@ class GoogleOAuthAccountLinkingTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Trần Thu Hà",
                                   "email": "%s",
                                   "password": "%s"
@@ -323,7 +324,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(gCsrf.cookie())
                         .header("X-XSRF-TOKEN", gCsrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + idToken + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + idToken + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("LINK_REQUIRED"))
                 .andExpect(jsonPath("$.linkToken").isNotEmpty())
@@ -401,7 +402,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(cGoogle.cookie())
                         .header("X-XSRF-TOKEN", cGoogle.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + idToken + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + idToken + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("AUTHENTICATED"))
                 .andExpect(jsonPath("$.user.id").value(originalUserId));
@@ -419,7 +420,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + token1 + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + token1 + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("AUTHENTICATED"))
                 .andExpect(jsonPath("$.user.email").value(initialGoogleEmail))
@@ -446,7 +447,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(repeatCsrf.cookie())
                         .header("X-XSRF-TOKEN", repeatCsrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + token1 + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + token1 + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.id").value(googleUserId));
         assertThat(userRepository.count()).isEqualTo(userCountAfterFirst);
@@ -459,6 +460,7 @@ class GoogleOAuthAccountLinkingTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Đăng ký trùng",
                                   "email": "%s",
                                   "password": "Password123!"
@@ -485,7 +487,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(renameCsrf.cookie())
                         .header("X-XSRF-TOKEN", renameCsrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + renamedToken + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + renamedToken + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.id").value(googleUserId))
                 .andExpect(jsonPath("$.user.email").value(initialGoogleEmail));
@@ -533,7 +535,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(loginGoogleCsrf.cookie())
                         .header("X-XSRF-TOKEN", loginGoogleCsrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + renamedToken + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + renamedToken + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.id").value(googleUserId));
 
@@ -570,7 +572,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + forged + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + forged + "\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_GOOGLE_TOKEN"));
 
@@ -583,7 +585,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + expired + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + expired + "\"}"))
                 .andExpect(status().isUnauthorized());
 
         // TC12: Wrong audience rejected
@@ -595,7 +597,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + wrongAud + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + wrongAud + "\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_GOOGLE_AUDIENCE"));
 
@@ -605,7 +607,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + unverifiedGoogle + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + unverifiedGoogle + "\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("GOOGLE_EMAIL_NOT_VERIFIED"));
         assertThat(userRepository.findByEmail("unverified.google@gmail.com")).isEmpty();
@@ -620,6 +622,7 @@ class GoogleOAuthAccountLinkingTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "Attacker Pre-Register",
                                   "email": "%s",
                                   "password": "AttackerPassword123!"
@@ -630,12 +633,19 @@ class GoogleOAuthAccountLinkingTests {
         assertThat(userRepository.findByEmail(preHijackEmail)).isEmpty();
         assertThat(pendingRegistrationRepository.findByEmail(preHijackEmail)).isPresent();
 
+        var noConsent = fetchCsrf();
+        var newToken = validGoogleToken("sub-no-consent", "new@example.test", true, "Test");
+        mockMvc.perform(post("/api/v1/auth/oauth/google/token").cookie(noConsent.cookie())
+                .header("X-XSRF-TOKEN", noConsent.token()).contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsBytes(Map.of("idToken", newToken))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CONSENT_REQUIRED"));
+        assertThat(userRepository.findByEmail("new@example.test")).isEmpty();
         String victimGoogleToken = validGoogleToken("sub-victim-prehijack", preHijackEmail, true, "Real Victim");
         mockMvc.perform(post("/api/v1/auth/oauth/google/token")
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + victimGoogleToken + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + victimGoogleToken + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("AUTHENTICATED"))
                 .andExpect(jsonPath("$.user.hasPassword").value(false))
@@ -664,7 +674,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + legacyGoogleToken + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + legacyGoogleToken + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("LINK_REQUIRED"))
                 .andExpect(jsonPath("$.targetEmailVerified").value(false))
@@ -704,7 +714,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + spoofRoleToken + "\",\"role\":\"ADMIN\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + spoofRoleToken + "\",\"role\":\"ADMIN\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.role").value("STUDENT"));
 
@@ -713,7 +723,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + adminEmailGoogle + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + adminEmailGoogle + "\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("OAUTH_ROLE_NOT_ALLOWED"));
 
@@ -724,7 +734,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(csrf.cookie())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + userAToken + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + userAToken + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
         long userAId = objectMapper.readTree(userARes.getResponse().getContentAsString()).get("user").get("id").asLong();
@@ -737,6 +747,7 @@ class GoogleOAuthAccountLinkingTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
+                                  "policyVersion": "2026-12-31-draft-1",
                                   "displayName": "User B",
                                   "email": "conflict.b@student.edu.vn",
                                   "password": "UserBPass123!"
@@ -759,7 +770,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(csrfB.cookie())
                         .header("X-XSRF-TOKEN", csrfB.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + userAToken + "\",\"currentPassword\":\"UserBPass123!\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + userAToken + "\",\"currentPassword\":\"UserBPass123!\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("GOOGLE_ACCOUNT_ALREADY_LINKED"));
 
@@ -785,7 +796,7 @@ class GoogleOAuthAccountLinkingTests {
                         .cookie(cLocked.cookie())
                         .header("X-XSRF-TOKEN", cLocked.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idToken\":\"" + userAToken + "\"}"))
+                        .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + userAToken + "\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"));
     }
@@ -811,7 +822,7 @@ class GoogleOAuthAccountLinkingTests {
                                 .cookie(c.cookie())
                                 .header("X-XSRF-TOKEN", c.token())
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"idToken\":\"" + token + "\"}"))
+                                .content("{\"policyVersion\":\"2026-12-31-draft-1\",\"idToken\":\"" + token + "\"}"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.status").value("AUTHENTICATED"))
                         .andReturn();
@@ -869,13 +880,13 @@ class GoogleOAuthAccountLinkingTests {
         assertThat(userRepository.count()).isEqualTo(usersBefore);
 
         // 2. Happy path Authorization Code + PKCE + state + nonce callback (open redirect sanitized back to /overview!)
-        MvcResult authz2 = mockMvc.perform(get("/api/v1/auth/oauth/google/authorize")
-                        .param("mode", "login")
-                        .param("redirect", "https://evil.example.com/phish"))
-                .andExpect(status().isFound())
-                .andReturn();
+        var accepted = fetchCsrf();
+        MvcResult authz2 = mockMvc.perform(post("/api/v1/auth/oauth/google/register")
+                        .cookie(accepted.cookie()).header("X-XSRF-TOKEN", accepted.token())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"policyVersion\":\"2026-12-31-draft-1\"}"))
+                .andExpect(status().isOk()).andReturn();
         Cookie stateCookie2 = authz2.getResponse().getCookie("COHORTPREP_OAUTH_STATE");
-        Map<String, String> params2 = UriComponentsBuilder.fromUriString(authz2.getResponse().getHeader("Location"))
+        Map<String, String> params2 = UriComponentsBuilder.fromUriString(objectMapper.readTree(authz2.getResponse().getContentAsString()).get("url").asText())
                 .build().getQueryParams().toSingleValueMap();
 
         String callbackIdToken = mintGoogleIdToken(

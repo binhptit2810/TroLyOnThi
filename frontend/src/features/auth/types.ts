@@ -14,6 +14,7 @@ export interface UserProfile {
 }
 
 export interface RegisterPayload {
+  policyVersion: string;
   displayName: string;
   email: string;
   password: string;
