@@ -99,6 +99,12 @@ public class BankModerationService {
         return item;
     }
 
+    static void requireRecipient(Long author, String feedback) {
+        if (feedback != null && author == null) {
+            throw new ConflictException("AUTHOR_REMOVED", "Tài khoản người gửi đã bị xóa. Không thể gửi góp ý.");
+        }
+    }
+
     @Transactional
     public void review(UserPrincipal user, Long cohortId, Long id, ModerationDto.Review data) {
         requireManager(user, cohortId);
@@ -127,11 +133,20 @@ public class BankModerationService {
         }
         switch (data.resolution()) {
             case EDIT -> {
-                var q = data.question();
-                if (q == null || q.equals(item.snapshot())) {
+                var original = item.snapshot();
+                var q = data.question() == null ? null : data.question().question();
+                if (q == null || q.equals(original)) {
                     throw new BadRequestException("NO_CHANGES", "Hãy chỉnh sửa câu hỏi trước khi lưu.");
                 }
-                CohortBankService.validateQuestion(q, QuizService.clean(q.quote()));
+                // A manually authored community question may have no reference or explanation.
+                if (item.inCommunity() && (original.quote().isEmpty() || original.explanation().isEmpty())) {
+                    PersonalQuizService.validateContent(List.of(q));
+                    if ((!original.quote().isEmpty() || !q.quote().isEmpty()) && QuizService.clean(q.quote()).length() < 10) {
+                        throw new BadRequestException("INVALID_QUOTE", "Nguồn tham khảo cần ít nhất 10 ký tự.");
+                    }
+                } else {
+                    CohortBankService.validateQuestion(q, QuizService.clean(q.quote()));
+                }
                 item.correct(q);
             }
             case HIDE -> {

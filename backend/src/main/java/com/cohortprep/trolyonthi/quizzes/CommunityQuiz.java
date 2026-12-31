@@ -53,6 +53,7 @@ class CommunityQuiz {
     void hide() { status = "HIDDEN"; }
 
     void review(Long admin, String changes) {
+        BankModerationService.requireRecipient(ownerId, changes);
         reviewerId = admin;
         reviewedAt = Instant.now();
         feedback = changes;
@@ -70,7 +71,7 @@ class CommunityQuiz {
     }
 
     ModerationDto.Item moderation(List<QuizDto.Question> questions) {
-        return new ModerationDto.Item(id, revision, "Cộng đồng", "Đề cá nhân", title, owner == null ? "Người dùng đã xóa" : owner.getDisplayName(),
+        return new ModerationDto.Item(id, revision, "Cộng đồng", "Đề cá nhân", title, owner == null ? "Người dùng đã xóa" : owner.getDisplayName(), ownerId != null,
                 "PERSONAL", submittedAt, questions, List.of());
     }
 

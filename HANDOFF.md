@@ -1,5 +1,10 @@
 # HANDOFF.md — Tài liệu bàn giao công việc giữa Antigravity & OpenAI Codex
 
+## 31/12/2026 · T15/F11 và T16/F21 · Nghiệm thu bổ sung
+- Sheet “Task theo tuần” dòng 24–25 là hai việc hạn 31/12. Chức năng chính có từ 30/12. Anti đồng bộ T15, T16 và F11, F21 thành Hoàn thành, tránh cộng lại giờ cũ. Sheet vẫn ghi Chưa bắt đầu. Giữ phân quyền đã chốt ở mục 45, trưởng nhóm duyệt và xử lý trong lớp, Admin duyệt cả đề và xử lý từng câu cộng đồng.
+- T15 chặn gửi góp ý khi tác giả đã xóa tài khoản, vẫn duyệt được. T16 sửa đáp án câu thủ công cộng đồng không cần tự thêm lời giải hay nguồn. Nguồn bổ sung tối thiểu 10 ký tự. Kiểm tra 4 phương án phân biệt, đóng báo lỗi, điểm và đáp án cũ giữ nguyên.
+- Maven H2 49/49 (mở rộng 2 luồng tích hợp), typecheck và build đạt, Vite cảnh báo JS >500 kB. Docker localhost:3000 healthy, GET health và hai trang Admin 200, API review/reports chưa đăng nhập 401. Chưa kiểm thử UI đăng nhập bằng trình duyệt lượt này. Không migration, chưa push.
+
 ## 31/12/2026 · F01/F04/F09/F18/F19 · Phương án B
 - Docker chính đã cập nhật localhost:3000, MySQL từ V22 lên V23 thành công, ba dịch vụ healthy. Không thử xóa trên dữ liệu thật.
 - /account cho học viên, quyền AI theo nhà cung cấp (một lần, ghi nhớ, rút lại), xuất ZIP, chuyển quyền cho thành viên, xóa sau xác thực mật khẩu hoặc OTP DELETE_ACCOUNT. Cloudinary xếp hàng qua lecture_image_objects, job mỗi giờ thử lại khi đúng cấu hình.

@@ -109,6 +109,7 @@ class CohortQuestion {
     boolean fromLecture() { return "AI".equals(origin); }
 
     void review(Long reviewer, String changes) {
+        BankModerationService.requireRecipient(authorId, changes);
         feedback = changes;
         status = changes == null ? "PUBLISHED" : "NEEDS_REVISION";
         reviewedAt = Instant.now();
@@ -135,7 +136,7 @@ class CohortQuestion {
 
     ModerationDto.Item moderation(List<ModerationDto.Issue> reports) {
         return new ModerationDto.Item(id, revision, cohortName(), inCommunity() ? "Đề cộng đồng" : cohort.getSubjectName(),
-                chapter, author == null ? "Người dùng đã xóa" : author.getDisplayName(), origin, submittedAt, List.of(snapshot()), reports);
+                chapter, author == null ? "Người dùng đã xóa" : author.getDisplayName(), authorId != null, origin, submittedAt, List.of(snapshot()), reports);
     }
 
     BankDto.Receipt receipt() {

@@ -302,6 +302,8 @@ Các yêu cầu POST và PUT cần CSRF. Khi rời lớp, người học mất q
 
 ### Duyệt và xử lý báo lỗi (T15, T16)
 
+Khi tác giả đã xóa tài khoản, người duyệt vẫn có thể công bố nội dung ẩn danh đã kiểm tra nhưng không thể gửi góp ý cho tác giả. Khi sửa câu cộng đồng được soạn thủ công không có nguồn, có thể để trống lời giải và nguồn. Nếu bổ sung nguồn, hãy nhập ít nhất 10 ký tự. Kết quả đã nộp vẫn dùng phiên bản cũ.
+
 | Kho | Người duyệt | Phạm vi và nơi thao tác |
 |---|---|---|
 | Lớp riêng tư | Trưởng nhóm (chủ lớp, `OWNER`) | Chọn lớp trong [Kho đề lớp](http://localhost:3000/question-bank?tab=classes), vào **Duyệt câu hỏi** hoặc **Xử lý báo lỗi**. Duyệt từng câu trong lớp của mình. |

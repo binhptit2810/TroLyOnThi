@@ -55,7 +55,9 @@ export function ModerationDetail({ item, reports, status, pending, cohortId, onD
       <button className="btn btn-danger-outline" onClick={() => setAction('HIDE')}><EyeOff size={16} /> Ẩn câu hỏi</button>
       <button className="btn btn-secondary" onClick={() => setAction('KEEP')}><Check size={16} /> Giữ nguyên và xử lý</button>
     </div> : pending && <div className="quiz-actions">
-      <button className="btn btn-secondary" onClick={() => setAction('REQUEST_CHANGES')}><Send size={16} /> Yêu cầu chỉnh sửa</button>
+      {item.canReceiveFeedback
+        ? <button className="btn btn-secondary" onClick={() => setAction('REQUEST_CHANGES')}><Send size={16} /> Yêu cầu chỉnh sửa</button>
+        : <p className="quiz-notice">Tài khoản người gửi đã bị xóa nên không thể nhận góp ý.</p>}
       <button className="btn btn-primary" onClick={() => setAction('PUBLISH')}><Check size={16} /> Duyệt và công bố</button>
     </div>}
     {action === 'EDIT' ? <EditDialog cohortId={cohortId} item={item} onClose={close} onDone={onDone} /> :
@@ -82,6 +84,8 @@ export function ModerationDetail({ item, reports, status, pending, cohortId, onD
 function EditDialog({ item, cohortId, onClose, onDone }: { cohortId?: number; item: Item; onClose: () => void; onDone: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [question, setQuestion] = useState(item.questions[0]);
+  const optionalSource = cohortId === undefined && !item.questions[0].quote;
+  const optionalExplanation = optionalSource || (cohortId === undefined && !item.questions[0].explanation);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const notify = useToast();
@@ -113,7 +117,8 @@ function EditDialog({ item, cohortId, onClose, onDone }: { cohortId?: number; it
       </header>
       <div className="bank-body">
         <fieldset className="quiz-fields" disabled={busy}>
-          <QuestionReview number={item.id} question={question} onEdit={setQuestion} editableSource />
+          <QuestionReview number={item.id} question={question} onEdit={setQuestion} editableSource
+            optionalSource={optionalSource} optionalExplanation={optionalExplanation} />
         </fieldset>
       </div>
       <footer>

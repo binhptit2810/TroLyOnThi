@@ -9,11 +9,12 @@ interface Props {
   onEdit?: (question: Question) => void;
   onRemove?: () => void;
   editableSource?: boolean;
+  optionalSource?: boolean;
   reference?: boolean;
   optionalExplanation?: boolean;
 }
 
-export function QuestionReview({ question, number, sourceName, selected, onEdit, onRemove, editableSource, reference, optionalExplanation }: Props) {
+export function QuestionReview({ question, number, sourceName, selected, onEdit, onRemove, editableSource, optionalSource, reference, optionalExplanation }: Props) {
   const q = question;
   return (
     <article className="card quiz-panel quiz-question">
@@ -60,8 +61,8 @@ export function QuestionReview({ question, number, sourceName, selected, onEdit,
       ) : q.explanation && <p><strong>Lời giải · </strong>{q.explanation}</p>}
       {editableSource && onEdit ? (
         <label className="form-field">
-          <span className="form-label">Nguồn tham khảo</span>
-          <textarea className="form-input" rows={2} minLength={10} maxLength={600} required value={q.quote}
+          <span className="form-label">Nguồn tham khảo{optionalSource && ' (tùy chọn)'}</span>
+          <textarea className="form-input" rows={2} minLength={10} maxLength={600} required={!optionalSource} value={q.quote}
             placeholder="Tên tài liệu và trang hoặc đoạn trích, từ 10 ký tự"
             onChange={e => onEdit({ ...q, quote: e.target.value })} />
         </label>

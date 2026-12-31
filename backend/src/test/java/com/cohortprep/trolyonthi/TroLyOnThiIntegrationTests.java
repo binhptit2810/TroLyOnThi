@@ -1947,6 +1947,7 @@ class TroLyOnThiIntegrationTests {
                 Map.of("submissionId", java.util.UUID.randomUUID(), "answers", List.of(0))).andExpect(status().isOk()).andReturn());
         long live = responseId(sendJson(share, owner, token, Map.of("quizId", first, "confirmed", true)).andReturn());
         sendJson(review + live, admin, adminToken, publish).andExpect(status().isNoContent());
+        verifyManualReport(live, other, peer, admin, adminToken);
         var extra = Map.of("prompt", "Hai cộng hai?", "options", List.of("0", "4", "5", "6"), "correctIndex", 1,
                 "explanation", "Bằng bốn");
         var update = objectMapper.writeValueAsBytes(Map.of("title", "Đề mới", "draft", Map.of("questions", List.of(extra, question))));
@@ -1980,6 +1981,47 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.questions[0].correctIndex").value(0)).andExpect(jsonPath("$.attempt.canRetry").value(false));
         mockMvc.perform(get(quizzes + "attempts/" + latest).session(owner))
                 .andExpect(jsonPath("$.questions[0].explanation").value("Bằng bốn")).andExpect(jsonPath("$.attempt.score").value(10));
+    }
+
+    private void verifyManualReport(long live, MockHttpSession learner, CsrfContext csrf,
+                                    MockHttpSession admin, CsrfContext adminToken) throws Exception {
+        String set = "/api/v1/community/sets/" + live;
+        String reports = "/api/v1/admin/bank/reports";
+        long quiz = responseId(sendJson(set + "/open", learner, csrf, Map.of()).andExpect(status().isOk()).andReturn());
+        long attempt = responseId(sendJson("/api/v1/quizzes/" + quiz + "/attempts", learner, csrf,
+                Map.of("submissionId", java.util.UUID.randomUUID(), "answers", List.of(0))).andReturn());
+        sendJson("/api/v1/community/quizzes/" + quiz + "/questions/0/reports", learner, csrf,
+                Map.of("reason", "Hãy kiểm tra lại phép tính.")).andExpect(status().isCreated());
+        var queue = mockMvc.perform(get(reports).session(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1)).andReturn();
+        var item = objectMapper.readTree(queue.getResponse().getContentAsByteArray()).at("/items/0");
+        String endpoint = reports + "/" + item.get("id").asLong();
+        var edit = new java.util.HashMap<String,Object>();
+        edit.put("resolution", "EDIT");
+        edit.put("revision", item.get("revision").asInt());
+        edit.put("latestReportId", item.at("/reports/0/id").asLong());
+        edit.put("question", Map.of("prompt", "Một cộng hai?", "options", List.of("2", "3", "3", "5"), "correctIndex", 1));
+        sendJson(endpoint, admin, adminToken, edit).andExpect(status().isBadRequest());
+        edit.put("question", Map.of("prompt", "Một cộng hai?", "options", List.of("2", "3", "4", "5"),
+                "correctIndex", 1, "quote", "ngắn"));
+        sendJson(endpoint, admin, adminToken, edit).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_QUOTE"));
+        edit.put("question", Map.of("prompt", "Một cộng hai?", "options", List.of("2", "3", "4", "5"), "correctIndex", 1));
+        sendJson(endpoint, admin, adminToken, edit).andExpect(status().isNoContent());
+        mockMvc.perform(get(reports).session(admin)).andExpect(jsonPath("$.total").value(0));
+        mockMvc.perform(get(set).session(learner)).andExpect(jsonPath("$[0].correctIndex").value(1));
+        long updated = responseId(sendJson(set + "/open", learner, csrf, Map.of()).andReturn());
+        sendJson("/api/v1/community/quizzes/" + updated + "/questions/0/reports", learner, csrf,
+                Map.of("reason", "Cần nguồn minh họa")).andExpect(status().isCreated());
+        edit.put("revision", item.get("revision").asInt() + 1);
+        edit.put("latestReportId", firstReport(admin, reports, 1));
+        edit.put("question", Map.of("prompt", "Một cộng hai?", "options", List.of("2", "3", "4", "5"),
+                "correctIndex", 1, "quote", "Số học cơ bản, trang 12"));
+        sendJson(endpoint, admin, adminToken, edit).andExpect(status().isNoContent());
+        mockMvc.perform(get(set).session(learner)).andExpect(jsonPath("$[0].quote").value("Số học cơ bản, trang 12"));
+        mockMvc.perform(get("/api/v1/quizzes/attempts/" + attempt).session(learner))
+                .andExpect(jsonPath("$.questions[0].correctIndex").value(0))
+                .andExpect(jsonPath("$.attempt.score").value(10));
     }
 
     private long responseId(MvcResult result) throws Exception {
@@ -2122,6 +2164,17 @@ class TroLyOnThiIntegrationTests {
         assertThat(jdbc.queryForList("SELECT source_quote FROM quiz_questions WHERE quiz_id=? ORDER BY position_index", String.class, copy))
                 .containsExactly("", "Giữ nguyên");
         assertThat(jdbc.queryForObject("SELECT correct_count FROM quiz_attempts WHERE quiz_id=?", Integer.class, copy)).isOne();
+        String review = "/api/v1/cohorts/" + group + "/bank/review";
+        var queue = mockMvc.perform(get(review).session(other.session()))
+                .andExpect(jsonPath("$.items[0].canReceiveFeedback").value(false)).andReturn();
+        var anonymous = objectMapper.readTree(queue.getResponse().getContentAsByteArray()).at("/items/0");
+        String path = review + "/" + anonymous.get("id").asLong();
+        int revision = anonymous.get("revision").asInt();
+        sendJson(path, other.session(), other.csrf(), Map.of("decision", "REQUEST_CHANGES",
+                "revision", revision, "feedback", "Kiểm tra lại")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("AUTHOR_REMOVED"));
+        sendJson(path, other.session(), other.csrf(), Map.of("decision", "PUBLISH", "revision", revision))
+                .andExpect(status().isNoContent());
         jdbc.update("DELETE FROM community_quizzes WHERE id=?", shared);
         jdbc.update("DELETE FROM users WHERE id=?", other.id());
     }

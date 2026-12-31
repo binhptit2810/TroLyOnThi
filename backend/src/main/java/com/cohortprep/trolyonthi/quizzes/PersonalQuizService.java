@@ -44,18 +44,24 @@ class PersonalQuizService {
 
     static List<QuizDto.Question> validate(QuizDto.EditDraft draft, List<QuizDto.Question> source) {
         var questions = draft.questions().stream().map(QuizDto.EditQuestion::question).toList();
-        var prompts = new HashSet<String>();
         var quotes = new java.util.ArrayList<>(source.stream().map(QuizDto.Question::quote).toList());
         for (var q : questions) {
             if (!q.quote().isEmpty() && !quotes.remove(q.quote())) {
                 throw new BadRequestException("INVALID_QUOTE", "Chỉ giữ được trích dẫn từ đề gốc.");
             }
+        }
+        validateContent(questions);
+        return questions;
+    }
+
+    static void validateContent(List<QuizDto.Question> questions) {
+        var prompts = new HashSet<String>();
+        for (var q : questions) {
             var prompt = QuizService.clean(q.prompt()).toLowerCase(Locale.ROOT);
             if (prompt.isEmpty() || !prompts.add(prompt) || q.options().stream()
                     .map(s -> QuizService.clean(s).toLowerCase(Locale.ROOT)).filter(s -> !s.isEmpty()).distinct().count() != 4) {
                 throw new BadRequestException("DUPLICATE_QUESTION", "Kiểm tra câu hỏi và bốn phương án không trùng nhau.");
             }
         }
-        return questions;
     }
 }

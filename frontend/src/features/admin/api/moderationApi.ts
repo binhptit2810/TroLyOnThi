@@ -9,6 +9,7 @@ export interface Item {
   subject: string;
   chapter: string;
   author: string;
+  canReceiveFeedback: boolean;
   origin: Receipt['origin'] | 'PERSONAL';
   submittedAt: string;
   questions: Question[];
