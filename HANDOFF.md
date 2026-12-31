@@ -1,5 +1,9 @@
 # HANDOFF.md — Tài liệu bàn giao công việc giữa Antigravity & OpenAI Codex
 
+## 31/12/2026 · F17/F18 · Đặt lại 2FA cục bộ
+- Theo yêu cầu chủ dự án, đã thu hồi khóa TOTP, mã dự phòng và tăng phiên bản phiên cho duy nhất Admin mẫu trên Docker localhost. Xác minh ngay sau giao dịch còn 0 khóa và 0 mã. Không lưu thông tin xác thực. Chủ tài khoản tự đăng nhập lại và thiết lập khóa mới. Không lặp lại thao tác reset.
+- QR Google Authenticator chỉ dùng lúc thiết lập. Đăng nhập bằng cách quét QR trên điện thoại cần phương thức riêng như Passkey/WebAuthn, giữ lại TOTP.
+
 ## 31/12/2026 · F17/F18 · Thiết lập 2FA Admin bằng QR
 - /admin/login hiển thị QR và khóa nhập tay cùng lúc khi có setupKey. Dùng qrcode.react 4.2.0 theo đồng ý của chủ dự án, tạo SVG cục bộ, không gửi khóa cho bên thứ ba. Giữ xác nhận 6 số, 8 mã dự phòng, thời hạn 5 phút. Không thay API/DB, không thiết lập lại Admin thật.
 - 49/49 Maven H2, typecheck và build đạt (Vite cảnh báo JS >500 kB). Docker frontend đã cập nhật. Edge dùng phản hồi challenge giả lập và khóa ngẫu nhiên, đọc lại QR khớp URI TOTP, kiểm tra 375/768/1366px, nút xác nhận và đăng nhập đã thiết lập không hiện QR. Chưa quét bằng điện thoại thật. Chưa push.
