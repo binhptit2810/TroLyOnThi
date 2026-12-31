@@ -5,7 +5,7 @@
 - /account cho học viên, quyền AI theo nhà cung cấp (một lần, ghi nhớ, rút lại), xuất ZIP, chuyển quyền cho thành viên, xóa sau xác thực mật khẩu hoặc OTP DELETE_ACCOUNT. Cloudinary xếp hàng qua lecture_image_objects, job mỗi giờ thử lại khi đúng cấu hình.
 - Giữ câu lớp/đề đã công bố trong phạm vi cũ, bỏ tác giả, liên kết và nguồn cả ở bản luyện, ẩn danh báo lỗi, giữ điểm người khác. Lọc tên, email và điện thoại có thể bỏ sót văn bản tự do. Chuyển nội dung nghi vấn về PENDING.
 - 49/49 Maven H2, typecheck và build đạt. MySQL 8.4 QA V23, Edge đăng ký/đăng nhập, rút quyền Groq, ZIP, xóa rồi 401, trang tài khoản 375px đạt. Google, OTP và Cloudinary dùng test double, không gọi AI thật. Cần duyệt pháp lý và bổ sung đầu mối, thời hạn lưu trước khi công bố.
-- Docker thử cp-qa23 dùng tmpfs, 31935. Lệnh dọn bị chặn do lỗi đăng nhập hệ thống xét duyệt, cần kiểm tra lại sau khi đăng nhập.
+- Đã dọn Docker thử cp-qa23 (tmpfs, 31935) sau khi hệ thống xét duyệt hoạt động lại. Hai commit triển khai d25472d, 6695425. Chưa push.
 
 ## 31/12/2026 · F01/F18 · Quyền riêng tư
 - V23, bản nháp /privacy, /terms, đăng ký LOCAL/Google lưu đồng ý theo phiên bản, tài khoản cũ không hồi tố. H2 47 pass, typecheck/build đạt. Tiếp theo quyền AI, xuất và xóa theo phương án B. Chưa duyệt pháp lý.
