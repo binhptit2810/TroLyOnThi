@@ -10,7 +10,8 @@ public record LoginRequest(
 
         @NotBlank(message = "Vui lòng nhập mật khẩu.")
         String password,
-        @jakarta.validation.constraints.Size(max = 64) String code
+        @jakarta.validation.constraints.Size(max = 64) String code,
+        @jakarta.validation.constraints.Size(max = 32768) String passkey
 ) {
     public LoginRequest {
         email = email != null ? email.trim() : null;

@@ -21,11 +21,13 @@ export interface RegisterPayload {
 }
 
 export interface AdminChallenge {
+  passkeyOptions?: string | null;
   setupKey: string | null;
   backupCodes: string[];
 }
 
 export interface LoginPayload {
+  passkey?: string;
   code?: string;
   email: string;
   password: string;

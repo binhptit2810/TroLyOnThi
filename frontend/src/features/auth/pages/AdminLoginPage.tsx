@@ -1,9 +1,10 @@
+import { supportsPasskeys, requestPhoneKey } from '../passkeys';
 import { AdminEnrollment } from '../components/AdminEnrollment';
 import { beginAdminLogin } from '../api/authApi';
 import type { AdminChallenge } from '../types';
 import { useToast } from '../../../shared/components/ToastProvider';
 import { Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/httpClient';
 import { ErrorAlert } from '../../../shared/components/Alerts';
@@ -30,8 +31,10 @@ export function AdminLoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault();
+  const [retryKey, setRetryKey] = useState(false);
+
+  async function login(withPasskey = false) {
+    if (submitting) return;
     setFormError(null);
 
     const localErrors: Record<string, string> = {};
@@ -50,12 +53,22 @@ export function AdminLoginPage() {
     setSubmitting(true);
     try {
       if (!challenge) {
+        setRetryKey(false);
         setChallenge(await beginAdminLogin({ email: email.trim(), password }));
         setShowPassword(false);
         return;
       }
-      if (!code.trim() || (challenge.setupKey && !kept)) return;
-      await adminLogin({ email: email.trim(), password, code: code.trim() });
+      if (withPasskey) {
+        const options = retryKey ? (await beginAdminLogin({ email: email.trim(), password })).passkeyOptions
+          : challenge.passkeyOptions;
+        setRetryKey(true);
+        if (!options) throw new Error();
+        const passkey = await requestPhoneKey(options);
+        await adminLogin({ email: email.trim(), password, passkey });
+      } else {
+        if (!code.trim() || (challenge.setupKey && !kept)) return;
+        await adminLogin({ email: email.trim(), password, code: code.trim() });
+      }
 
       const target =
         state?.from && state.from.startsWith('/admin') && state.from !== '/admin/login'
@@ -68,7 +81,8 @@ export function AdminLoginPage() {
         setFieldErrors(err.fieldErrors);
         setFormError(err.message);
       } else {
-        setFormError('Đăng nhập quản trị thất bại. Vui lòng thử lại.');
+        setFormError(withPasskey ? 'Chưa xác nhận được Passkey. Thử lại hoặc nhập mã bên dưới.'
+          : 'Đăng nhập quản trị thất bại. Vui lòng thử lại.');
       }
     } finally {
       setSubmitting(false);
@@ -110,10 +124,19 @@ export function AdminLoginPage() {
               <span>Chỉ tài khoản quản trị viên mới có thể đăng nhập tại đây.</span>
             </div>
 
-            <form className="form-stack" onSubmit={handleSubmit} noValidate>
+            <form className="form-stack" onSubmit={event => { event.preventDefault(); void login(); }} noValidate>
               {formError ? <ErrorAlert message={formError} /> : null}
 
               {challenge ? <>
+                {!challenge.setupKey && challenge.passkeyOptions && <div className="passkey-choice">
+                  {supportsPasskeys() ? <>
+                    <button type="button" className="btn btn-primary btn-full" disabled={submitting}
+                      onClick={() => void login(true)}>Đăng nhập bằng Passkey</button>
+                    <p>Để quét QR, chọn điện thoại hoặc máy tính bảng trong cửa sổ trình duyệt. Bật Bluetooth và dùng camera điện thoại, sau đó xác nhận mở khóa.</p>
+                  </> : <p>Trình duyệt này chưa hỗ trợ Passkey. Hãy nhập mã bên dưới.</p>}
+                </div>}
+                {!challenge.setupKey && !challenge.passkeyOptions &&
+                  <p className="page-subtitle">Muốn đăng nhập bằng QR? Sau khi nhập mã, hãy thêm Passkey ở Tổng quan quản trị.</p>}
                 {challenge.setupKey && <AdminEnrollment email={email} setupKey={challenge.setupKey}
                   backupCodes={challenge.backupCodes} kept={kept} onKeptChange={setKept} />}
                 <label className="form-field">

@@ -1,5 +1,10 @@
 # HANDOFF.md — Tài liệu bàn giao công việc giữa Antigravity & OpenAI Codex
 
+## 31/12/2026 · F17/F18 · Passkey Admin
+- Đã được đồng ý thêm Yubico webauthn-server-core 2.10.1, Flyway V24 admin_passkeys (FK admin_totp). Mật khẩu luôn kiểm tra, sau đó Passkey hoặc TOTP/mã dự phòng. Challenge một lần gắn phiên + tài khoản + phiên bản, 180 giây. Chỉ định RP và origin theo APP_FRONTEND_BASE_URL. Không lưu khóa riêng.
+- Tổng quan quản trị > Thêm Passkey, xác nhận bằng mã mới. Gỡ cũng yêu cầu xác thực lại. Hỗ trợ tối đa 5 khóa. Trình duyệt quyết định hiển thị QR khi chọn thiết bị khác, camera điện thoại và Bluetooth. Xem README. Chưa đăng ký thay Admin thật.
+- Maven 49/49 H2 (mở rộng kiểm thử quyền, CSRF, options), TS/build đạt (cảnh báo JS >500 kB). Edge WebAuthn ảo + MySQL 8.4 cp-qa24 đã thử đăng ký, login, từ chối dùng lại, gỡ và đăng nhập dự phòng. Đã dọn QA. Chưa thử điện thoại thật, Bluetooth hoặc VPS. Docker chính V24 localhost:3000 healthy, frontend đã có Passkey, API chưa đăng nhập 401. Chưa push.
+
 ## 31/12/2026 · F17/F18 · Đặt lại 2FA cục bộ
 - Theo yêu cầu chủ dự án, đã thu hồi khóa TOTP, mã dự phòng và tăng phiên bản phiên cho duy nhất Admin mẫu trên Docker localhost. Xác minh ngay sau giao dịch còn 0 khóa và 0 mã. Không lưu thông tin xác thực. Chủ tài khoản tự đăng nhập lại và thiết lập khóa mới. Không lặp lại thao tác reset.
 - QR Google Authenticator chỉ dùng lúc thiết lập. Đăng nhập bằng cách quét QR trên điện thoại cần phương thức riêng như Passkey/WebAuthn, giữ lại TOTP.

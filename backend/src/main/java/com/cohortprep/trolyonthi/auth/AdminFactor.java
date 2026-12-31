@@ -18,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AdminFactor {
-    public record Setup(String setupKey, List<String> backupCodes) {}
+    public record Setup(String setupKey, List<String> backupCodes, String passkeyOptions) {
+        Setup(String setupKey, List<String> backupCodes) { this(setupKey, backupCodes, null); }
+    }
     private record Enrollment(long user, long version, Instant expires, String seed, List<String> hashes) {}
     private record Factor(String sealed, long lastStep) {}
     private static final String PENDING = AdminFactor.class.getName();

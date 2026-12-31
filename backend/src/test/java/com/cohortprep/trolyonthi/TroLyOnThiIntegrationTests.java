@@ -247,6 +247,7 @@ class TroLyOnThiIntegrationTests {
 
         MockHttpSession adminSession = (MockHttpSession) loginRes.getRequest().getSession(false);
         assertThat(adminSession).isNotNull();
+        verifyPasskeyOptions(adminSession, extractUpdatedCsrf(loginRes, csrf));
 
         mockMvc.perform(get("/api/v1/admin/overview").session(adminSession))
                 .andExpect(status().isOk())
@@ -1981,6 +1982,22 @@ class TroLyOnThiIntegrationTests {
                 .andExpect(jsonPath("$.questions[0].correctIndex").value(0)).andExpect(jsonPath("$.attempt.canRetry").value(false));
         mockMvc.perform(get(quizzes + "attempts/" + latest).session(owner))
                 .andExpect(jsonPath("$.questions[0].explanation").value("Bằng bốn")).andExpect(jsonPath("$.attempt.score").value(10));
+    }
+
+    private void verifyPasskeyOptions(MockHttpSession admin, CsrfContext csrf) throws Exception {
+        String path = "/api/v1/admin/passkeys";
+        mockMvc.perform(get(path).session(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(post(path + "/options").session(admin)).andExpect(status().isForbidden());
+        var result = sendJson(path + "/options", admin, csrf, Map.of()).andExpect(status().isOk()).andReturn();
+        var json = objectMapper.readTree(result.getResponse().getContentAsByteArray()).get("json").asText();
+        var options = objectMapper.readTree(json).get("publicKey");
+        assertThat(options.at("/rp/id").asText()).isEqualTo("localhost");
+        assertThat(options.at("/authenticatorSelection/userVerification").asText()).isEqualTo("required");
+        assertThat(options.at("/hints/0").asText()).isEqualTo("hybrid");
+        assertThat(options.at("/user/id").asText()).isNotBlank();
+        sendJson(path, admin, csrf, Map.of("credential", "{}", "code", "invalid"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get(path).session(admin)).andExpect(jsonPath("$.length()").value(0));
     }
 
     private void verifyManualReport(long live, MockHttpSession learner, CsrfContext csrf,

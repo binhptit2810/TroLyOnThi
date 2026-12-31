@@ -45,9 +45,10 @@ public class AuthService {
     private final boolean cookieSecure;
 
     private final AdminFactor factor;
+    private final AdminPasskeys passkeys;
 
     public AuthService(
-            AdminFactor factor,
+            AdminFactor factor, AdminPasskeys passkeys,
             UserService userService,
             PasswordEncoder passwordEncoder,
             AuthenticationManager authenticationManager,
@@ -59,6 +60,7 @@ public class AuthService {
             @Value("${server.servlet.session.cookie.secure:false}") boolean cookieSecure
     ) {
         this.factor = factor;
+        this.passkeys = passkeys;
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
@@ -109,7 +111,10 @@ public class AuthService {
 
     public AdminFactor.Setup adminChallenge(LoginRequest request, HttpServletRequest httpRequest) {
         var user = authenticateForRole(request, UserRole.ADMIN);
-        return factor.begin(new UserPrincipal(user), httpRequest);
+        var principal = new UserPrincipal(user);
+        var setup = factor.begin(principal, httpRequest);
+        if (setup.setupKey() != null) return setup;
+        return new AdminFactor.Setup(null, setup.backupCodes(), passkeys.beginLogin(principal, httpRequest));
     }
 
     public UserProfileResponse loginAdmin(
@@ -118,7 +123,9 @@ public class AuthService {
             HttpServletResponse httpResponse
     ) {
         var user = authenticateForRole(request, UserRole.ADMIN);
-        factor.verify(new UserPrincipal(user), request.code(), httpRequest);
+        var principal = new UserPrincipal(user);
+        if (request.passkey() == null) factor.verify(principal, request.code(), httpRequest);
+        else passkeys.verify(principal, request.passkey(), httpRequest);
         sessionService.establishSessionForUser(user, httpRequest, httpResponse);
         return userService.toUserProfile(user);
     }

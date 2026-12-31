@@ -1,3 +1,4 @@
+import { PasskeySettings } from '../PasskeySettings';
 import { AuditLog } from '../AuditLog';
 import { FileCheck2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -135,6 +136,7 @@ export function AdminDashboardPage() {
                 <small>{new Date(report.createdAt).toLocaleString('vi-VN')}</small>
               </article>) : <div className="admin-table-empty">Không có báo lỗi nào đang chờ xử lý.</div>}
           </section>
+          <PasskeySettings />
           <AuditLog />
         </>
       )}

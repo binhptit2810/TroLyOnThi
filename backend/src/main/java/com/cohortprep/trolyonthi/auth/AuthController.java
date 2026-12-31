@@ -94,7 +94,7 @@ public class AuthController {
             HttpServletResponse httpResponse
     ) {
         rateLimiter.checkLimit(httpRequest, "auth_admin_login");
-        if (request.code() != null) rateLimiter.adminFactor(httpRequest, request.email());
+        if (request.code() != null || request.passkey() != null) rateLimiter.adminFactor(httpRequest, request.email());
         return authService.loginAdmin(request, httpRequest, httpResponse);
     }
 

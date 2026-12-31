@@ -3415,3 +3415,11 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 .privacy-box button:disabled { opacity: .65; cursor: not-allowed; }
 .privacy-box h3 { margin-block-start: 20px; }
+
+.passkey-choice, .passkey-settings { display: grid; gap: 12px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.passkey-settings { padding: 20px; justify-items: start; }
+.passkey-settings h2, .passkey-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.passkey-settings h2 { font-size: 18px; margin: 0; }
+.passkey-row { width: 100%; justify-content: space-between; border-top: 1px solid #d8e0f0; padding-top: 12px; }
+.passkey-choice p, .passkey-settings p { margin: 0; color: #425477; }
+.passkey-settings [role="alert"] { color: #b42318; }
